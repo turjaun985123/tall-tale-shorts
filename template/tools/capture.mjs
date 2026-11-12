@@ -1,0 +1,270 @@
+// Frame-exact capture through headless Chrome. No npm packages (Node 22+). Run from the project folder.
+//   node tools/capture.mjs check                         boot, list shots + captions, report errors, cast + continuity report
+//   node tools/capture.mjs cues                          write data/cues.json (the sound cues, for tools/mix.py)
+//   node tools/capture.mjs sheet review/all.jpg [step=0.5] [cols=9] [--guides]   contact sheet, a frame every `step` s, time-stamped; --guides overlays a grid + caption zone
+//   node tools/capture.mjs frames review/full "1.2,8.4"  full-size JPEGs of those times
+//   node tools/capture.mjs video renders/out.mp4 [start end] [--draft]   the film (30 fps) with data/mix.wav if it exists
+//   node tools/capture.mjs preview                       serve the project and print a URL to watch it in a browser
+// CHROME=/path/to/chrome overrides the browser.
+// CHROME_FLAGS="--no-sandbox --use-gl=angle --use-angle=gl"  extra Chrome flags, split on
+//   whitespace. ALWAYS set this on a machine with a real GPU (e.g. AMD iGPU over ANGLE/GL):
+//   without it headless Chrome silently falls back to SwiftShader (~3 s/frame on CPU);
+//   with it the same frames render on the GPU (~0.15 s/frame) at identical quality.
+//   Never combine with SOFTWARE_GL=1 (that forces the software path back on).
+import { spawn, spawnSync } from 'node:child_process';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const FPS = +(process.env.FPS || 30);
+const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium',
+  '/usr/bin/chromium-browser', '/snap/bin/chromium', 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => p && fs.existsSync(p));
+// I4: FPS must be a positive finite number — FPS=abc/0/negative previously produced a 0-frame "success".
+if (!Number.isFinite(FPS) || FPS <= 0) { console.error(`capture: invalid FPS "${process.env.FPS}" — FPS must be a positive finite number (e.g. FPS=30)`); process.exit(1); }
+// I4: SOFTWARE_GL is parsed explicitly — only '1' or 'true' enable the SwiftShader path
+// (previously any non-empty value, including SOFTWARE_GL=0 / =false, forced software rendering).
+const SOFTWARE_GL = ['1', 'true'].includes(String(process.env.SOFTWARE_GL ?? '').trim().toLowerCase());
+if (SOFTWARE_GL && process.env.CHROME_FLAGS) console.warn('capture: WARNING — SOFTWARE_GL and CHROME_FLAGS are both set. SOFTWARE_GL forces SwiftShader (software/CPU rendering) while CHROME_FLAGS is meant to select the GPU; the two conflict — unset one of them.');
+// I4 (experimental, r07): raw frame transport state for FRAME_TRANSPORT=raw in video mode.
+// #cv is fixed at 1080x1920 (index.html); QS res only shrinks the hidden WebGL canvas, which draw()
+// upscales onto #cv — exactly as on the JPEG path — so raw frames are always 1080x1920 RGBA.
+const RAW_W = 1080, RAW_H = 1920, RAW_BYTES = RAW_W * RAW_H * 4;
+let rawBuf = null, rawWaiter = null;
+function takeRawFrame() { if (rawBuf) { const b = rawBuf; rawBuf = null; return Promise.resolve(b); } return new Promise((res) => { rawWaiter = res; }); }
+function pushRawFrame(b) { if (rawWaiter) { const w = rawWaiter; rawWaiter = null; w(b); } else rawBuf = b; }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const args = process.argv.slice(2), flags = new Set(args.filter((a) => a.startsWith('--')));
+const [mode, ...rest] = args.filter((a) => !a.startsWith('--'));
+
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf',
+  '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.png': 'image/png', '.jpg': 'image/jpeg' };
+function serve(port = 0) {
+  return new Promise((res) => {
+    const srv = http.createServer((req, r) => {
+      // I4 (experimental, r07): raw frame sink for FRAME_TRANSPORT=raw — the page POSTs one frame's
+      // RGBA bytes here; the response is sent only once the full body has been handed to the waiter,
+      // so the page's awaited fetch is the frame-exact handshake (ordering matches the JPEG path).
+      if (req.method === 'POST' && req.url.split('?')[0] === '/__frame') {
+        const chunks = [];
+        req.on('data', (c) => chunks.push(c));
+        req.on('end', () => { pushRawFrame(Buffer.concat(chunks)); r.writeHead(200, { 'Content-Type': 'text/plain' }); r.end('ok'); });
+        req.on('error', () => { try { r.writeHead(500); r.end(); } catch {} });
+        return;
+      }
+      const u = decodeURIComponent(req.url.split('?')[0]), f = path.join(ROOT, u === '/' ? 'index.html' : u);
+      if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
+      r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      fs.createReadStream(f).pipe(r);
+    });
+    srv.listen(port, '127.0.0.1', () => res(srv));
+  });
+}
+
+async function openPage(port) {
+  if (!CHROME) throw new Error('Chrome not found: install Google Chrome or set CHROME=/path/to/chrome');
+  const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-chrome-'));
+  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check',
+    '--hide-scrollbars', '--window-size=1080,1920', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(SOFTWARE_GL ? ['--use-angle=swiftshader'] : []), ...(process.env.CHROME_FLAGS ? process.env.CHROME_FLAGS.split(/\s+/).filter(Boolean) : []), ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--disable-background-timer-throttling', '--disable-renderer-backgrounding', 'about:blank'], { stdio: 'ignore' });
+  let dbg;
+  for (let i = 0; i < 200 && !dbg; i++) { try { dbg = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); } catch { await sleep(100); } }
+  if (!dbg) throw new Error('Chrome did not start');
+  const r = await fetch(`http://127.0.0.1:${dbg}/json/new?${encodeURIComponent(`http://127.0.0.1:${port}/index.html?capture=1${process.env.QS || ''}`)}`, { method: 'PUT' });
+  const target = await r.json();
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  let id = 0; const pend = new Map(), logs = [];
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id && pend.has(m.id)) { const p = pend.get(m.id); pend.delete(m.id); m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); }
+    else if (m.method === 'Runtime.exceptionThrown') logs.push('EXCEPTION ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text));
+    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') logs.push('ERROR ' + m.params.args.map((a) => a.value ?? a.description).join(' '));
+  };
+  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pend.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+  const ev = async (expr) => { const x = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (x.exceptionDetails) throw new Error(x.exceptionDetails.exception?.description || x.exceptionDetails.text); return x.result.value; };
+  await send('Runtime.enable');
+  for (let i = 0; ; i++) {
+    const st = await ev('window.OP ? (OP.bootError ? "ERR:" + OP.bootError : OP.ready) : false').catch(() => false);
+    if (st === true) break;
+    if (typeof st === 'string') throw new Error('boot failed: ' + st + '\n' + logs.join('\n'));
+    if (i > 1200) throw new Error('boot timeout\n' + logs.join('\n'));
+    await sleep(100);
+  }
+  const close = () => { try { ws.close(); } catch {} chrome.kill('SIGKILL'); setTimeout(() => { try { fs.rmSync(prof, { recursive: true, force: true }); } catch {} }, 300); };
+  return { ev, logs, close };
+}
+// I4 (experimental, r07): FRAME_TRANSPORT=raw frame expression — draws via the same draw path as
+// OP.frame (OP.frame = draw(t) + toDataURL), but reads the #cv pixels with getImageData in the same
+// evaluate and POSTs the raw RGBA bytes to this process's own HTTP server (see serve()/pushRawFrame),
+// instead of a base64 JPEG over CDP. EXPERIMENTAL: pending the r07 V1-V7 validation protocol on the
+// user's GPU PC (readback identity, RGB->YUV colour pipeline, benchmarks, master quality delta).
+// The default JPEG path below is unchanged.
+const RAW_FRAME = (t) => `(async () => { OP.draw(${t}); const cv = document.getElementById('cv'); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height); const r = await fetch('/__frame', { method: 'POST', body: new Uint8Array(d.data.buffer, d.data.byteOffset, d.data.byteLength) }); if (!r.ok) throw new Error('raw frame POST failed: HTTP ' + r.status); return d.data.byteLength; })()`;
+// WP2 audit (canvas overflow + edge touch), shared by check and sheet modes.
+// An audit collects, over a set of sampled times: overflow events deduped by
+// id+pose+sides (first-seen counts kept), and edge-touch entries keyed by
+// (shotId, id, side) with the first sampled t and a sampled-frame count.
+const OVERFLOW_SIDES = ['top', 'right', 'bottom', 'left'];
+function makeAudit(shotList) { return { shots: shotList || [], overflow: new Map(), edge: new Map(), sigs: new Map(), violations: [], violationKeys: new Set() }; }
+function sigDiffFields(a, b) {
+  try {
+    const pa = JSON.parse(a), pb = JSON.parse(b);
+    const keys = [...Object.keys(pa), ...Object.keys(pb).filter((k) => !(k in pa))];
+    return keys.filter((k) => JSON.stringify(pa[k]) !== JSON.stringify(pb[k]));
+  } catch { return ['sig']; }
+}
+function shotIdAt(audit, t) { let id = audit.shots.length ? audit.shots[0].id : '?'; for (const s of audit.shots) { if (s.at <= t + 1e-9) id = s.id; else break; } return id; }
+function auditSample(audit, t, cuts) {
+  if (!Array.isArray(cuts)) return;
+  const shotId = shotIdAt(audit, t);
+  for (const c of cuts) {
+    if (!c) continue;
+    const ov = c.overflow;
+    if (ov) {
+      const sides = OVERFLOW_SIDES.filter((s) => (ov[s] || 0) > 0);
+      if (sides.length) {
+        const key = `${c.id}\0${c.pose || ''}\0${sides.join(',')}`;
+        if (!audit.overflow.has(key)) audit.overflow.set(key, { id: c.id, desc: c.desc, pose: c.pose, sides: sides.map((s) => `${s}=${ov[s]}`) });
+      }
+    }
+    if (c.sig) {
+      if (!audit.sigs.has(c.id)) audit.sigs.set(c.id, c.sig);
+      else if (audit.sigs.get(c.id) !== c.sig) {
+        const fields = sigDiffFields(audit.sigs.get(c.id), c.sig);
+        const vKey = `${c.id}\0${shotId}\0${fields.join(',')}`;
+        if (!audit.violationKeys.has(vKey)) { audit.violationKeys.add(vKey); audit.violations.push({ id: c.id, shotId, fields }); }
+      }
+    }
+    const b = c.box;
+    if (b) {
+      const crossed = [];
+      if (b.y0 < 0) crossed.push('top');
+      if (b.x1 > 1080) crossed.push('right');
+      if (b.y1 > 1920) crossed.push('bottom');
+      if (b.x0 < 0) crossed.push('left');
+      for (const side of crossed) {
+        const key = `${shotId}\0${c.id}\0${side}`;
+        const prev = audit.edge.get(key);
+        if (prev) prev.n++;
+        else audit.edge.set(key, { shot: shotId, id: c.id, side, first: t, n: 1 });
+      }
+    }
+  }
+}
+function printAudit(audit) {
+  if (audit.overflow.size) for (const e of audit.overflow.values()) console.log(`CANVAS OVERFLOW: ${e.id} (${e.desc}) ${e.sides.join(' ')} — pose ${e.pose}`);
+  else console.log('CANVAS OVERFLOW: none');
+  if (audit.edge.size) for (const e of audit.edge.values()) console.log(`EDGE TOUCH (warning): ${e.shot} ${e.id} crosses ${e.side} (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames)`);
+  else console.log('EDGE TOUCH: none');
+}
+function printContinuity(audit) {
+  if (audit.violations.length) for (const v of audit.violations) console.log(`CONTINUITY VIOLATION: ${v.id} in ${v.shotId} — changed: ${v.fields.join(', ')}`);
+  else console.log(`CONTINUITY: clean (${audit.sigs.size} named characters tracked)`);
+}
+const jpg = (d) => Buffer.from(d.slice(d.indexOf(',') + 1), 'base64');
+const FRAME = (t, q, label) => `(() => { const d = OP.frame(${t}, ${q}); ${label ? `const cv = document.getElementById('cv'), c = cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.fillStyle = '#000'; c.fillRect(0, 0, 250, 86); c.fillStyle = '#fff'; c.font = '700 60px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('${(+t).toFixed(2)}', 14, 64); return cv.toDataURL('image/jpeg', ${q});` : 'return d;'} })()`;
+
+const srv = await serve(mode === 'preview' ? 8765 : 0), port = srv.address().port;
+if (mode === 'preview') { console.log(`open http://127.0.0.1:${port}/  (Ctrl+C to stop)`); }
+else {
+  const P = await openPage(port);
+  try {
+    const dur = await P.ev('OP.duration()');
+    if (mode === 'check') {
+      console.log(`duration ${dur.toFixed(2)} s`);
+      // I4 (r08): renderer probe — print the unmasked WebGL renderer, and warn loudly on a silent
+      // software fallback (SwiftShader/llvmpipe) while CHROME_FLAGS says a GPU was requested.
+      try {
+        const renderer = await P.ev(`(() => { try { const c = document.getElementById('gl'); const gl = c.getContext('webgl2') || c.getContext('webgl'); if (!gl) return 'unknown (no WebGL context)'; const ext = gl.getExtension('WEBGL_debug_renderer_info'); return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) { return 'unknown (' + e.message + ')'; } })()`);
+        console.log(`renderer: ${renderer}`);
+        if (process.env.CHROME_FLAGS && /swiftshader|llvmpipe/i.test(renderer)) console.log(`*** WARNING: SOFTWARE RENDERER *** "${renderer}" indicates SwiftShader/llvmpipe even though CHROME_FLAGS is set — frames will render on the CPU (~3 s/frame, hot machine) instead of the GPU (~0.15 s/frame). Check CHROME_FLAGS and the GPU/driver before rendering.`);
+      } catch (e) { console.log(`renderer: unknown (probe failed: ${e.message.split('\n')[0]})`); }
+      const shotList = await P.ev('OP.shots()');
+      for (const s of shotList) console.log(`${s.id.padEnd(5)} ${s.at.toFixed(2).padStart(6)} → ${s.end.toFixed(2).padStart(6)}  (${(s.end - s.at).toFixed(2)} s)  ${s.note}`);
+      console.log('captions:'); for (const c of await P.ev('OP.captions()')) console.log(`  ${c.s.toFixed(2).padStart(6)}–${c.e.toFixed(2).padEnd(6)} ${c.text}`);
+      // WP2: the audit is merged into this same 0.25 s loop (no second pass) —
+      // each sample does draw + cutouts in ONE evaluate so the cutouts describe
+      // exactly the frame just drawn.
+      const audit = makeAudit(shotList);
+      let bad = 0; for (let t = 0; t < dur; t += 0.25) { try { const cuts = await P.ev(`(async () => { OP.draw(${t}); return OP.cutouts(); })()`); auditSample(audit, t, cuts); } catch (e) { bad++; console.log(`ERROR at ${t.toFixed(2)}: ${e.message.split('\n')[0]}`); } }
+      try { const castNames = await P.ev('OP.cast ? OP.cast() : null'); if (Array.isArray(castNames)) console.log(`CAST: ${castNames.join(', ')}`); } catch {}
+      printAudit(audit);
+      printContinuity(audit);
+      if (P.logs.length) console.log(P.logs.join('\n'));
+      console.log(bad || P.logs.length || audit.overflow.size || audit.violations.length ? 'CHECK FAILED' : 'CHECK OK');
+    } else if (mode === 'cues') {
+      const cues = await P.ev('OP.cues()');
+      fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
+      fs.writeFileSync(path.join(ROOT, 'data/cues.json'), JSON.stringify({ duration: dur, cues }, null, 1));
+      console.log(`data/cues.json: ${cues.length} cues, ${dur.toFixed(2)} s`);
+    } else if (mode === 'frames') {
+      const dir = path.resolve(ROOT, rest[0] || 'review/frames'); fs.mkdirSync(dir, { recursive: true });
+      for (const t of (rest[1] || '0').split(',').map(Number)) { fs.writeFileSync(path.join(dir, `t${t.toFixed(2)}.jpg`), jpg(await P.ev(FRAME(t, 0.92)))); }
+      console.log(dir);
+    } else if (mode === 'sheet') {
+      const out = path.resolve(ROOT, rest[0] || 'review/all.jpg'), step = +(rest[1] || 0.5), cols = +(rest[2] || 9);
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-sheet-')); let n = 0;
+      for (let t = step / 2; t < dur; t += step) fs.writeFileSync(path.join(tmp, `f${String(n++).padStart(4, '0')}.jpg`), jpg(await P.ev(FRAME(t, 0.8, true))));
+      const rows = Math.ceil(n / cols); fs.mkdirSync(path.dirname(out), { recursive: true });
+      const vf = flags.has('--guides') ? `scale=216:384,drawgrid=w=72:h=128:t=1:c=white@0.35,drawbox=x=0:y=268:w=216:h=42:color=red@0.55:t=1,tile=${cols}x${rows}:padding=4:color=black` : `scale=216:384,tile=${cols}x${rows}:padding=4:color=black`;
+      const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '1', '-i', path.join(tmp, 'f%04d.jpg'), '-vf', vf, '-frames:v', '1', '-q:v', '3', out], { encoding: 'utf8' });
+      fs.rmSync(tmp, { recursive: true, force: true });
+      // I4: spawnSync reports a missing ffmpeg as r.error (ENOENT) with r.status === null — the old
+      // `if (r.status)` check treated that as success and printed a path for a file never written.
+      if (r.error) throw new Error('ffmpeg failed to start: ' + r.error.message);
+      if (r.status !== 0) throw new Error(`ffmpeg failed (exit ${r.status}): ` + (r.stderr || 'no stderr'));
+      console.log(`${out} (${n} frames, every ${step} s)`);
+      // WP2: same audit as check mode, at the sheet's own sample times
+      // (t = step/2 + k*step). Report only — overflow never fails sheet mode.
+      try {
+        const audit = makeAudit(await P.ev('OP.shots()'));
+        for (let t = step / 2; t < dur; t += step) { try { const cuts = await P.ev(`(async () => { OP.draw(${t}); return OP.cutouts(); })()`); auditSample(audit, t, cuts); } catch {} }
+        printAudit(audit);
+      } catch (e) { console.log(`CANVAS OVERFLOW: audit unavailable (${e.message.split('\n')[0]})`); }
+    } else if (mode === 'video') {
+      const out = path.resolve(ROOT, rest[0] || 'renders/video.mp4'); fs.mkdirSync(path.dirname(out), { recursive: true });
+      const mix = path.join(ROOT, 'data/mix.wav'), hasMix = fs.existsSync(mix), a0 = rest[1] ? +rest[1] : 0, a1 = rest[2] ? Math.min(+rest[2], dur) : dur, n = Math.round((a1 - a0) * FPS);
+      const draft = flags.has('--draft');
+      // I4 (experimental, r07): FRAME_TRANSPORT=raw swaps only the input declaration + frame source;
+      // the x264/output argument sets below are identical on both transports.
+      const useRaw = process.env.FRAME_TRANSPORT === 'raw';
+      if (useRaw) console.log('FRAME_TRANSPORT=raw: EXPERIMENTAL raw RGBA frame transport (pending the r07 V1-V7 validation on the GPU PC) — default is the JPEG path');
+      const inArgs = useRaw ? ['-f', 'rawvideo', '-pixel_format', 'rgba', '-video_size', `${RAW_W}x${RAW_H}`, '-framerate', String(FPS), '-i', '-']
+        : ['-f', 'image2pipe', '-framerate', String(FPS), '-i', '-'];
+      // I4 (r09 §9 + a12 G3): master = preset slow (CRF stays 18), x264 -threads 4, AAC 256k, explicit
+      // -ar 48000, BT.709 colour tags; draft = veryfast CRF 23 (was ultrafast/28), AAC stays 192k.
+      // The -x264-params colour triple backs up the generic -color_* options: verified on ffmpeg
+      // 8.1.2, the generic options alone tag matrix+range but leave primaries/transfer "unknown"
+      // with libx264, while the x264-params triple lands all three in the VUI (tags only, no pixels).
+      const encArgs = draft ? ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000']
+        : ['-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-threads', '4', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709', '-c:a', 'aac', '-b:a', '256k', '-ar', '48000'];
+      const ff = spawn('ffmpeg', ['-v', 'error', '-y', ...inArgs,
+        ...(hasMix ? ['-ss', String(a0), '-t', String(a1 - a0), '-i', mix] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']), '-map', '0:v', '-map', '1:a',
+        ...encArgs, '-shortest', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+      // I4: ffmpeg failures were previously invisible — the close code was discarded and success was
+      // printed unconditionally. Capture spawn/stdin errors and fail loudly on a non-zero exit.
+      let ffErr = null; ff.on('error', (e) => { ffErr = ffErr || e; }); ff.stdin.on('error', (e) => { ffErr = ffErr || e; });
+      const t0 = Date.now();
+      for (let i = 0; i < n; i++) {
+        let b;
+        if (useRaw) {
+          const got = takeRawFrame(); // register the waiter before the page POSTs (see serve())
+          const len = await P.ev(RAW_FRAME(a0 + i / FPS));
+          b = await got;
+          if (len !== RAW_BYTES || b.length !== RAW_BYTES) throw new Error(`raw frame ${i}: expected ${RAW_BYTES} bytes (${RAW_W}x${RAW_H} RGBA), page sent ${len}, server received ${b.length}`);
+        } else b = jpg(await P.ev(FRAME(a0 + i / FPS, draft ? 0.8 : 0.93)));
+        if (!ff.stdin.write(b)) await new Promise((r) => ff.stdin.once('drain', r));
+        if (ffErr) throw new Error('ffmpeg: ' + ffErr.message);
+        if (i % 150 === 0) process.stdout.write(`\r${i}/${n} frames`);
+      }
+      ff.stdin.end(); const ffCode = await new Promise((r) => ff.on('close', r));
+      if (ffErr) throw new Error('ffmpeg: ' + ffErr.message);
+      if (ffCode !== 0) throw new Error(`ffmpeg failed with exit code ${ffCode} — ${out} is missing or incomplete, do NOT use it`);
+      console.log(`\r${out} (${n} frames, ${hasMix ? 'with data/mix.wav' : 'SILENT: no data/mix.wav'}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    } else console.log('modes: check · cues · sheet · frames · video · preview');
+  } finally { P.close(); srv.close(); }
+}
