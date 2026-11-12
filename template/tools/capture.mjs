@@ -119,7 +119,7 @@ const RAW_FRAME = (t) => `(async () => { OP.draw(${t}); const cv = document.getE
 // id+pose+sides (first-seen counts kept), and edge-touch entries keyed by
 // (shotId, id, side) with the first sampled t and a sampled-frame count.
 const OVERFLOW_SIDES = ['top', 'right', 'bottom', 'left'];
-function makeAudit(shotList) { return { shots: shotList || [], overflow: new Map(), edge: new Map(), sigs: new Map(), violations: [], violationKeys: new Set() }; }
+function makeAudit(shotList) { return { shots: shotList || [], overflow: new Map(), edge: new Map(), sigs: new Map(), violations: [], violationKeys: new Set(), comp: new Map(), compShots: new Map() }; }
 function sigDiffFields(a, b) {
   try {
     const pa = JSON.parse(a), pb = JSON.parse(b);
@@ -131,6 +131,7 @@ function shotIdAt(audit, t) { let id = audit.shots.length ? audit.shots[0].id : 
 function auditSample(audit, t, cuts) {
   if (!Array.isArray(cuts)) return;
   const shotId = shotIdAt(audit, t);
+  let focalFig = null;
   for (const c of cuts) {
     if (!c) continue;
     const ov = c.overflow;
@@ -162,8 +163,31 @@ function auditSample(audit, t, cuts) {
         if (prev) prev.n++;
         else audit.edge.set(key, { shot: shotId, id: c.id, side, first: t, n: 1 });
       }
+      // v5 (B7): composition + framing derive from the SAME box in the SAME
+      // sample — zero extra draws. Everything here is WARN/ADVISORY only; the
+      // CHECK verdict expression never sees these findings.
+      if (!b.behind) {
+        const fig = figBox(b), face = faceBox(fig);
+        const rec = (kind, detail) => { const key = `${shotId}\0${c.id}\0${kind}`; const prev = audit.comp.get(key); if (prev) prev.n++; else audit.comp.set(key, { kind, shot: shotId, id: c.id, first: t, n: 1, detail }); };
+        const faceArea = Math.max(0, face.x1 - face.x0) * Math.max(0, face.y1 - face.y0);
+        const zoneX = Math.max(0, Math.min(face.x1, 1080) - Math.max(face.x0, 0)), zoneY = Math.max(0, Math.min(face.y1, 1550) - Math.max(face.y0, 1340));
+        if (faceArea > 0 && zoneX * zoneY > 0.05 * faceArea) rec('zone');
+        const fcx = (face.x0 + face.x1) / 2, fcy = (face.y0 + face.y1) / 2;
+        if (fcx > 920) rec('rail');
+        if (fcy > 1620) rec('bottom');
+        const figW = fig.x1 - fig.x0, figH = fig.y1 - fig.y0;
+        if (figW > 1080 || figH > 1920) rec('exceeds', `${Math.round(figW)}×${Math.round(figH)} px vs the 1080×1920 frame`);
+        else if (figH > 0 && figH < 288) rec('small', `${Math.round((figH / 1920) * 100)}% of frame height`);
+        if (!focalFig || figH > focalFig.h) focalFig = { h: figH, cx: (fig.x0 + fig.x1) / 2, cy: (fig.y0 + fig.y1) / 2 };
+      }
     }
   }
+  // v5 (B7): rule-of-thirds aggregate — a sample's focal subject is its
+  // tallest figure; the per-shot verdict is computed at print time.
+  let agg = audit.compShots.get(shotId);
+  if (!agg) { agg = { samples: 0, focalSamples: 0, centreSamples: 0 }; audit.compShots.set(shotId, agg); }
+  agg.samples++;
+  if (focalFig) { agg.focalSamples++; if (focalFig.cx >= 360 && focalFig.cx <= 720 && focalFig.cy >= 640 && focalFig.cy <= 1280) agg.centreSamples++; }
 }
 function printAudit(audit, incomplete = false) {
   if (audit.overflow.size) for (const e of audit.overflow.values()) console.log(`CANVAS OVERFLOW: ${e.id} (${e.desc}) ${e.sides.join(' ')} — pose ${e.pose}`);
@@ -175,6 +199,65 @@ function printAudit(audit, incomplete = false) {
 function printContinuity(audit) {
   if (audit.violations.length) for (const v of audit.violations) console.log(`CONTINUITY VIOLATION: ${v.id} in ${v.shotId} — changed: ${v.fields.join(', ')}`);
   else console.log(`CONTINUITY: clean (${audit.sigs.size} named characters tracked)`);
+}
+// v5 (B7, D6-3): composition checker + framing linter. OP.cutouts' `box` is the
+// toon PLANE (canvas margins included); the figure and face boxes are fixed
+// fractions of it, from core/toon's STAGE (the stage occupies x 384..896 of the
+// 1280-wide canvas, y 256..1280 of the 1408-tall canvas) and the drawToon head
+// geometry (head disc spans stage x 118..394, y 40..316, standing adult).
+// Stated approximations (acceptable because every consumer is advisory): kid
+// heads sit lower in the stage, sitting/jumping shift the disc, lean rotates
+// the figure inside the plane. A face finding means "the face is approximately
+// here" — enough to catch a face parked in the caption zone, never a gate.
+function figBox(b) { const w = b.x1 - b.x0, h = b.y1 - b.y0;
+  return { x0: b.x0 + w * (384 / 1280), y0: b.y0 + h * (256 / 1408),
+           x1: b.x0 + w * (896 / 1280), y1: b.y0 + h * (1280 / 1408) }; }
+function faceBox(f) { const w = f.x1 - f.x0, h = f.y1 - f.y0;
+  return { x0: f.x0 + w * (118 / 512), y0: f.y0 + h * (40 / 1024),
+           x1: f.x0 + w * (394 / 512), y1: f.y0 + h * (316 / 1024) }; }
+function printComposition(audit) {
+  let zone = 0, safe = 0, thirds = 0, framing = 0;
+  for (const e of audit.comp.values()) {
+    if (e.kind === 'zone') { zone++; console.log(`CAPTION ZONE (warning): ${e.shot} ${e.id} face in caption zone (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames)`); }
+    else if (e.kind === 'rail' || e.kind === 'bottom') { safe++; console.log(`SAFE AREA (warning): ${e.shot} ${e.id} face centre ${e.kind === 'rail' ? 'under right rail' : 'in bottom UI band'} (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames)`); }
+    else if (e.kind === 'exceeds' || e.kind === 'small') { framing++; console.log(`FRAMING (warning): ${e.shot} ${e.id} subject ${e.kind === 'exceeds' ? 'exceeds the frame' : 'under 15% of frame height'} (${e.detail}) (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames)`); }
+  }
+  for (const [shot, a] of audit.compShots) {
+    if (a.focalSamples >= 4 && a.focalSamples >= 0.8 * a.samples && a.centreSamples >= 0.9 * a.focalSamples) { thirds++; console.log(`COMPOSITION (advisory): ${shot} subject dead-centre for the whole shot — check the --guides sheet`); }
+  }
+  const total = zone + safe + thirds + framing + audit.edge.size;
+  console.log(`COMPOSITION: ${total} findings (caption-zone ${zone}, safe-area ${safe}, thirds ${thirds}, framing ${framing}, edge-touch ${audit.edge.size})`);
+}
+// v5 (B7, D8 §1b + ruling R1/R5): caption audit. The renderer KEEPS CAP.maxW =
+// 960 (v4 pixels identical); the documented floors — rendered width ≤ 850 px,
+// fit ≥ 0.68 — are enforced HERE, from OP.captions()' own measureText-based
+// metrics, never a second measurer. Default: WARN only (a v4 project that
+// passes today still passes). CAP_CHECK=strict folds violations into the
+// CHECK verdict. R5: the width floor WINS — at the skill's own target length
+// the speech runs ~0.31 s/word, so the ≥0.33 s/word time floor cannot also
+// hold; it is advisory only and no audit line enforces it.
+const CAP_CHECK_STRICT = String(process.env.CAP_CHECK ?? '').trim().toLowerCase() === 'strict';
+function printCaptionAudit(capList) {
+  const total = capList.length;
+  const authored = new Set(capList.filter((c) => !c.auto).map((c) => c.line)).size;
+  const lines = new Set(capList.map((c) => c.line)).size;
+  const minFit = total ? Math.min(...capList.map((c) => c.fit)) : 1;
+  const maxW = total ? Math.max(...capList.map((c) => c.renderedW)) : 0;
+  console.log(`CAPTION AUDIT: ${total} chunks, ${authored}/${lines} lines authored, min fit ${minFit.toFixed(2)}, max rendered width ${Math.round(maxW)} px`);
+  const autoLines = [...new Set(capList.filter((c) => c.auto).map((c) => c.line))].sort((a, b) => a - b);
+  if (autoLines.length) console.log(`CAPTIONS: estimate-grade (auto-chunked) on lines ${autoLines.map((i) => i + 1).join(', ')} — author caps in script.json for a master`);
+  let fails = 0; const seen = new Set();
+  for (const c of capList) {
+    const wide = c.renderedW > 850, lowFit = c.fit < 0.68;
+    if (!wide && !lowFit) continue;
+    const key = `${c.line}\0${c.text}`;
+    if (seen.has(key)) continue; seen.add(key);
+    fails++;
+    const tag = CAP_CHECK_STRICT ? 'FAIL' : 'WARN';
+    if (wide) console.log(`CAPTION WIDTH ${tag}: line ${c.line + 1} chunk "${c.text}" renders ${Math.round(c.renderedW)} px (> 850) at t=${c.s.toFixed(2)}s — the width floor wins (the per-word time floor is advisory); split the chunk`);
+    if (lowFit) console.log(`CAPTION FIT ${tag}: line ${c.line + 1} chunk "${c.text}" fit ${c.fit.toFixed(2)} (< 0.68; raw width ${Math.round(c.rawW)} px) at t=${c.s.toFixed(2)}s — split the chunk, never shrink it`);
+  }
+  return CAP_CHECK_STRICT ? fails : 0;
 }
 const jpg = (d) => Buffer.from(d.slice(d.indexOf(',') + 1), 'base64');
 const FRAME = (t, q, label) => `(() => { const d = OP.frame(${t}, ${q}); ${label ? `const cv = document.getElementById('cv'), c = cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.fillStyle = '#000'; c.fillRect(0, 0, 250, 86); c.fillStyle = '#fff'; c.font = '700 60px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('${(+t).toFixed(2)}', 14, 64); return cv.toDataURL('image/jpeg', ${q});` : 'return d;'} })()`;
@@ -208,7 +291,8 @@ else {
       await probeRenderer(P);
       const shotList = await P.ev('OP.shots()');
       for (const s of shotList) console.log(`${s.id.padEnd(5)} ${s.at.toFixed(2).padStart(6)} → ${s.end.toFixed(2).padStart(6)}  (${(s.end - s.at).toFixed(2)} s)  ${s.note}`);
-      console.log('captions:'); for (const c of await P.ev('OP.captions()')) console.log(`  ${c.s.toFixed(2).padStart(6)}–${c.e.toFixed(2).padEnd(6)} ${c.text}`);
+      const capList = await P.ev('OP.captions()');
+      console.log('captions:'); for (const c of capList) console.log(`  ${c.s.toFixed(2).padStart(6)}–${c.e.toFixed(2).padEnd(6)} ${c.text}`);
       // WP2: the audit is merged into this same 0.25 s loop (no second pass) —
       // each sample does draw + cutouts in ONE evaluate so the cutouts describe
       // exactly the frame just drawn.
@@ -217,8 +301,12 @@ else {
       try { const castNames = await P.ev('OP.cast ? OP.cast() : null'); if (Array.isArray(castNames)) console.log(`CAST: ${castNames.join(', ')}`); } catch {}
       printAudit(audit);
       printContinuity(audit);
+      // v5 (B7): composition/framing are WARN/ADVISORY (never in the verdict);
+      // the caption audit folds in ONLY under CAP_CHECK=strict.
+      printComposition(audit);
+      const capFails = printCaptionAudit(capList);
       if (P.logs.length) console.log(P.logs.join('\n'));
-      const failed = !!(bad || P.logs.length || audit.overflow.size || audit.violations.length);
+      const failed = !!(bad || P.logs.length || audit.overflow.size || audit.violations.length || capFails);
       console.log(failed ? 'CHECK FAILED' : 'CHECK OK');
       // v5 (P-01): a failed check must fail the process too — exitCode (not exit()) so buffered
       // stdout and the finally { P.close() } cleanup still run. Successful checks still exit 0.
@@ -257,6 +345,7 @@ else {
         let bad = 0; for (let t = step / 2; t < dur; t += step) { try { const cuts = await P.ev(`(async () => { OP.draw(${t}); return OP.cutouts(); })()`); auditSample(audit, t, cuts); } catch { bad++; } }
         if (bad > 0) { console.log(`ERROR: audit failed at ${bad} sample(s) — sheet audit INCOMPLETE`); printAudit(audit, true); process.exitCode = 1; }
         else printAudit(audit);
+        printComposition(audit);
       } catch (e) { console.log(`CANVAS OVERFLOW: audit unavailable (${e.message.split('\n')[0]})`); }
     } else if (mode === 'video') {
       await probeRenderer(P);

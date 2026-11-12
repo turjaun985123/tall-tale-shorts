@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { ctx, clamp, lerp, seg, eo, eio, eob } from './core/lib';
 import { L, Wd, T } from './core/timing';
-import { camera, type Engine, type RenderLook } from './core/engine';
+import { camera, type Engine } from './core/engine';
+import { cut, createShoot, type Shot, type Cue, type ShotLook } from './core/shots';
 import * as WD from './core/world';
 import * as PR from './core/props';
 import { Toon, PROPS, type ToonLook, type ToonOptions } from './core/toon';
@@ -13,9 +14,7 @@ import * as MO from './core/motion';
 import { registerCast, castLook } from './core/cast';
 import { applyAtmosphere } from './core/env';
 
-export interface Shot { id: string; at: number; note: string; draw: (lt: number, d: number, t: number, blit: () => void) => void }
-export interface Cue { t: number; type: string; gain?: number; dur?: number }
-export type ShotLook = RenderLook & { fov?: number };
+export type { Shot, Cue, ShotLook } from './core/shots';
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const mix = (a: THREE.Vector3, b: THREE.Vector3, k: number) => a.clone().lerp(b, k);
 const talk = (t: number, on: boolean | number = 1) => (on ? 0.25 + 0.75 * Math.abs(Math.sin(t * 13)) * (0.6 + 0.4 * Math.sin(t * 5.3)) : 0);
@@ -37,15 +36,9 @@ const person = (k: string, opts?: ToonOptions) => new Toon(castLook(k), { envMat
 
 export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
   const S: Shot[] = [], CUES: Cue[] = [], add = (o: Shot) => (S.push(o), o), cue = (t: number, type: string, o: { gain?: number; dur?: number } = {}) => CUES.push({ t: +t.toFixed(3), type, ...o });
-  const cut = (i: number) => (i === 0 ? 0 : L(i) - 0.06);
   const cam = camera(36);
+  const shoot = createShoot(E, cam);
   const LOOKS: Record<string, ShotLook> = { street: { bloom: 0.15, aperture: 0.0012, maxblur: 0.008 }, room: { bloom: 0.3, aperture: 0.001, maxblur: 0.008 }, field: { bloom: 0.25, aperture: 0.001, maxblur: 0.007 } };
-  const shoot = (scene: THREE.Scene, people: Toon[], from: THREE.Vector3, to: THREE.Vector3, at: THREE.Vector3, at2: THREE.Vector3 | null, k: number, look: ShotLook, focus?: number) => {
-    if (cam.fov !== (look.fov || 36)) { cam.fov = look.fov || 36; cam.updateProjectionMatrix(); }
-    cam.position.copy(mix(from, to, k)); cam.lookAt(at2 ? mix(at, at2, k) : at);
-    people.forEach((p) => p.face(cam));
-    E.render(scene, cam, { ...look, focus: focus ?? cam.position.distanceTo(at2 ? mix(at, at2, k) : at) });
-  };
 
   // ── sets ─────────────────────────────────────────────────────────────
   const SHOP_ORDER: WD.ShopEntry[] = [['BAKERY', '#C9603F', 'brick', '#D8343F'], ['GENERAL STORE', '#6FA3B8', 'wood', null], ['BARBER', '#E3C16F', 'wood', '#3C6FB6'], ['GRAND HOTEL', '#9E4A3A', 'brick', null],

@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import type { EnvTint } from './toon';
 
-export type AtmosphereName = 'dawn' | 'noon' | 'golden' | 'dusk' | 'night' | 'storm' | 'fog';
+export type AtmosphereName = 'dawn' | 'noon' | 'golden' | 'dusk' | 'night' | 'storm' | 'fog' | 'snow' | 'underwater' | 'dust';
 
 export interface AtmospherePreset {
   name: AtmosphereName;
@@ -52,6 +52,8 @@ export interface AtmosphereRig {
   key?: THREE.DirectionalLight;
   rim?: THREE.DirectionalLight;
   group?: THREE.Group;
+  /** interior point-light fills (bulbs, room fill) — applyAtmosphere step 3b scales/lerps them toward the preset, so 'night' indoors dims the bulbs too. Absent on every v4 rig: step 3b is then a no-op and pixels are unchanged. */
+  fills?: THREE.PointLight[];
 }
 
 // Design rule for every preset below: fog colour === horizon colour (noon has
@@ -137,6 +139,37 @@ export const ATMOSPHERES: Record<AtmosphereName, AtmospherePreset> = {
     grade: { sat: 0.82, warm: 0, exposure: 0.96 },
     tint: { sat: 0.82, warm: 0, exposure: 0.94, fogColor: '#E6E9EA', fogMix: 0.35 },
   },
+  // Snow-glare (v5): bright white-blue, high bounce, long pale fog. Pairs with snowfield.
+  snow: {
+    name: 'snow',
+    skyTop: '#7FA8D8', skyHor: '#EAF2FA', skyGnd: '#EAF2FA', cloudTint: '#FFFFFF',
+    fog: { color: '#EAF2FA', near: 20, far: 95 },
+    keyCol: '#FFF4E0', keyI: 2.4, keyPos: [5, 8, 4], rimI: 0.5,
+    hemiSky: '#DCE9F7', hemiGround: '#B9C4CE', hemiI: 1.35,
+    grade: { sat: 0.92, warm: 0, exposure: 1.05 },
+    tint: { sat: 0.94, warm: 0, exposure: 1.03, fogColor: '#EAF2FA', fogMix: 0.12 },
+  },
+  // Underwater-lite (v5): fog + tint + top light only — no caustics, no refraction,
+  // no bubble system (bubbles are a cue/overlay concern, not env). Beach cutaways.
+  underwater: {
+    name: 'underwater',
+    skyTop: '#0B3B5C', skyHor: '#2E7FA8', skyGnd: '#0E2E44', cloudTint: '#7FB8D4',
+    fog: { color: '#2E7FA8', near: 4, far: 42 },
+    keyCol: '#9ADBE8', keyI: 1.6, keyPos: [0, 10, 2], rimI: 0.3,
+    hemiSky: '#3E7CA6', hemiGround: '#12303F', hemiI: 0.8,
+    grade: { sat: 0.95, warm: -0.06, exposure: 0.95 },
+    tint: { sat: 0.92, warm: -0.05, exposure: 0.94, fogColor: '#2E7FA8', fogMix: 0.30 },
+  },
+  // Dust (v5): desert haze / dust-storm-lite — a warm tan wall of air. Desert, fieldCamp.
+  dust: {
+    name: 'dust',
+    skyTop: '#B98A5A', skyHor: '#E8C79A', skyGnd: '#E8C79A', cloudTint: '#EFD3AC',
+    fog: { color: '#E8C79A', near: 10, far: 60 },
+    keyCol: '#FFD9A3', keyI: 1.8, keyPos: [-7, 6, 3], rimI: 0.25,
+    hemiSky: '#E8C79A', hemiGround: '#8A6A4A', hemiI: 1.05,
+    grade: { sat: 0.9, warm: 0.07, exposure: 0.97 },
+    tint: { sat: 0.9, warm: 0.06, exposure: 0.96, fogColor: '#E8C79A', fogMix: 0.20 },
+  },
 };
 
 function setUniformColour(uniform: THREE.IUniform, hex: string): void {
@@ -200,6 +233,19 @@ export function applyAtmosphere(scene: THREE.Scene, name: AtmosphereName | Atmos
         }
       });
     }
+  }
+
+  // 3b. Interior fills (v5, additive): a rig that exposes its point-light fills
+  //     gets them scaled by the preset's grade exposure and lerped halfway
+  //     toward the key colour, so 'night' indoors dims/re-colours the bulbs
+  //     instead of leaving them burning at full warm. Rigs without fills
+  //     (every v4 set) skip this entirely — pixels unchanged.
+  if (rig?.fills) {
+    const key = new THREE.Color(preset.keyCol);
+    rig.fills.forEach((fill) => {
+      fill.intensity *= preset.grade.exposure;
+      fill.color.lerp(key, 0.5);
+    });
   }
 
   // 4. Env-match pass — structural probe: Toon sets group.userData.toon = this

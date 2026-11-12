@@ -15,7 +15,7 @@ export interface CaptureOP {
   ready: boolean; _shots?: Shot[]; _cam?: THREE.Camera; _scene?: THREE.Scene; script?: unknown;
   duration?: () => number; draw?: (t: number) => void; frame?: (t: number, q?: number) => string;
   shots?: () => Array<{ id: string; at: number; end: number; note: string }>;
-  captions?: () => Array<{ s: number; e: number; text: string }>;
+  captions?: () => Array<{ s: number; e: number; text: string; line: number; auto: boolean; rawW: number; fit: number; renderedW: number }>;
   cues?: () => Cue[]; cutouts?: () => Array<{ id: string; desc: string; pose: string; overflow: unknown; box: CutoutBox | null; sig: string }>;
   cast?: () => string[];
   bootError?: string;
@@ -58,7 +58,7 @@ function draw(t: number) {
     OP.draw = draw;
     OP.frame = (t, q = 0.92) => { draw(t); return cv.toDataURL('image/jpeg', q); };
     OP.shots = () => shots.map((s, i) => ({ id: s.id, at: +s.at.toFixed(3), end: +(i < shots.length - 1 ? shots[i + 1].at : T.dur).toFixed(3), note: s.note || '' }));
-    OP.captions = () => captionList().map((c) => ({ s: +c.s.toFixed(3), e: +c.e.toFixed(3), text: c.words.map((w) => (w.hi ? '*' : '') + w.txt).join(' ') }));
+    OP.captions = () => captionList().map((c) => ({ s: +c.s.toFixed(3), e: +c.e.toFixed(3), text: c.words.map((w) => (w.hi ? '*' : '') + w.txt).join(' '), line: c.line, auto: c.auto, rawW: c.rawW, fit: c.fit, renderedW: c.renderedW }));
     OP.cues = () => cues.slice().sort((a, b) => a.t - b.t);
     // WP2: per-toon audit data for tools/capture.mjs — canvas overflow (painted
     // pixels in the texture border strips, from Seat A's toon.js contract) plus

@@ -19,7 +19,8 @@
 //
 // Builds on lib.js (clamp / lerp / seg). Curves take a normalised progress
 // u in [0, 1] unless their docs say otherwise, and clamp u themselves.
-import { clamp, lerp } from './lib';
+import { clamp, lerp, rnd } from './lib';
+import type { Mood, ToonState } from './toon';
 
 /**
  * smootherstep(u) — quintic smootherstep: zero slope at both ends, the softest
@@ -402,4 +403,138 @@ export function trackAhead(subjFrom: Vec3Like, subjTo: Vec3Like, offset: Vec3Lik
     pos: { x: subj.x + offset.x, y: subj.y + offset.y, z: subj.z + offset.z },
     look: lerpV(subjFrom, subjTo, clamp(kk + lead, 0, 1)),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Acting cues (v5, D4 §2–§3) — mood transitions, reactions, lip-sync-lite.
+//
+// Faces are DISCRETE drawings: drawFace cannot interpolate a brow path into a
+// spiral eye, so an in-shot mood change is the cut-out animator's real
+// technique — swap the mood during a forced blink, with a small squash /
+// head-dip accent masking the swap frame (moodCue). reactCue builds the
+// genre's core move, the word-anchored double-take, on the same masking idea.
+// talkTrack drives the existing `talk` state field from word timings for
+// ON-CAMERA lines only (narration is voice-over; faces pantomime it — driving
+// talk under VO is a rubric fault). All helpers are pure in t, like everything
+// in this file: same inputs in, same bundle out, nothing mutated.
+// ---------------------------------------------------------------------------
+
+/** one moodCue key: [time, mood, maskSecs?] — maskSecs defaults to 0.16 s */
+export type MoodKey = readonly [number, Mood, number?];
+export interface MoodCue { mood: Mood; blink: number; squash: number; headTilt: number }
+
+/**
+ * moodCue(keys, t) — a masked mood track: a per-character mood arc as ONE
+ * auditable key list. `mood` = the last key with time <= t (the first key's
+ * mood before it). Around each later key, a mask window of key[2] ?? 0.16 s
+ * centred on the key time: inside it `blink` is a triangle peaking at exactly
+ * 1 AT the key time (eyes shut on the swap instant), `squash` dips to -0.02
+ * and `headTilt` dips +2° at the key time; all three are 0 outside every
+ * window; overlapping windows take the max. Keys may be given unsorted.
+ * Usage: `const mc = moodCue([[0, 'smug'], [Wd('down'), 'shock'], [Wd('gone'), 'sad']], lt);
+ *         p.set({ ...POSES.explain, mood: mc.mood, blink: Math.max(blinkA(lt), mc.blink),
+ *                 squash: mc.squash, headTilt: mc.headTilt });`
+ */
+export function moodCue(keys: ReadonlyArray<MoodKey>, t: number): MoodCue {
+  if (!keys || keys.length === 0) return { mood: 'neutral', blink: 0, squash: 0, headTilt: 0 };
+  const sorted = [...keys].sort((a, b) => a[0] - b[0]);
+  let mood = sorted[0][1];
+  for (const k of sorted) if (t >= k[0]) mood = k[1];
+  let blink = 0, squash = 0, headTilt = 0;
+  for (let i = 1; i < sorted.length; i++) {
+    const mask = sorted[i][2] ?? 0.16, half = mask / 2, dt = t - sorted[i][0];
+    if (half > 0 && Math.abs(dt) <= half) {
+      const tri = 1 - Math.abs(dt) / half;
+      blink = Math.max(blink, tri);
+      squash = Math.min(squash, -0.02 * tri);
+      headTilt = Math.max(headTilt, 2 * tri);
+    }
+  }
+  return { mood, blink, squash, headTilt };
+}
+
+export interface ReactOpts { mood?: Mood; dir?: 1 | -1; takes?: 1 | 2; hold?: number }
+
+/**
+ * reactCue(t, tHit, opts) — the double-take, anchored ON a spoken word: call
+ * it with tHit = the word time itself (the anticipation is inside the helper)
+ * and spread the result LAST into set(). Timeline (dt = t - tHit, dir = the
+ * side the subject is on, mood defaults to 'shock'):
+ *   dt < -0.10        {} — no effect
+ *   -0.10 <= dt < 0   gaze drifts AWAY (look/headTurn negative) so the snap back reads
+ *   0 <= dt < 0.06    { blink: 1 } — the masked flip; NO mood yet, it lands as eyes open
+ *   dt >= 0.06        the reaction hold: mood, gaze snapped toward the subject,
+ *                     squash ringing via settle(t, tHit, 2.7, 5.5) (the episode-proven wobble)
+ *   takes: 2          adds the classic second take: at dt in [0.34, 0.46] the gaze flicks
+ *                     away again (blink 1 at dt ≈ 0.40), then returns at 0.46 with a
+ *                     half-size squash settle
+ *   after `hold` s    {} again (default hold = ∞ — the shot owns the exit)
+ * Usage: `p.set({ ...base, ...reactCue(t, Wd('down'), { dir: -1 }) })`.
+ */
+export function reactCue(t: number, tHit: number, opts: ReactOpts = {}): Partial<ToonState> {
+  const dt = t - tHit, dir = opts.dir ?? 1, mood = opts.mood ?? 'shock', hold = opts.hold ?? Infinity;
+  if (dt < -0.10) return {};
+  if (dt < 0) return { look: [-0.6 * dir, 0], headTurn: -0.25 * dir };
+  if (dt < 0.06) return { blink: 1 };
+  if (dt > hold) return {};
+  const out: Partial<ToonState> = { mood, look: [0.7 * dir, 0], headTurn: 0.15 * dir, squash: 0.05 * settle(t, tHit, 2.7, 5.5) };
+  if ((opts.takes ?? 1) === 2) {
+    if (dt >= 0.46) out.squash = 0.025 * settle(t, tHit + 0.46, 2.7, 5.5);
+    else if (dt >= 0.34) {
+      out.look = [-0.5 * dir, 0]; out.headTurn = -0.15 * dir;
+      if (dt >= 0.395 && dt < 0.425) out.blink = 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * crowdReact(t, tHit, seed, opts) — crowd reaction ripple: reactCue delayed
+ * by rnd(seed) * 0.18 s with the squash scaled 0.6, so a crowd ripples instead
+ * of snapping in unison. Give each crowd member a different seed; seed-equal
+ * calls stay available when unison IS the gag.
+ * Usage: `extras.forEach((p, i) => p.set({ ...base, ...crowdReact(t, wHit, i + 1) }))`.
+ */
+export function crowdReact(t: number, tHit: number, seed: number, opts: ReactOpts = {}): Partial<ToonState> {
+  const out = reactCue(t, tHit + rnd(seed) * 0.18, opts);
+  if (typeof out.squash === 'number') out.squash *= 0.6;
+  return out;
+}
+
+/** one timed word for talkTrack: timing.ts TimingWord ({w, line, s, e}) is a superset */
+export interface TalkWord { s: number; e: number; line?: number }
+
+/**
+ * talkTrack(words, t, opts) — lip-sync-lite: a `talk` value (0..~0.85) derived
+ * from word TIMINGS alone (words.json carries no energy data). 0 outside every
+ * word and in the gaps between words. Inside a word [s, e]: syllable pulses at
+ * one per `rate` s (default 0.14), shaped by a sin(πu)^0.5 envelope so the
+ * mouth closes at word boundaries; output quantised to 0.05 steps so Toon#set
+ * repaint keys stay few while reading identically. `opts.line` filters to one
+ * line's words — the spoken line. Apply ONLY to the character delivering an
+ * on-camera line, for that line's span, and pair with a mouth that talk can
+ * open (neutral/happy/smug/worried — with laugh/awe the mouth is fixed-shape
+ * and talk is inert).
+ * Usage: `p.set({ mood: 'happy', talk: talkTrack(T.words, t, { line: 7 }) })`.
+ */
+export function talkTrack(words: ReadonlyArray<TalkWord>, t: number, opts: { line?: number; gain?: number; rate?: number } = {}): number {
+  if (!words) return 0;
+  const gain = opts.gain ?? 0.85, rate = opts.rate ?? 0.14;
+  for (const w of words) {
+    if (opts.line != null && w.line !== opts.line) continue;
+    if (t < w.s || t > w.e) continue;
+    const dur = w.e - w.s;
+    if (!(dur > 0)) return 0;
+    const u = (t - w.s) / dur;
+    const beats = Math.max(1, Math.round(dur / (rate || 0.14)));
+    const v = gain * Math.abs(Math.sin(Math.PI * u * beats)) * Math.pow(Math.sin(Math.PI * u), 0.5);
+    return Math.round(v * 20) / 20;
+  }
+  return 0;
+}
+
+/** speakingAt(words, t) — true while t falls inside any word's [s, e] span. */
+export function speakingAt(words: ReadonlyArray<TalkWord>, t: number): boolean {
+  if (!words) return false;
+  return words.some((w) => t >= w.s && t <= w.e);
 }

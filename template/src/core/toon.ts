@@ -35,16 +35,24 @@
 //          legs: 'stand'|'walk'|'run'|'sit'|'jump', phase (walk cycle, radians), lean°, bob (px), squash,
 //          holdL / holdR: (g, x, y, angle) => draws a prop in that hand,  flip (mirror left/right) }
 import * as THREE from 'three';
+import type { LibraryItemMeta } from './library';
 
 export const INK = '#1F1C33';
 const LW = 9;
 const R2D = Math.PI / 180;
 
 
-export type Mood = 'neutral' | 'smug' | 'happy' | 'laugh' | 'shock' | 'worried' | 'angry' | 'sad' | 'sly' | 'proud' | 'tired' | 'dizzy' | 'determined' | 'embarrassed' | 'awe' | 'suspicious' | 'relieved';
+export type Mood = 'neutral' | 'smug' | 'happy' | 'laugh' | 'shock' | 'worried' | 'angry' | 'sad' | 'sly' | 'proud' | 'tired' | 'dizzy' | 'determined' | 'embarrassed' | 'awe' | 'suspicious' | 'relieved' | 'puzzled' | 'deadpan';
 export type LegPose = 'stand' | 'walk' | 'run' | 'sit' | 'jump';
 export type HatKind = 'none' | 'cap' | 'bowler' | 'boater' | 'beanie' | 'visor' | 'tophat' | 'bun' | 'flower' | 'bow' | 'mailcap';
 export type NeckKind = 'none' | 'bowtie' | 'tie' | 'scarf' | 'collar';
+// Runtime name lists mirroring the unions above (v5, D4 §1.1): sheets, docs and tests iterate
+// THESE instead of hardcoding names, so a union member added without a list entry is caught by
+// tests/acting.probe.ts instead of silently drifting (the v4 style sheet listed only 12 of 17
+// moods). Keep each list in union order.
+export const MOODS: readonly Mood[] = ['neutral', 'smug', 'happy', 'laugh', 'shock', 'worried', 'angry', 'sad', 'sly', 'proud', 'tired', 'dizzy', 'determined', 'embarrassed', 'awe', 'suspicious', 'relieved', 'puzzled', 'deadpan'];
+export const HATS: readonly HatKind[] = ['none', 'cap', 'bowler', 'boater', 'beanie', 'visor', 'tophat', 'bun', 'flower', 'bow', 'mailcap'];
+export const NECKS: readonly NeckKind[] = ['none', 'bowtie', 'tie', 'scarf', 'collar'];
 export type PatternKind = 'plain' | 'check' | 'stripes' | 'overalls' | 'vest' | 'apron' | 'stamps';
 /** draws a prop held in a hand: (context, hand x, hand y, hand angle in radians, side -1|+1) */
 export type PropFn = (g: CanvasRenderingContext2D, x: number, y: number, angle: number, side: number) => void;
@@ -84,6 +92,11 @@ export interface PropsMap {
   letters: PropFn; rubberStamp: PropFn; stamp: PropFn; cash: (n?: number) => PropFn; bill: PropFn;
   stack: PropFn; paper: (text?: string) => PropFn; mirror: PropFn; cup: PropFn; key: PropFn;
   sign: (text?: string, col?: string) => PropFn;
+  // v5 (additive): the D5 prop wave — reach of every entry ≤190 units from the grip
+  axe: PropFn; hammer: PropFn; wrench: PropFn; shovel: PropFn; apple: PropFn; bottle: PropFn;
+  sandwich: PropFn; fish: PropFn; flower: PropFn; egg: PropFn; feather: PropFn; ball: PropFn;
+  trophy: PropFn; phone: PropFn; camera: PropFn; radio: PropFn; umbrella: PropFn; lantern: PropFn;
+  map: (text?: string) => PropFn; rope: PropFn; medal: PropFn;
 }
 export interface ToonOptions { height?: number; res?: number; castShadow?: boolean; perspective?: boolean; multiPlane?: boolean; envMatch?: boolean }
 /** environmental colour grade for a toon cut-out, produced by an atmosphere preset (core/env.ts) */
@@ -355,10 +368,11 @@ function eye(g: CanvasRenderingContext2D, x: number, y: number, S: ResolvedState
   if (bl > 0.6) { g.lineWidth = 8; g.beginPath(); g.moveTo(x - 14, y + 4); g.quadraticCurveTo(x, y + 10, x + 14, y + 4); g.stroke(); return; }
   // pupil (suspicious: the viewer's-left eye is narrowed to a slit)
   const px = x + lx * 9, py = y + ly * 8;
-  g.beginPath(); g.ellipse(px, py, 13, 17 * (1 - bl * 0.6) * (m === 'suspicious' && side < 0 ? 0.55 : 1), 0, 0, 7); g.fill();
-  if (m === 'smug' || m === 'tired' || m === 'sly' || m === 'proud' || m === 'determined') {           // heavy lid over the top half
-    g.fillStyle = L.head; g.fillRect(x - 24, y - 28, 48, 26 + (m === 'tired' ? 6 : 0));
-    g.lineWidth = 7; g.beginPath(); g.moveTo(x - 20, y - 2 + (m === 'tired' ? 6 : 0)); g.lineTo(x + 20, y - 2 + (m === 'tired' ? 6 : 0)); g.stroke();
+  g.beginPath(); g.ellipse(px, py, 13, 17 * (1 - bl * 0.6) * (m === 'suspicious' && side < 0 ? 0.55 : 1) * (m === 'deadpan' ? 0.8 : 1), 0, 0, 7); g.fill();
+  if (m === 'smug' || m === 'tired' || m === 'sly' || m === 'proud' || m === 'determined' || m === 'deadpan') {           // heavy lid over the top half
+    const lid = m === 'tired' ? 6 : m === 'deadpan' ? 8 : 0;
+    g.fillStyle = L.head; g.fillRect(x - 24, y - 28, 48, 26 + lid);
+    g.lineWidth = 7; g.beginPath(); g.moveTo(x - 20, y - 2 + lid); g.lineTo(x + 20, y - 2 + lid); g.stroke();
   }
   if (m === 'sad' || m === 'worried') { g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(px - 3, py - 5, 3.5, 0, 7); g.fill(); }
 }
@@ -372,12 +386,14 @@ function drawFace(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedState
   // eyebrows
   const brow = { neutral: [4, 0], smug: [-8, 10], happy: [8, 0], laugh: [10, 0], shock: [24, 0], worried: [10, -16], angry: [-10, 22],
     sad: [8, -18], sly: [-6, 12], proud: [6, 4], tired: [-2, 0], dizzy: [14, 0],
-    determined: [-4, 16], embarrassed: [12, -10], awe: [26, 0], suspicious: [-2, 6], relieved: [14, -4] }[m] || [4, 0];
+    determined: [-4, 16], embarrassed: [12, -10], awe: [26, 0], suspicious: [-2, 6], relieved: [14, -4],
+    puzzled: [6, 4], deadpan: [2, 0] }[m] || [4, 0];
   g.strokeStyle = INK; g.lineWidth = 12;
   [-1, 1].forEach((s) => {
     let lift = brow[0], tilt = brow[1] * s;           // tilt > 0: inner end lower (angry)
     if ((m === 'smug' || m === 'sly') && s > 0) { lift = 16; tilt = -4; }
     if (m === 'suspicious' && s < 0) { lift = 18; tilt = -6; }   // one brow cocked up
+    if (m === 'puzzled') { if (s < 0) { lift = 16; tilt = -2; } else { lift = -2; tilt = 8; } }   // one brow up, one brow down — the whole read
     const y = ey - 44 - lift;
     g.beginPath(); g.moveTo(fx + s * (ex - 26), y + tilt * 0.5); g.quadraticCurveTo(fx + s * ex, y - 7, fx + s * (ex + 26), y - tilt * 0.5);
     g.stroke();
@@ -402,11 +418,12 @@ function drawFace(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedState
   else if (m === 'worried') { g.beginPath(); g.moveTo(fx - 26, my + 8); g.bezierCurveTo(fx - 12, my - 4, fx + 8, my + 14, fx + 26, my + 2); g.stroke(); }
   else if (m === 'angry') { g.beginPath(); g.moveTo(fx - 30, my + 12); g.quadraticCurveTo(fx, my - 8, fx + 30, my + 12); g.stroke(); g.lineWidth = 5; g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(fx - 24, my - 2, 48, 14, 6); g.fill(); g.stroke(); }
   else if (m === 'sad') { g.beginPath(); g.moveTo(fx - 24, my + 12); g.quadraticCurveTo(fx, my - 4, fx + 24, my + 12); g.stroke(); }
-  else if (m === 'tired' || m === 'dizzy') { g.beginPath(); g.moveTo(fx - 18, my + 6); g.lineTo(fx + 18, my + 6); g.stroke(); }
+  else if (m === 'tired' || m === 'dizzy' || m === 'deadpan') { g.beginPath(); g.moveTo(fx - 18, my + 6); g.lineTo(fx + 18, my + 6); g.stroke(); }
   else if (m === 'determined') { g.beginPath(); g.moveTo(fx - 24, my + 5); g.lineTo(fx + 24, my + 1); g.stroke(); }
   else if (m === 'embarrassed') { g.beginPath(); g.moveTo(fx - 17, my + 4); g.quadraticCurveTo(fx - 8, my - 2, fx, my + 4); g.quadraticCurveTo(fx + 8, my + 10, fx + 17, my + 4); g.stroke(); }
   else if (m === 'awe') openMouth(11, 13, false);
   else if (m === 'suspicious') { g.beginPath(); g.moveTo(fx - 22, my); g.quadraticCurveTo(fx, my + 2, fx + 24, my + 9); g.stroke(); }
+  else if (m === 'puzzled') { g.beginPath(); g.moveTo(fx - 16, my + 5); g.quadraticCurveTo(fx, my + 1, fx + 16, my - 1); g.stroke(); }
   else if (m === 'relieved') { g.beginPath(); g.moveTo(fx - 20, my); g.quadraticCurveTo(fx, my + 18, fx + 20, my); g.stroke(); g.fillStyle = '#3A1A2A'; g.beginPath(); g.ellipse(fx, my + 16, 5, 3, 0, 0, 7); g.fill(); }
   else { g.beginPath(); g.moveTo(fx - 20, my + 2); g.quadraticCurveTo(fx, my + 14, fx + 20, my + 2); g.stroke(); }
   if (L.extra.includes('mustache')) {
@@ -483,6 +500,28 @@ export const PROPS: PropsMap = {
   cup: (g, x, y) => { g.fillStyle = '#F4EFE4'; g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.roundRect(x - 30, y - 70, 60, 70, [4, 4, 14, 14]); g.fill(); g.stroke(); g.beginPath(); g.arc(x + 34, y - 36, 16, -1.4, 1.4); g.stroke(); g.fillStyle = '#7A4A2A'; g.fillRect(x - 24, y - 64, 48, 10); },
   key: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 5; g.fillStyle = '#E6B850'; g.beginPath(); g.arc(x, y - 60, 22, 0, 7); g.fill(); g.stroke(); g.fillRect(x - 5, y - 40, 10, 50); g.strokeRect(x - 5, y - 40, 10, 50); },
   sign: (text = 'SALE', col = '#F2EDE0') => (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#9A6A43'; g.fillRect(x - 6, y - 150, 12, 160); g.strokeRect(x - 6, y - 150, 12, 160); g.fillStyle = col; g.beginPath(); g.roundRect(x - 100, y - 250, 200, 110, 10); g.fill(); g.stroke(); g.fillStyle = INK; g.font = '900 44px Inter'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y - 194); },
+  // ---------- v5 props (additive) — reach = farthest painted point from the grip (0,0), measured from the draw code; contract: ≤190 ----------
+  axe: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#9A6A43'; g.beginPath(); g.roundRect(x - 8, y - 135, 16, 150, 7); g.fill(); g.stroke(); g.fillStyle = '#C9CDD4'; g.beginPath(); g.moveTo(x + 4, y - 138); g.lineTo(x + 18, y - 95); g.lineTo(x + 2, y - 88); g.quadraticCurveTo(x - 30, y - 104, x - 45, y - 150); g.quadraticCurveTo(x - 22, y - 140, x + 4, y - 138); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#8A8D91'; g.fillRect(x - 4, y - 140, 12, 46); },
+  hammer: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#9A6A43'; g.beginPath(); g.roundRect(x - 7, y - 100, 14, 120, 6); g.fill(); g.stroke(); g.fillStyle = '#B9BEC7'; g.beginPath(); g.roundRect(x - 52, y - 128, 104, 32, 6); g.fill(); g.stroke(); g.fillStyle = '#8A8D91'; g.fillRect(x - 52, y - 118, 14, 12); g.fillRect(x + 38, y - 118, 14, 12); },
+  wrench: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#B9BEC7'; g.beginPath(); g.roundRect(x - 9, y - 95, 18, 113, 8); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y - 104, 19, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#FFFFFF'; g.beginPath(); g.moveTo(x, y - 104); g.lineTo(x + 20, y - 122); g.lineTo(x + 22, y - 96); g.closePath(); g.fill(); },
+  shovel: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#9A6A43'; g.fillRect(x - 7, y - 140, 14, 200); g.strokeRect(x - 7, y - 140, 14, 200); g.lineWidth = 7; g.beginPath(); g.roundRect(x - 20, y - 168, 40, 34, 10); g.stroke(); g.fillStyle = '#8A8D91'; g.beginPath(); g.moveTo(x - 13, y + 52); g.lineTo(x + 13, y + 52); g.lineTo(x + 26, y + 128); g.quadraticCurveTo(x + 24, y + 168, x, y + 186); g.quadraticCurveTo(x - 24, y + 168, x - 26, y + 128); g.closePath(); g.fill(); g.stroke(); },
+  apple: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#D8343F'; g.beginPath(); g.arc(x, y - 26, 24, 0, 7); g.fill(); g.stroke(); g.strokeStyle = '#6B4A3A'; g.lineWidth = 5; g.beginPath(); g.moveTo(x, y - 44); g.quadraticCurveTo(x + 4, y - 54, x + 8, y - 56); g.stroke(); g.fillStyle = '#5DA83E'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.ellipse(x + 14, y - 50, 11, 6, -0.5, 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(x - 9, y - 34, 6, 10, 0.4, 0, 7); g.fill(); },
+  bottle: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#3E7C59'; g.beginPath(); g.roundRect(x - 17, y - 80, 34, 80, 8); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x - 17, y - 80); g.quadraticCurveTo(x - 8, y - 92, x - 7, y - 100); g.lineTo(x + 7, y - 100); g.quadraticCurveTo(x + 8, y - 92, x + 17, y - 80); g.fill(); g.fillRect(x - 7, y - 104, 14, 8); g.fillStyle = '#C9A13B'; g.fillRect(x - 9, y - 112, 18, 9); g.strokeRect(x - 9, y - 112, 18, 9); g.fillStyle = '#F2E6CF'; g.fillRect(x - 12, y - 62, 24, 30); },
+  sandwich: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#EFBE7D'; g.beginPath(); g.moveTo(x - 40, y - 40); g.lineTo(x + 40, y - 40); g.lineTo(x, y + 6); g.closePath(); g.fill(); g.stroke(); g.strokeStyle = '#5DA83E'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 30, y - 26); for (let i = 0; i < 4; i++) g.quadraticCurveTo(x - 22 + i * 16, y - 34, x - 14 + i * 16, y - 26); g.stroke(); g.fillStyle = '#D8343F'; g.beginPath(); g.arc(x - 8, y - 18, 7, 0, 7); g.fill(); g.fillStyle = '#F6C945'; g.beginPath(); g.moveTo(x - 24, y - 12); g.lineTo(x + 16, y - 12); g.lineTo(x - 4, y + 2); g.closePath(); g.fill(); },
+  fish: (g, x, y) => { g.save(); g.translate(x + 22, y - 38); g.rotate(-0.6); g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#E8873A'; g.beginPath(); g.ellipse(0, 0, 55, 24, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-50, 0); g.lineTo(-78, -20); g.lineTo(-78, 20); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(34, -6, 8, 0, 7); g.fill(); g.stroke(); g.fillStyle = INK; g.beginPath(); g.arc(36, -6, 4, 0, 7); g.fill(); g.strokeStyle = '#C25E1E'; g.lineWidth = 4; [-16, 0, 16].forEach((dx) => { g.beginPath(); g.arc(dx, 0, 12, -0.9, 0.9); g.stroke(); }); g.restore(); },
+  flower: (g, x, y) => { g.strokeStyle = '#3E7C43'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y + 10); g.quadraticCurveTo(x - 4, y - 30, x, y - 70); g.stroke(); g.fillStyle = '#5DA83E'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.ellipse(x - 13, y - 38, 12, 6, -0.6, 0, 7); g.fill(); g.stroke(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.fillStyle = '#F29BB5'; g.beginPath(); g.arc(x + Math.cos(a) * 15, y - 86 + Math.sin(a) * 15, 12, 0, 7); g.fill(); g.lineWidth = 4; g.stroke(); } g.fillStyle = '#F6C945'; g.beginPath(); g.arc(x, y - 86, 10, 0, 7); g.fill(); g.stroke(); },
+  egg: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#F7F1E3'; g.beginPath(); g.ellipse(x, y - 28, 21, 27, 0, 0, 7); g.fill(); g.stroke(); g.strokeStyle = '#C9BFA8'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 20, y - 30); g.lineTo(x - 8, y - 22); g.lineTo(x + 2, y - 31); g.lineTo(x + 12, y - 23); g.lineTo(x + 20, y - 29); g.stroke(); },
+  feather: (g, x, y) => { g.save(); g.translate(x, y); g.rotate(0.3); g.strokeStyle = INK; g.lineWidth = 5; g.fillStyle = '#BFD9EA'; g.beginPath(); g.moveTo(0, 10); g.bezierCurveTo(-24, -20, -20, -70, 6, -104); g.bezierCurveTo(26, -66, 22, -18, 0, 10); g.closePath(); g.fill(); g.stroke(); g.strokeStyle = '#7FA3BC'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 10); g.quadraticCurveTo(2, -50, 6, -102); g.stroke(); g.restore(); },
+  ball: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#F4EFE4'; g.beginPath(); g.arc(x, y - 36, 34, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#D8343F'; g.beginPath(); g.arc(x, y - 36, 34, 0.9, 2.2); g.lineTo(x, y - 36); g.closePath(); g.fill(); g.beginPath(); g.arc(x, y - 36, 34, 3.6, 4.9); g.lineTo(x, y - 36); g.closePath(); g.fill(); g.fillStyle = '#3C6FB6'; g.beginPath(); g.arc(x, y - 36, 34, 5.6, 6.9); g.lineTo(x, y - 36); g.closePath(); g.fill(); },
+  trophy: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#E6B850'; g.beginPath(); g.moveTo(x - 30, y - 95); g.lineTo(x + 30, y - 95); g.quadraticCurveTo(x + 28, y - 48, x + 8, y - 40); g.lineTo(x - 8, y - 40); g.quadraticCurveTo(x - 28, y - 48, x - 30, y - 95); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(x - 32, y - 72, 13, Math.PI * 0.5, Math.PI * 1.6); g.stroke(); g.beginPath(); g.arc(x + 32, y - 72, 13, -Math.PI * 0.6, Math.PI * 0.5); g.stroke(); g.fillRect(x - 6, y - 40, 12, 20); g.strokeRect(x - 6, y - 40, 12, 20); g.fillRect(x - 22, y - 20, 44, 14); g.strokeRect(x - 22, y - 20, 44, 14); g.fillStyle = '#FFF3C4'; g.beginPath(); g.arc(x, y - 72, 9, 0, 7); g.fill(); },
+  phone: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#2A2A33'; g.beginPath(); g.roundRect(x - 21, y - 78, 42, 76, 8); g.fill(); g.stroke(); g.fillStyle = '#BFE6F5'; g.fillRect(x - 15, y - 64, 30, 48); g.fillStyle = '#8A8D91'; g.beginPath(); g.arc(x, y - 70, 3, 0, 7); g.fill(); g.fillStyle = '#F4EFE4'; g.beginPath(); g.arc(x, y - 9, 4, 0, 7); g.fill(); },
+  camera: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#4A4A52'; g.beginPath(); g.roundRect(x - 46, y - 78, 92, 72, 8); g.fill(); g.stroke(); g.fillStyle = '#6E6A6A'; g.fillRect(x - 14, y - 92, 24, 14); g.strokeRect(x - 14, y - 92, 24, 14); g.fillStyle = '#B9BEC7'; g.beginPath(); g.arc(x, y - 42, 20, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#2B4A70'; g.beginPath(); g.arc(x, y - 42, 12, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.arc(x - 4, y - 46, 4, 0, 7); g.fill(); g.fillStyle = '#D8343F'; g.beginPath(); g.arc(x + 36, y - 68, 5, 0, 7); g.fill(); },
+  radio: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.moveTo(x + 26, y - 90); g.lineTo(x + 64, y - 140); g.stroke(); g.fillStyle = '#D8343F'; g.beginPath(); g.arc(x + 64, y - 140, 5, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#7A5236'; g.beginPath(); g.roundRect(x - 52, y - 96, 82, 100, 8); g.fill(); g.stroke(); g.fillStyle = '#3A2A22'; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { g.beginPath(); g.arc(x - 34 + c * 13, y - 62 + r * 15, 4, 0, 7); g.fill(); } g.fillStyle = '#F2D37A'; g.beginPath(); g.arc(x + 8, y - 52, 13, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#F4EFE4'; g.fillRect(x - 44, y - 88, 66, 14); },
+  umbrella: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y - 100); g.lineTo(x, y + 4); g.stroke(); g.beginPath(); g.arc(x + 8, y + 6, 8, 0, Math.PI); g.stroke(); g.fillStyle = '#3C6FB6'; g.beginPath(); g.moveTo(x - 100, y - 56); g.quadraticCurveTo(x, y - 128, x + 100, y - 56); g.quadraticCurveTo(x + 66, y - 42, x + 33, y - 56); g.quadraticCurveTo(x, y - 42, x - 33, y - 56); g.quadraticCurveTo(x - 66, y - 42, x - 100, y - 56); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#2A2A33'; g.fillRect(x - 3, y - 116, 6, 14); },
+  lantern: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.arc(x, y - 96, 16, Math.PI, 0); g.stroke(); g.fillStyle = '#3A3A3F'; g.fillRect(x - 20, y - 96, 40, 12); g.strokeRect(x - 20, y - 96, 40, 12); g.fillStyle = '#FFDF8A'; g.beginPath(); g.roundRect(x - 22, y - 84, 44, 60, 6); g.fill(); g.stroke(); g.fillStyle = '#FFB84D'; g.beginPath(); g.ellipse(x, y - 52, 8, 13, 0, 0, 7); g.fill(); g.fillStyle = '#3A3A3F'; g.fillRect(x - 24, y - 24, 48, 12); g.strokeRect(x - 24, y - 24, 48, 12); },
+  map: (text = '') => (g, x, y) => { g.save(); g.translate(x, y - 58); g.rotate(-0.05); g.fillStyle = '#F2E6CF'; g.strokeStyle = INK; g.lineWidth = 5; g.beginPath(); g.rect(-75, -55, 150, 110); g.fill(); g.stroke(); g.strokeStyle = '#C9BFA8'; g.lineWidth = 3; g.beginPath(); g.moveTo(-25, -55); g.lineTo(-25, 55); g.moveTo(25, -55); g.lineTo(25, 55); g.stroke(); g.strokeStyle = '#D8343F'; g.lineWidth = 4; g.setLineDash([8, 6]); g.beginPath(); g.moveTo(-58, 34); g.quadraticCurveTo(-10, -6, 30, -18); g.stroke(); g.setLineDash([]); g.lineWidth = 6; g.beginPath(); g.moveTo(38, -34); g.lineTo(56, -16); g.moveTo(56, -34); g.lineTo(38, -16); g.stroke(); if (text) { g.fillStyle = INK; g.font = '900 20px Inter'; g.textAlign = 'center'; g.fillText(text, 0, 46); } g.restore(); },
+  rope: (g, x, y) => { g.strokeStyle = '#9A6A43'; g.lineWidth = 9; [-16, -34, -52].forEach((cy) => { g.beginPath(); g.ellipse(x, y + cy, 40, 15, 0, 0, 7); g.stroke(); }); g.strokeStyle = INK; g.lineWidth = 3; [-16, -34, -52].forEach((cy) => { g.beginPath(); g.ellipse(x, y + cy, 40, 15, 0, 0, 7); g.stroke(); }); g.strokeStyle = '#9A6A43'; g.lineWidth = 8; g.beginPath(); g.moveTo(x + 34, y - 20); g.quadraticCurveTo(x + 48, y + 6, x + 30, y + 26); g.stroke(); },
+  medal: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 5; g.fillStyle = '#3C6FB6'; g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x - 18, y + 36); g.lineTo(x - 6, y + 40); g.lineTo(x, y + 10); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#D8343F'; g.beginPath(); g.moveTo(x + 4, y); g.lineTo(x, y + 10); g.lineTo(x + 6, y + 40); g.lineTo(x + 18, y + 36); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#E6B850'; g.beginPath(); g.arc(x, y + 58, 23, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#FFF3C4'; g.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * (Math.PI * 4 / 5); g.lineTo(x + Math.cos(a) * 12, y + 58 + Math.sin(a) * 12); } g.closePath(); g.fill(); },
 };
 function bill(g: CanvasRenderingContext2D, x: number, y: number, rot: number) {
   g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = '#9ED39A'; g.strokeStyle = INK; g.lineWidth = 5;
@@ -723,3 +762,42 @@ export function camPitchOf(toon: Toon, camPos: { x: number; y: number; z: number
   const pitchAng = dh < 1e-4 ? 0 : Math.atan2(dy, dh);
   return clamp(pitchAng / 0.9, -1, 1);
 }
+
+// ---------- skill-library metadata (v5, D4 §5.1) ----------
+// One meta row per library item, declared next to the data it describes; Squad 10's
+// library/*.md docs are generated from these rows so the docs cannot drift from the code.
+// Previews are always engine renders (castsheet / sheets), never generated art (Hard Law 2).
+const moodMeta = (name: Mood, display: string, since: string): LibraryItemMeta => ({
+  id: `mood.${name}`, kind: 'mood', name: display, snippet: `p.set({ mood: '${name}' })`,
+  captionSafe: 'face-only change; nothing enters the caption zone', preview: `library/previews/mood.${name}.jpg`,
+  optIn: `mood: '${name}'`, since,
+});
+export const MOODS_LIBRARY: LibraryItemMeta[] = [
+  moodMeta('neutral', 'Neutral', 'pre-5.0'), moodMeta('smug', 'Smug', 'pre-5.0'), moodMeta('happy', 'Happy', 'pre-5.0'),
+  moodMeta('laugh', 'Laugh', 'pre-5.0'), moodMeta('shock', 'Shock', 'pre-5.0'), moodMeta('worried', 'Worried', 'pre-5.0'),
+  moodMeta('angry', 'Angry', 'pre-5.0'), moodMeta('sad', 'Sad', 'pre-5.0'), moodMeta('sly', 'Sly', 'pre-5.0'),
+  moodMeta('proud', 'Proud', 'pre-5.0'), moodMeta('tired', 'Tired', 'pre-5.0'), moodMeta('dizzy', 'Dizzy', 'pre-5.0'),
+  moodMeta('determined', 'Determined', '4.0'), moodMeta('embarrassed', 'Embarrassed', '4.0'), moodMeta('awe', 'Awe', '4.0'),
+  moodMeta('suspicious', 'Suspicious', '4.0'), moodMeta('relieved', 'Relieved', '4.0'),
+  moodMeta('puzzled', 'Puzzled — one brow up, one down; the thinking-it-over face', '5.0'),
+  moodMeta('deadpan', 'Deadpan — heavy lids, flat mouth; the micro-beat after a reveal', '5.0'),
+];
+const hatMeta = (name: HatKind): LibraryItemMeta => ({
+  id: `hat.${name}`, kind: 'hat', name, snippet: `registerCast('hero', { hat: '${name}' })`,
+  captionSafe: 'identity field (lookSignature) — choose at registerCast time, never swap mid-film',
+  preview: `library/previews/hat.${name}.jpg`, optIn: `hat: '${name}'`, since: 'pre-5.0',
+});
+export const HATS_LIBRARY: LibraryItemMeta[] = HATS.map(hatMeta);
+const neckMeta = (name: NeckKind): LibraryItemMeta => ({
+  id: `neck.${name}`, kind: 'neck', name, snippet: `registerCast('hero', { neck: '${name}' })`,
+  captionSafe: 'identity field (lookSignature) — choose at registerCast time, never swap mid-film',
+  preview: `library/previews/neck.${name}.jpg`, optIn: `neck: '${name}'`, since: 'pre-5.0',
+});
+export const NECKS_LIBRARY: LibraryItemMeta[] = NECKS.map(neckMeta);
+/** the extra strings drawFace/drawPattern actually honour (unknown strings are silently ignored) */
+export const EXTRAS: readonly string[] = ['mustache', 'glasses', 'freckles', 'blush', 'pencil', 'monocle'];
+export const EXTRAS_LIBRARY: LibraryItemMeta[] = EXTRAS.map((name) => ({
+  id: `extra.${name}`, kind: 'extra' as const, name, snippet: `registerCast('hero', { extra: ['${name}'] })`,
+  captionSafe: 'identity field (lookSignature) — choose at registerCast time, never swap mid-film',
+  preview: `library/previews/extra.${name}.jpg`, optIn: `extra: ['${name}']`, since: 'pre-5.0',
+}));

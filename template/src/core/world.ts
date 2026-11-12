@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { lightRig, type Engine, type LightRig } from './engine';
 import { Toon, type Mood, type ToonLook } from './toon';
+import { barn, boat, house, lander, tent, sandbags, watchtower, type HouseGroup } from './props';
 
 const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -14,8 +15,8 @@ export type ShopEntry = readonly [string, string, string, string | null];
 export interface BuildingInfo { name: string; side: number; z: number; w: number; h: number; x: number }
 export interface MainStreetOptions { len?: number; people?: boolean; cars?: boolean; dusk?: boolean; shops?: ReadonlyArray<ShopEntry> }
 export interface MainStreetSet { scene: THREE.Scene; sun: LightRig; people: Toon[]; cars: THREE.Group[]; buildings: BuildingInfo[]; faceAll: (cam: THREE.Camera) => void }
-export interface InteriorOptions { w?: number; depth?: number; h?: number; wall?: string; motif?: string; floor?: string; ceiling?: string; view?: THREE.Texture | null; bulbs?: boolean; signText?: string | null; picture?: boolean; counterOn?: boolean; litter?: boolean }
-export interface InteriorSet { scene: THREE.Scene; sun: { key: THREE.DirectionalLight }; counter: THREE.Group; window: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; w: number; depth: number; h: number }
+export interface InteriorOptions { w?: number; depth?: number; h?: number; wall?: string; motif?: string; floor?: string; ceiling?: string; view?: THREE.Texture | null; bulbs?: boolean; signText?: string | null; picture?: boolean; counterOn?: boolean; litter?: boolean; preset?: 'shop' | 'home' | 'office' | 'classroom' }
+export interface InteriorSet { scene: THREE.Scene; sun: { key: THREE.DirectionalLight; fills: THREE.PointLight[] }; counter: THREE.Group; window: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; w: number; depth: number; h: number }
 export interface MeadowOptions { sunset?: boolean; flowers?: boolean; fenceOn?: boolean; treesOn?: boolean }
 export interface MeadowSet { scene: THREE.Scene; sun: LightRig }
 export interface FacadeOptions { wall?: string; kind?: string; trim?: string; sign?: string; signText?: string; awning?: string | null; w?: number; h?: number; seed?: number }
@@ -89,6 +90,19 @@ export const T = {
   grass: (col = '#6DBB4A', rep: [number, number] = [1, 1]) => canvasTex('grass' + col, 512, 512, (g, w, h) => {
     g.fillStyle = col; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 5000; i++) { const x = rnd(i * 1.3) * w, y = rnd(i * 2.9) * h; g.strokeStyle = shade(col, 0.7 + rnd(i * 7.7) * 0.6); g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd(i) - 0.5) * 6, y - 6 - rnd(i * 9) * 8); g.stroke(); }
+  }, rep),
+  sand: (col = '#E3C078', rep: [number, number] = [1, 1]) => canvasTex('sand' + col, 512, 512, (g, w, h) => {
+    g.fillStyle = col; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3200; i++) { g.fillStyle = shade(col, 0.78 + rnd(i) * 0.45); g.globalAlpha = 0.5; g.beginPath(); g.arc(rnd(i * 2.3) * w, rnd(i * 3.1) * h, 1 + rnd(i * 5.7) * 2, 0, 7); g.fill(); }
+    g.globalAlpha = 0.16; g.strokeStyle = shade(col, 0.68); g.lineWidth = 3;
+    for (let r = 0; r < 7; r++) { g.beginPath(); for (let x = 0; x <= w; x += 16) { const y = 30 + r * 70 + Math.sin(x * 0.05 + r * 2.2) * 7; x === 0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); }
+    g.globalAlpha = 1;
+  }, rep),
+  snow: (col = '#F4F8FC', rep: [number, number] = [1, 1]) => canvasTex('snow' + col, 512, 512, (g, w, h) => {
+    g.fillStyle = col; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2400; i++) { g.fillStyle = shade(col, 0.9 + rnd(i) * 0.09); g.globalAlpha = 0.55; g.beginPath(); g.arc(rnd(i * 1.9) * w, rnd(i * 2.7) * h, 1 + rnd(i * 4.3) * 3, 0, 7); g.fill(); }
+    g.globalAlpha = 0.10; g.fillStyle = '#9FB8D8'; for (let i = 0; i < 260; i++) { g.beginPath(); g.arc(rnd(i * 3.3) * w, rnd(i * 6.1) * h, 1.5 + rnd(i * 2.2) * 2.5, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.fillStyle = '#FFFFFF'; for (let i = 0; i < 130; i++) g.fillRect(rnd(i * 7.7) * w, rnd(i * 8.3) * h, 2.5, 2.5);
   }, rep),
   felt: (col = '#1F5A45') => canvasTex('felt' + col, 256, 256, (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); for (let i = 0; i < 3000; i++) { g.fillStyle = shade(col, 0.85 + rnd(i) * 0.3); g.fillRect(rnd(i * 3) * w, rnd(i * 7) * h, 2, 2); } }),
 };
@@ -190,6 +204,10 @@ export function tree(s = 1, col = '#4E9A3C', kind = 'round'): THREE.Group {
   const g = new THREE.Group();
   cyl(0.12 * s, 0.18 * s, 1.6 * s, mat({ color: '#7A5234' }), 0, 0.8 * s, 0, g);
   const lm = mat({ color: col });
+  if (kind === 'pine') { // v5: trunk + 3 stacked cones (snowfield/mountain); pass a pale col for a snow-dusted read
+    [[1.15, 1.9], [0.85, 2.75], [0.55, 3.55]].forEach(([r, y], i) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r * s, 1.7 * s, 10), mat({ color: shade(col, 0.88 + i * 0.09) })); c.position.y = y * s; c.castShadow = true; g.add(c); });
+    return g;
+  }
   if (kind === 'cypress') { const c = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), lm); c.scale.set(0.7 * s, 2.6 * s, 0.7 * s); c.position.y = 3.2 * s; c.castShadow = true; g.add(c); }
   else [[0, 2.3, 0, 1.0], [0.6, 2.0, 0.2, 0.75], [-0.6, 2.0, -0.1, 0.8], [0.1, 2.9, -0.2, 0.75], [0.2, 2.2, 0.6, 0.7]].forEach(([x, y, z, r], i) => {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 2), mat({ color: shade(col, 0.9 + rnd(i) * 0.2) })); m.position.set(x * s, y * s, z * s); m.castShadow = true; g.add(m);
@@ -288,8 +306,25 @@ export function mainStreet(E: Engine, { len = 70, people = true, cars = true, du
   return { scene, sun, people: crowd, cars: carsList, buildings, faceAll(cam: THREE.Camera) { crowd.forEach((p) => p.face(cam)); } };
 }
 
+/** interior() preset defaults (v5): a preset supplies values ONLY for fields the caller left
+ *  unset — it changes no geometry code path. 'shop' is exactly the v4 defaults, so a call with
+ *  no preset (or preset:'shop' and the same explicit fields) renders byte-identically to v4. */
+export const INTERIOR_PRESETS: Record<'shop' | 'home' | 'office' | 'classroom', { wall: string; motif: string; floor: string; signText: string | null; counterOn: boolean; picture: boolean }> = {
+  shop: { wall: '#9E2E3A', motif: '#B8414C', floor: '#A8693E', signText: 'NO CREDIT · CASH ONLY', counterOn: true, picture: true },
+  home: { wall: '#7FA36A', motif: '#93B584', floor: '#8A5A36', signText: null, counterOn: false, picture: true },
+  office: { wall: '#5F7A8A', motif: '#72909E', floor: '#A8693E', signText: 'OFFICE', counterOn: true, picture: false },
+  classroom: { wall: '#C9A86A', motif: '#D8BC82', floor: '#A8693E', signText: null, counterOn: false, picture: true },
+};
+
 /** a shop / office interior. Back wall z = -depth, window in it; counter along the right side. */
-export function interior(E: Engine, { w = 8, depth = 7, h = 4.2, wall = '#9E2E3A', motif = '#B8414C', floor = '#A8693E', ceiling = '#24524A', view = null, bulbs = true, signText = 'NO CREDIT · CASH ONLY', picture = true, counterOn = true, litter = true }: InteriorOptions = {}): InteriorSet {
+export function interior(E: Engine, opts: InteriorOptions = {}): InteriorSet {
+  const P = INTERIOR_PRESETS[opts.preset ?? 'shop'];
+  const w = opts.w ?? 8, depth = opts.depth ?? 7, h = opts.h ?? 4.2, ceiling = opts.ceiling ?? '#24524A';
+  const view = opts.view ?? null, bulbs = opts.bulbs ?? true, litter = opts.litter ?? true;
+  const wall = opts.wall ?? P.wall, motif = opts.motif ?? P.motif, floor = opts.floor ?? P.floor;
+  const signText = opts.signText !== undefined ? opts.signText : P.signText;
+  const picture = opts.picture !== undefined ? opts.picture : P.picture;
+  const counterOn = opts.counterOn !== undefined ? opts.counterOn : P.counterOn;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#1A1418');
   scene.environment = E.envMap; scene.environmentIntensity = 0.35;
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, depth + 2), mat({ map: T.planks(floor, [w / 2.5, (depth + 2) / 2.5]) })); fl.rotation.x = -Math.PI / 2; fl.position.z = -depth / 2 + 1; fl.receiveShadow = true; scene.add(fl);
@@ -324,17 +359,20 @@ export function interior(E: Engine, { w = 8, depth = 7, h = 4.2, wall = '#9E2E3A
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 0.5, far: 30 }); sun.shadow.bias = -0.0006; sun.shadow.camera.updateProjectionMatrix(); sun.shadow.radius = 4;
   scene.add(sun, sun.target); scene.add(new THREE.HemisphereLight('#FFE9D2', '#5A3A2A', 1.1));
   const fill = new THREE.PointLight('#FFD9A8', 6, 12, 1.4); fill.position.set(0, 3.2, -1); scene.add(fill);
+  const bulbLights: THREE.PointLight[] = [];
   if (bulbs) [[-1.5, -2.2], [1.6, -4.5]].forEach(([x, z]) => {
     const cord = cyl(0.008, 0.008, 1.0, new THREE.MeshBasicMaterial({ color: '#C9A13B' }), x, h - 0.5, z, scene, 4);
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshStandardMaterial({ color: '#FFF6DA', emissive: '#FFE7A0', emissiveIntensity: 2.2 })); b.position.set(x, h - 1.05, z); scene.add(b);
-    const pl = new THREE.PointLight('#FFD9A0', 3, 6, 1.6); pl.position.set(x, h - 1.15, z); scene.add(pl);
+    const pl = new THREE.PointLight('#FFD9A0', 3, 6, 1.6); pl.position.set(x, h - 1.15, z); scene.add(pl); bulbLights.push(pl);
   });
   // floor litter (betting slips / paper) for life
   const slips = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.1), new THREE.MeshStandardMaterial({ color: '#F2E6CF', side: THREE.DoubleSide }), 140);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let i = 0; i < 140; i++) { e.set(-Math.PI / 2, 0, rnd(i * 3) * 6.3); q.setFromEuler(e); m4.compose(new THREE.Vector3((rnd(i) - 0.5) * (w - 1), 0.005 + i * 0.00005, -rnd(i * 7) * depth + 0.8), q, new THREE.Vector3(1, 1, 1)); slips.setMatrixAt(i, m4); slips.setColorAt(i, new THREE.Color(['#F2E6CF', '#E9D7A5', '#F4C7B0', '#CFE3D0'][i % 4])); }
   slips.receiveShadow = true; if (litter) scene.add(slips);
-  return { scene, sun: { key: sun }, counter, window: viewPlane, w, depth, h };
+  // v5: the rig now also exposes its point-light fills (env.ts AtmosphereRig.fills) so an
+  // atmosphere pass can dim the bulbs at 'night'. Return-shape addition only — .key is as before.
+  return { scene, sun: { key: sun, fills: [fill, ...bulbLights] }, counter, window: viewPlane, w, depth, h };
 }
 
 /** grass, hills, a fence, trees, flowers. sunset: true = pink/orange evening */
@@ -367,4 +405,336 @@ export function snapshot(E: Engine, scene: THREE.Scene, cam: THREE.Camera, w = 1
   const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, type: THREE.HalfFloatType });
   const r = E.renderer; const prev = r.getRenderTarget(); r.setRenderTarget(rt); r.shadowMap.needsUpdate = true; r.render(scene, cam); r.setRenderTarget(prev);
   return rt.texture;
+}
+
+// ---------- v5 pieces (additive) ----------
+/** a palm: trunk of stacked segments leaning as it climbs, painted-frond planes + coconuts at the crown */
+export function palm(s = 1, lean = 0.18): THREE.Group {
+  const g = new THREE.Group();
+  const bark = mat({ color: '#8A6A4A', map: T.planks('#8A6A4A', [0.4, 1]) });
+  const segH = 0.62 * s;
+  let px = 0, py = 0;
+  for (let i = 0; i < 5; i++) {
+    const ang = lean * (i / 4);
+    const seg = cyl(0.085 * s, 0.11 * s, segH + 0.05, bark, px + Math.sin(ang) * segH / 2, py + Math.cos(ang) * segH / 2, 0, g, 8);
+    seg.rotation.z = -ang;
+    px += Math.sin(ang) * segH; py += Math.cos(ang) * segH;
+  }
+  const frondT = canvasTex('palmfrond', 256, 128, (c) => {
+    c.clearRect(0, 0, 256, 128); c.fillStyle = '#4E8A3C';
+    c.beginPath(); c.moveTo(6, 64); c.quadraticCurveTo(110, 18, 250, 58); c.quadraticCurveTo(120, 84, 6, 64); c.fill();
+    c.strokeStyle = '#3A6B2E'; c.lineWidth = 5; c.beginPath(); c.moveTo(8, 64); c.quadraticCurveTo(120, 40, 248, 58); c.stroke();
+    c.lineWidth = 3; for (let i = 0; i < 7; i++) { const x = 40 + i * 28; c.beginPath(); c.moveTo(x, 56); c.lineTo(x + 12, 76); c.stroke(); }
+  });
+  for (let i = 0; i < 6; i++) {
+    const fg = new THREE.PlaneGeometry(2.3 * s, 0.72 * s); fg.translate(1.15 * s, 0, 0);
+    const f = new THREE.Mesh(fg, mat({ map: frondT, side: THREE.DoubleSide, transparent: true, alphaTest: 0.35 }));
+    f.position.set(px, py, 0); f.rotation.order = 'YZX'; f.rotation.y = i / 6 * Math.PI * 2 + rnd(i * 3) * 0.5; f.rotation.z = -0.42 - rnd(i * 7) * 0.25; f.castShadow = true; g.add(f);
+  }
+  [[0.13, -0.1], [-0.14, 0.08]].forEach(([dx, dz]) => { const nut = new THREE.Mesh(new THREE.SphereGeometry(0.11 * s, 10, 8), mat({ color: '#6B4A2E' })); nut.position.set(px + dx * s, py - 0.12 * s, dz * s); nut.castShadow = true; g.add(nut); });
+  return g;
+}
+/** a cartoon saguaro: column + cap + two arms (one low, one high) */
+export function cactus(s = 1, col = '#4E7A3A'): THREE.Group {
+  const g = new THREE.Group(), m = mat({ color: col, roughness: 0.7 });
+  cyl(0.26 * s, 0.3 * s, 2.2 * s, m, 0, 1.1 * s, 0, g, 12);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.26 * s, 12, 8), m); cap.position.y = 2.2 * s; cap.castShadow = true; g.add(cap);
+  ([[-1, 0.95, 0.55], [1, 1.35, 0.7]] as Array<[number, number, number]>).forEach(([sd, ay, ah]) => {
+    const out = cyl(0.09 * s, 0.09 * s, 0.42 * s, m, sd * 0.42 * s, ay * s, 0, g, 8); out.rotation.z = Math.PI / 2;
+    cyl(0.09 * s, 0.1 * s, ah * s, m, sd * 0.63 * s, (ay + ah / 2) * s, 0, g, 8);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09 * s, 10, 8), m); tip.position.set(sd * 0.63 * s, (ay + ah) * s, 0); tip.castShadow = true; g.add(tip);
+  });
+  return g;
+}
+/** a backdrop mountain: grey cone + optional snow cap. Backdrop only — never a stage. */
+export function peak(w = 18, h = 14, snow = true): THREE.Group {
+  const g = new THREE.Group();
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(w / 2, h, 5), mat({ color: '#7A7D84', roughness: 1 }));
+  rock.position.y = h / 2; rock.rotation.y = 0.4; g.add(rock);
+  if (snow) { const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.2, h * 0.4, 5), mat({ color: '#F4F8FC', roughness: 0.9 })); cap.position.y = h * 0.8; cap.rotation.y = 0.4; g.add(cap); }
+  return g;
+}
+/** dome stars for spaceLite / night skies: points on the upper hemisphere, fog-free */
+export function stars(n = 400, r = 360): THREE.Points {
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const y = 0.06 + rnd(i * 3.7) * 0.94, th = rnd(i * 7.3) * Math.PI * 2, rxz = Math.sqrt(Math.max(0, 1 - y * y));
+    pos[i * 3] = Math.cos(th) * rxz * r; pos[i * 3 + 1] = y * r; pos[i * 3 + 2] = Math.sin(th) * rxz * r;
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#FFFFFF', size: 1.6, sizeAttenuation: false, fog: false, toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false }));
+  return pts;
+}
+/** the openSky cloud deck: a soft painted cloud plane whose alpha fades at the edges. receiveShadow is FALSE on purpose — nothing casts from 55 m up in the shadow box. */
+export function cloudDeck({ size = 500, col = '#FFFFFF' }: { size?: number; col?: string } = {}): THREE.Group {
+  const g = new THREE.Group();
+  const t = canvasTex('clouddeck', 1024, 1024, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    for (let i = 0; i < 240; i++) {
+      const x = rnd(i * 1.3) * w, y = rnd(i * 2.9) * h, r = 26 + rnd(i * 5.1) * 74;
+      const gr = c.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    }
+    c.globalCompositeOperation = 'destination-out';
+    const eg = c.createRadialGradient(w / 2, h / 2, w * 0.18, w / 2, h / 2, w * 0.52);
+    eg.addColorStop(0, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,1)');
+    c.fillStyle = eg; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over';
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 1, color: col, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.receiveShadow = false; g.add(m);
+  return g;
+}
+/** foreground framing: a dark leaf-cluster arc (~2.2 m across) the SHOT parks just off a frame edge for depth (the engine's DoF blurs it). Origin at the cluster's base centre. */
+export function fgLeaves(col = '#1E3320'): THREE.Group {
+  const g = new THREE.Group();
+  const br = cyl(0.03, 0.045, 2.3, mat({ color: '#3A2A20' }), 0, 0.55, -0.1, g, 6); br.rotation.z = Math.PI / 2 - 0.18;
+  ([[-1.0, 0.75, 0.5], [-0.55, 0.95, 0.62], [0, 1.05, 0.7], [0.55, 0.95, 0.62], [1.0, 0.7, 0.52]] as Array<[number, number, number]>).forEach(([x, y, r], i) => {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat({ color: shade(col, 0.85 + rnd(i) * 0.3) }));
+    m.scale.set(1, 0.62, 0.55); m.position.set(x, y, 0); g.add(m);
+  });
+  return g;
+}
+
+// ---------- v5 SETS (additive) — every outdoor set returns its stage (C-4): a known-flat disc at the origin ----------
+export interface OpenSkyOptions { deckY?: number; deckOn?: boolean; cloudCol?: string; sunAlt?: number }
+export interface OpenSkySet { scene: THREE.Scene; sun: LightRig; deck: THREE.Group | null; cloudsNear: THREE.Sprite[] }
+/** THE ALTITUDE SET: sky dome + sun + a cloud deck far below + free-floating cloud sprites. There is NO ground and NO stage — action is staged around the origin and the WORLD moves (see the falling staging contract in library/worlds.md). */
+export function openSky(E: Engine, { deckY = -55, deckOn = true, cloudCol = '#FFFFFF', sunAlt }: OpenSkyOptions = {}): OpenSkySet {
+  const scene = new THREE.Scene();
+  sky(scene, {});
+  const sun = sunlight(scene, E, { pos: [6, sunAlt ?? 10, 6], box: 8 });
+  let deck: THREE.Group | null = null;
+  if (deckOn) { deck = cloudDeck({ col: cloudCol }); deck.position.y = deckY; scene.add(deck); }
+  const list: Array<readonly [number, number, number, number]> = [];
+  for (let i = 0; i < 14; i++) { const a = rnd(i * 3.1) * Math.PI * 2, r = 16 + rnd(i * 5.7) * 24, y = (rnd(i * 7.9) - 0.5) * 26; list.push([Math.cos(a) * r, y, Math.sin(a) * r, 5 + rnd(i * 11.3) * 7] as const); }
+  const cloudsNear = clouds(scene, list, cloudCol);
+  return { scene, sun, deck, cloudsNear };
+}
+
+export interface FarmOptions { sunset?: boolean; crops?: boolean; barnCol?: string; houseOn?: boolean }
+export interface FarmSet { scene: THREE.Scene; sun: LightRig; stage: { y: number; r: number }; barn: THREE.Group; house: HouseGroup | null; field: THREE.Group }
+/** a farmyard: dirt-yard stage at the origin, barn + farmhouse, fences, crop rows behind */
+export function farm(E: Engine, { sunset = false, crops = true, barnCol, houseOn = true }: FarmOptions = {}): FarmSet {
+  const scene = new THREE.Scene();
+  sky(scene, sunset ? { top: '#5B4FA8', horizon: '#FF9E6E' } : {});
+  const sun = sunlight(scene, E, sunset ? { col: '#FFB27A', i: 2.4, pos: [-12, 4, -18], sky: '#C9A6E0', ground: '#6A4A3A', hemi: 1.0, box: 14 } : { pos: [8, 12, 6], box: 14 });
+  clouds(scene, [[-28, 22, -85, 13], [24, 28, -95, 17], [55, 18, -75, 10]], sunset ? '#FFB8A0' : '#FFFFFF');
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), mat({ map: T.grass(sunset ? '#7DB55A' : '#6DBB4A', [55, 55]) }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+  const yard = new THREE.Mesh(new THREE.CircleGeometry(9, 40), mat({ map: T.dirt('#A9805A', [4, 4], false) }));
+  yard.rotation.x = -Math.PI / 2; yard.position.y = 0.005; yard.receiveShadow = true; scene.add(yard);
+  const b = barn(barnCol ? { col: barnCol } : {}); b.position.set(-7.5, 0, -8); b.rotation.y = 0.55; scene.add(b);
+  let hs: HouseGroup | null = null;
+  if (houseOn) { hs = house(); hs.position.set(8.5, 0, -10.5); hs.rotation.y = -0.45; scene.add(hs); }
+  const f1 = fence(12, '#E8DFC8'); f1.position.set(-8.5, 0, 3.5); f1.rotation.y = 0.25; scene.add(f1);
+  const f2 = fence(9, '#E8DFC8'); f2.position.set(2.5, 0, 5.5); f2.rotation.y = -0.15; scene.add(f2);
+  ([[-13, -16], [13, -20], [-18, -6]] as Array<[number, number]>).forEach(([x, z], i) => { const t = tree(1.2 + rnd(i) * 0.4); t.position.set(x, 0, z); scene.add(t); });
+  const field = new THREE.Group(); scene.add(field);
+  if (crops) {
+    const soil = new THREE.Mesh(new THREE.PlaneGeometry(26, 9), mat({ map: T.dirt('#8A5A36', [8, 3], false) }));
+    soil.rotation.x = -Math.PI / 2; soil.position.set(0, 0.005, -19); soil.receiveShadow = true; field.add(soil);
+    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.5, 6), mat({ color: '#5DA83E' }), 120);
+    const m4 = new THREE.Matrix4(); let n = 0;
+    for (let row = 0; row < 5; row++) for (let k = 0; k < 24; k++) { m4.makeTranslation(-11.5 + k + (row % 2) * 0.5, 0.25, -22.6 + row * 1.8); cones.setMatrixAt(n++, m4); }
+    cones.count = n; field.add(cones);
+  }
+  return { scene, sun, stage: { y: 0, r: 9 }, barn: b, house: hs, field };
+}
+
+export interface DesertOptions { oasis?: boolean; bones?: boolean; sunset?: boolean }
+export interface DesertSet { scene: THREE.Scene; sun: LightRig; stage: { y: number; r: number } }
+/** open desert: sand stage, dunes behind, cacti + rocks; optional oasis and a cartoon ribcage (dressing, no gore) */
+export function desert(E: Engine, { oasis = false, bones = false, sunset = false }: DesertOptions = {}): DesertSet {
+  const scene = new THREE.Scene();
+  sky(scene, sunset ? { top: '#5B4FA8', horizon: '#FF9E6E' } : { top: '#3D8EE0', horizon: '#F2DFB8' });
+  const sun = sunlight(scene, E, sunset ? { col: '#FFB27A', i: 2.4, pos: [-12, 4, -18], sky: '#C9A6E0', ground: '#8A5A3A', hemi: 1.0, box: 14 } : { col: '#FFF3D0', i: 3.0, pos: [10, 13, 5], ground: '#C89A62', hemi: 1.1, box: 14 });
+  clouds(scene, [[-30, 24, -90, 12], [30, 30, -100, 15]], sunset ? '#FFB8A0' : '#FFFFFF');
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), mat({ map: T.sand('#E3C078', [60, 60]) }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+  // dunes: hills()'s flattened-sphere idiom with the sand map (hills() itself stays grass-only, additive-only discipline)
+  ([[-38, -55, 30, 7], [8, -70, 42, 10], [52, -50, 28, 6], [-80, -40, 34, 8]] as Array<[number, number, number, number]>).forEach(([x, z, r, h], i) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), mat({ color: shade('#E0B26A', 0.92 + rnd(i) * 0.14), map: T.sand('#E0B26A', [6, 3]) }));
+    m.scale.set(r, h, r * 0.6); m.position.set(x, -h * 0.25, z); m.receiveShadow = true; scene.add(m);
+  });
+  ([[-5, -7, 1.1], [6.5, -12, 0.9], [-11, -16, 1.3]] as Array<[number, number, number]>).forEach(([x, z, s], i) => { const c = cactus(s); c.position.set(x, 0, z); c.rotation.y = rnd(i * 7) * 3; scene.add(c); });
+  ([[3, -4, 0.5], [-7.5, -3, 0.35], [9, -6, 0.65]] as Array<[number, number, number]>).forEach(([x, z, s], i) => { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), mat({ color: shade('#8A8578', 0.9 + rnd(i) * 0.2), roughness: 1 })); r.position.set(x, s * 0.4, z); r.castShadow = r.receiveShadow = true; scene.add(r); });
+  if (oasis) {
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(3.4, 28), mat({ color: '#3E7CA6', roughness: 0.15 }));
+    pond.rotation.x = -Math.PI / 2; pond.position.set(8, 0.01, -8); pond.receiveShadow = true; scene.add(pond);
+    ([[5.2, -5.5, 1.15], [11, -10.5, 0.95]] as Array<[number, number, number]>).forEach(([x, z, s]) => { const p = palm(s); p.position.set(x, 0, z); scene.add(p); });
+  }
+  if (bones) for (let i = 0; i < 3; i++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(0.85 - i * 0.14, 0.085, 8, 14, Math.PI), mat({ color: '#EFE6D2', roughness: 0.9 })); rib.position.set(-4.2 + i * 0.55, 0.06, -5.5); rib.rotation.y = 0.5; rib.castShadow = true; scene.add(rib); }
+  return { scene, sun, stage: { y: 0, r: 10 } };
+}
+
+export interface SnowfieldOptions { blizzard?: boolean; cabin?: boolean; pond?: boolean }
+export interface SnowfieldSet { scene: THREE.Scene; sun: LightRig; stage: { y: number; r: number } }
+/** a snowfield: white stage, drifts, pines; optional snow-capped cabin and a frozen pond. blizzard only retints the clouds — pair with atmosphere 'snow'/'fog' for the weather itself */
+export function snowfield(E: Engine, { blizzard = false, cabin = false, pond = false }: SnowfieldOptions = {}): SnowfieldSet {
+  const scene = new THREE.Scene();
+  sky(scene, { top: '#7FA8D8', horizon: '#EAF2FA' });
+  const sun = sunlight(scene, E, { col: '#FFF4E0', i: 2.4, pos: [5, 8, 4], sky: '#DCE9F7', ground: '#B9C4CE', hemi: 1.35, box: 14 });
+  clouds(scene, [[-26, 20, -80, 12], [22, 26, -90, 16], [50, 16, -70, 9]], blizzard ? '#EDF2F7' : '#FFFFFF');
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), mat({ map: T.snow('#F4F8FC', [55, 55]) }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+  ([[-14, -18, 9, 1.6], [16, -22, 11, 2.0], [-24, -8, 7, 1.2], [26, -10, 8, 1.4]] as Array<[number, number, number, number]>).forEach(([x, z, r, h]) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), mat({ color: '#F4F8FC', roughness: 0.95 }));
+    m.scale.set(r, h, r * 0.6); m.position.set(x, -h * 0.3, z); m.receiveShadow = true; scene.add(m);
+  });
+  ([[-8, -10, 1.2], [9, -13, 1.4], [-15, -20, 1.1], [16, -24, 1.25], [-4, -26, 1.35], [5, -30, 1.15]] as Array<[number, number, number]>).forEach(([x, z, s], i) => { const t = tree(s, i % 2 ? '#4A7A5C' : '#3E6B4F', 'pine'); t.position.set(x, 0, z); scene.add(t); });
+  if (cabin) {
+    const cb = house({ roof: '#7A4A3A' }); cb.position.set(7.5, 0, -9.5); cb.rotation.y = -0.4; scene.add(cb);
+    [-1, 1].forEach((sd) => { const cap = box(3.9, 0.09, 5.3, mat({ color: '#F4F8FC' }), sd * 1.65, 4.36, 0, cb); cap.rotation.z = -sd * Math.atan2(2.1, 3.6); });
+  }
+  if (pond) { const p = new THREE.Mesh(new THREE.CircleGeometry(3, 28), mat({ color: '#CFE3EE', roughness: 0.2 })); p.rotation.x = -Math.PI / 2; p.position.set(-6, 0.01, -6); p.receiveShadow = true; scene.add(p); }
+  return { scene, sun, stage: { y: 0, r: 10 } };
+}
+
+export interface BeachOptions { sunset?: boolean; palms?: boolean; boatOn?: boolean }
+export interface BeachSet { scene: THREE.Scene; sun: LightRig; stage: { y: number; r: number }; sea: THREE.Group; foam: THREE.Group[] }
+/** a beach: dry-sand stage (y 0) sloping to a waterline at z −4; the sea plane sits at y −0.25. The foam strips are RETURNED so the shot can slide them ±0.4 m on a word — the set itself never animates */
+export function beach(E: Engine, { sunset = false, palms: palmsOn = true, boatOn = true }: BeachOptions = {}): BeachSet {
+  const scene = new THREE.Scene();
+  sky(scene, sunset ? { top: '#5B4FA8', horizon: '#FF9E6E' } : {});
+  const sun = sunlight(scene, E, sunset ? { col: '#FFB27A', i: 2.4, pos: [-12, 4, -18], sky: '#C9A6E0', ground: '#8A5A3A', hemi: 1.0, box: 14 } : { pos: [8, 12, 6], box: 14 });
+  clouds(scene, [[-28, 22, -85, 13], [24, 28, -95, 17]], sunset ? '#FFB8A0' : '#FFFFFF');
+  const dry = new THREE.Mesh(new THREE.PlaneGeometry(240, 64), mat({ map: T.sand('#E3C078', [48, 14]) }));
+  dry.rotation.x = -Math.PI / 2; dry.position.set(0, 0, 26); dry.receiveShadow = true; scene.add(dry);
+  const sea = new THREE.Group(); scene.add(sea);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(240, 170), mat({ color: '#2E7FA8', roughness: 0.25 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(0, -0.25, -89); sea.add(water);
+  const foamT = canvasTex('foam', 512, 64, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.fillRect(0, h * 0.5, w, h * 0.5);
+    for (let x = 0; x < w + 40; x += 36) { g.beginPath(); g.arc(x, h * 0.52, 20, 0, 7); g.fill(); }
+    g.globalCompositeOperation = 'destination-out';
+    const gr = g.createLinearGradient(0, 0, 0, h * 0.4); gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h * 0.4); g.globalCompositeOperation = 'source-over';
+  });
+  const foam: THREE.Group[] = [];
+  [-3.4, -4.6, -6.0].forEach((z, i) => {
+    const fg = new THREE.Group();
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(46 - i * 6, 1.1), new THREE.MeshBasicMaterial({ map: foamT, transparent: true, depthWrite: false, toneMapped: false, opacity: 0.95 - i * 0.18 }));
+    f.rotation.x = -Math.PI / 2; fg.add(f); fg.position.set((i - 1) * 6, -0.16 - i * 0.03, z); scene.add(fg); foam.push(fg);
+  });
+  if (boatOn) { const bt = boat(); bt.position.set(4.5, -0.25, -8); bt.rotation.y = 0.4; sea.add(bt); }
+  if (palmsOn) ([[-6.5, 2.5, 1.2], [7.5, 0.5, 1.0], [-10, -2, 0.9]] as Array<[number, number, number]>).forEach(([x, z, s]) => { const p = palm(s); p.position.set(x, 0, z); scene.add(p); });
+  return { scene, sun, stage: { y: 0, r: 8 }, sea, foam };
+}
+
+export interface CityStreetOptions { len?: number; night?: boolean; blocks?: number }
+export interface CityStreetSet { scene: THREE.Scene; sun: LightRig; stage: { y: number; r: number }; buildings: BuildingInfo[] }
+/** mainStreet's grammar at modern scale: tall facade() blocks (h 12–20) set back at x ±11.5, lamps, parked cars. Default cam 8 m / fov 46 — the wider fov keeps the tops in frame */
+export function cityStreet(E: Engine, { len = 70, night = false, blocks }: CityStreetOptions = {}): CityStreetSet {
+  const buildings: BuildingInfo[] = [];
+  const scene = new THREE.Scene();
+  sky(scene, night ? { top: '#0E1838', horizon: '#3A4F6B', ground: '#232F45' } : {});
+  const sun = sunlight(scene, E, night ? { col: '#9AB8FF', i: 0.55, pos: [-5, 10, 4], sky: '#4A5F8A', ground: '#1E2430', hemi: 0.25, box: 18 } : { pos: [9, 13, 5], box: 18 });
+  clouds(scene, [[-30, 30, -100, 15], [25, 38, -110, 18]], night ? '#6A7F9E' : '#FFFFFF');
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), mat({ color: '#5A5E58' }));
+  base.rotation.x = -Math.PI / 2; base.position.y = -0.03; base.receiveShadow = true; scene.add(base);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(10, len + 40), mat({ map: T.dirt('#4A4A52', [2, (len + 40) / 8], false) }));
+  road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -len / 2 + 10); road.receiveShadow = true; scene.add(road);
+  const NAMES = ['HOTEL', 'BANK', 'CAFE', 'STORE', 'LOFTS', 'GYM'];
+  [-1, 1].forEach((s) => {
+    box(2.4, 0.16, len + 20, mat({ color: '#9A9A98' }), s * 6.2, 0.08, -len / 2 + 5, scene);
+    let z = 8, k = s > 0 ? 0 : 3, n = 0;
+    while (z > -len && (blocks === undefined || n < blocks)) {
+      const w = 7 + rnd(k * 3) * 2, h = 12 + rnd(k * 7) * 8, name = NAMES[k % NAMES.length]; k++; n++;
+      const wall = ['#B5553C', '#6FA3B8', '#C7B79A', '#9E4A3A'][k % 4];
+      const front = mat({ map: facade(name, { wall, kind: 'brick', w, h, seed: k }) }), side = mat({ color: shade(wall, 0.85) });
+      const b = new THREE.Mesh(new THREE.BoxGeometry(7, h, w), s < 0 ? [front, side, side, side, side, side] : [side, front, side, side, side, side]);
+      b.position.set(s * 11.5, h / 2, z - w / 2); b.castShadow = b.receiveShadow = true; scene.add(b);
+      buildings.push({ name, side: s, z: z - w / 2, w, h, x: s * 8.3 });
+      z -= w + 0.3;
+    }
+    for (let zz = 2; zz > -len; zz -= 11) { const l = lamp(); l.position.set(s * 5.6, 0.16, zz); scene.add(l); }
+  });
+  const v1 = car('#7A2E2E'); v1.position.set(-2.2, 0, -16); v1.rotation.y = Math.PI; scene.add(v1);
+  const v2 = car('#2E5A44'); v2.position.set(2.4, 0, -34); scene.add(v2);
+  return { scene, sun, stage: { y: 0, r: 8 }, buildings };
+}
+
+export interface MountainOptions { sunset?: boolean; snowline?: boolean; cabin?: boolean }
+export interface MountainSet { scene: THREE.Scene; sun: LightRig; stage: { y: number; r: number } }
+/** a mountain valley: displaced rocky ground flattened at the origin stage, peak() backdrop, slope pines planted at the true displaced height */
+export function mountain(E: Engine, { sunset = false, snowline = true, cabin = false }: MountainOptions = {}): MountainSet {
+  const scene = new THREE.Scene();
+  sky(scene, sunset ? { top: '#5B4FA8', horizon: '#FF9E6E' } : {});
+  const sun = sunlight(scene, E, sunset ? { col: '#FFB27A', i: 2.4, pos: [-12, 4, -18], sky: '#C9A6E0', ground: '#6A4A3A', hemi: 1.0, box: 16 } : { pos: [8, 12, 6], box: 16 });
+  clouds(scene, [[-30, 24, -90, 13], [26, 30, -100, 16]], sunset ? '#FFB8A0' : '#FFFFFF');
+  const gy = (x: number, z: number) => { const d = Math.hypot(x, z); const k = THREE.MathUtils.smoothstep(d, 11, 42); return (Math.sin(x * 0.07) * 1.1 + Math.cos((-z) * 0.055 + 1) * 1.3) * k; };
+  const geo = new THREE.PlaneGeometry(220, 220, 90, 90); const p = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, gy(x, -y)); }
+  geo.computeVertexNormals();
+  const ground = new THREE.Mesh(geo, mat({ map: T.dirt('#8A7A5F', [46, 46], false) }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const flat = new THREE.Mesh(new THREE.CircleGeometry(11, 40), mat({ map: T.grass('#6FA650', [6, 6]) }));
+  flat.rotation.x = -Math.PI / 2; flat.position.y = 0.005; flat.receiveShadow = true; scene.add(flat);
+  ([[-48, -78, 44, 30], [14, -92, 56, 38], [64, -70, 38, 24], [-14, -105, 48, 32]] as Array<[number, number, number, number]>).forEach(([x, z, w, h]) => { const pk = peak(w, h, snowline); pk.position.set(x, -3, z); scene.add(pk); });
+  ([[-9, -13, 1.2], [11, -17, 1.35], [-16, -25, 1.15], [18, -29, 1.25], [-6, -35, 1.4]] as Array<[number, number, number]>).forEach(([x, z, s]) => { const t = tree(s, '#3E6B4F', 'pine'); t.position.set(x, gy(x, z), z); scene.add(t); });
+  if (cabin) { const cb = house({ wall: '#C9B48A' }); cb.scale.setScalar(0.85); cb.position.set(6.5, 0, -6.5); cb.rotation.y = -0.5; scene.add(cb); }
+  return { scene, sun, stage: { y: 0, r: 10 } };
+}
+
+export interface FieldCampOptions { dawn?: boolean; tents?: number; tower?: boolean }
+export interface FieldCampSet { scene: THREE.Scene; sun: LightRig; stage: { y: number; r: number } }
+/** the serious-tone camp set (Onoda-class stories): tents, sandbags, crates, a watchtower, mud. HARD content rule: NO weapons as set dressing, NO gore, NO bodies — conflict is told by people and words, never by props */
+export function fieldCamp(E: Engine, { dawn = true, tents: tentsN = 3, tower = true }: FieldCampOptions = {}): FieldCampSet {
+  const scene = new THREE.Scene();
+  sky(scene, dawn ? { top: '#4A5AA8', horizon: '#F9C0A8' } : {});
+  const sun = sunlight(scene, E, dawn ? { col: '#FFB49A', i: 1.9, pos: [-9, 3.5, 4], sky: '#C9B8E8', ground: '#8A5A48', hemi: 0.85, box: 14 } : { pos: [8, 12, 6], box: 14 });
+  clouds(scene, [[-26, 20, -80, 12], [24, 26, -90, 15]], dawn ? '#FFD9C8' : '#FFFFFF');
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat({ map: T.dirt('#8A6A4A', [44, 44], true) }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+  const spots: Array<[number, number, number]> = [[-6.5, -6, 0.5], [6.5, -9, -0.5], [-6.5, -12.5, 0.5], [6.5, -15, -0.5], [-6.5, -19, 0.5]];
+  spots.slice(0, Math.max(0, Math.min(tentsN, spots.length))).forEach(([x, z, ry], i) => { const t = tent(i % 2 ? { col: '#8A8558' } : {}); t.position.set(x, 0, z); t.rotation.y = ry; scene.add(t); });
+  ([[-3.6, 4.2, 0.25], [3.6, 4.2, -0.25]] as Array<[number, number, number]>).forEach(([x, z, ry]) => { const sb = sandbags(14); sb.position.set(x, 0, z); sb.rotation.y = ry; scene.add(sb); });
+  ([[-4.8, -3.5], [5.2, -4.5]] as Array<[number, number]>).forEach(([x, z], i) => {
+    const c1 = crate(0.6); c1.position.set(x, 0, z); scene.add(c1);
+    const c2 = crate(0.5); c2.position.set(x + 0.1, 0.6, z); c2.rotation.y = 0.4; scene.add(c2);
+    const bl = barrel(); bl.position.set(x + (i ? -1 : 1) * 0.9, 0, z + 0.3); scene.add(bl);
+  });
+  if (tower) { const tw = watchtower(); tw.position.set(-9.5, 0, -14); tw.rotation.y = 0.5; scene.add(tw); }
+  const tops: THREE.Vector3[] = [];
+  ([[-11, -17], [0, -18.5], [11, -17]] as Array<[number, number]>).forEach(([x, z]) => { const pl = pole(4.2); pl.position.set(x, 0, z); scene.add(pl); tops.push(new THREE.Vector3(x, 3.6, z)); });
+  for (let i = 0; i + 1 < tops.length; i++) scene.add(wire(tops[i], tops[i + 1], 0.35));
+  return { scene, sun, stage: { y: 0, r: 9 } };
+}
+
+export interface SpaceLiteOptions { earth?: boolean; landerOn?: boolean; flagCol?: string }
+export interface SpaceLiteSet { scene: THREE.Scene; sun: LightRig; stage: { y: number; r: number } }
+/** a moonscape diorama, deliberately "lite": regolith, craters, stars, a code-painted Earth, a lander and a flag. Vacuum light (key 3.0, hemi 0.15) and NO atmosphere preset applies — envMatch: leave OFF, there is no air to match */
+export function spaceLite(E: Engine, { earth = true, landerOn = true, flagCol = '#D8343F' }: SpaceLiteOptions = {}): SpaceLiteSet {
+  const scene = new THREE.Scene();
+  sky(scene, { top: '#05070F', horizon: '#05070F', ground: '#05070F' });
+  scene.add(stars(420, 370));
+  const sun = sunlight(scene, E, { col: '#FFFFFF', i: 3.0, pos: [7, 11, 5], sky: '#2A3040', ground: '#101216', hemi: 0.15, box: 10 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), mat({ map: T.dirt('#8A8D91', [48, 48], false) }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+  ([[-7, -9, 1.6], [9, -13, 2.3], [-13, -20, 2.8], [4, -26, 1.4], [16, -6, 1.2]] as Array<[number, number, number]>).forEach(([x, z, r]) => {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.16, 8, 24), mat({ color: '#9A9DA1', roughness: 1 }));
+    rim.rotation.x = Math.PI / 2; rim.position.set(x, 0.02, z); rim.receiveShadow = true; scene.add(rim);
+    const bowl = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 24), mat({ color: '#6E7176', roughness: 1 }));
+    bowl.rotation.x = -Math.PI / 2; bowl.position.set(x, 0.005, z); bowl.receiveShadow = true; scene.add(bowl);
+  });
+  if (earth) {
+    const et = canvasTex('earth', 256, 256, (c) => {
+      const gr = c.createRadialGradient(108, 100, 10, 128, 128, 126); gr.addColorStop(0, '#7FB8E8'); gr.addColorStop(0.6, '#3E7CC4'); gr.addColorStop(1, '#1E4E7E');
+      c.fillStyle = gr; c.beginPath(); c.arc(128, 128, 124, 0, 7); c.fill();
+      c.fillStyle = '#69A85E'; ([[86, 96, 30], [160, 140, 36], [116, 176, 22], [176, 84, 18]] as Array<[number, number, number]>).forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); });
+      c.fillStyle = 'rgba(255,255,255,0.75)'; ([[70, 70, 16], [150, 110, 20], [100, 190, 14], [190, 160, 12]] as Array<[number, number, number]>).forEach(([x, y, r]) => { c.beginPath(); c.ellipse(x, y, r * 1.7, r * 0.6, 0.5, 0, 7); c.fill(); });
+    });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: et, fog: false, toneMapped: false, depthWrite: false, transparent: true }));
+    sp.position.set(-60, 55, -120); sp.scale.set(34, 34, 1); scene.add(sp);
+  }
+  if (landerOn) { const ld = lander(); ld.position.set(5.5, 0, -4.5); ld.rotation.y = -0.5; scene.add(ld); }
+  const fl = new THREE.Group(); fl.position.set(-2.6, 0, -2); scene.add(fl);
+  cyl(0.03, 0.04, 1.6, mat({ color: '#C9C9CE', metalness: 0.6, roughness: 0.35 }), 0, 0.8, 0, fl, 8);
+  const flagT = canvasTex('flag' + flagCol, 128, 84, (c) => { c.fillStyle = flagCol; c.fillRect(0, 0, 128, 84); c.fillStyle = '#F4EFE4'; c.beginPath(); c.arc(38, 42, 17, 0, 7); c.fill(); c.fillStyle = flagCol; c.beginPath(); c.arc(45, 38, 14, 0, 7); c.fill(); });
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.46), mat({ map: flagT, side: THREE.DoubleSide }));
+  flag.position.set(0.38, 1.32, 0); flag.castShadow = true; fl.add(flag);
+  return { scene, sun, stage: { y: 0, r: 9 } };
 }
