@@ -4,8 +4,9 @@
   scripts/py scripts/voice.py --list             voices that narrate well
   scripts/py scripts/voice.py --download         only fetch the model files (~340 MB, once)
 
-script.json: { "voice": "am_michael", "speed": 1.05, "lead": 0.45, "outro": 0.9, "gap": 0.32,
+script.json: { "voice": "am_michael", "speed": 1.05, "lead": 0.3, "outro": 1.2, "gap": 0.18, "music": "bounce",
                "lines": [ { "text": "What if you swallow gum?", "caps": "...", "gap": 0.3 }, ... ] }
+(the example values are the template's real ones; omitted fields fall back to lead 0.4 / outro 0.9 / gap 0.3 in code)
 One line = one CUT, not one sentence: a sentence can run across several lines ("It slides down your throat and lands
 in your stomach," / "where acid gets to work on it."). Lines are grouped into whole sentences and each sentence is
 spoken in ONE pass, so the intonation flows naturally; then every cut inside a sentence is found in the audio (snapped
@@ -13,7 +14,7 @@ to the nearest pause, else placed by a text-weighted prior — the len+2.5 per-w
 words.py — with no per-line re-synthesis). "gap" (on a sentence's last line) = the pause after that sentence.
 Write numbers the way they're SAID. Then run words.py for the word timings.
 """
-import argparse, json, os, re, sys, urllib.request
+import argparse, hashlib, json, os, re, socket, sys, urllib.request
 from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
@@ -24,6 +25,15 @@ FILES = {
     'kokoro-v1.0.onnx': 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx',
     'voices-v1.0.bin': 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin',
 }
+# Pinned integrity for the model files (v5 P-06): exact byte size + SHA-256 per file.
+# Provenance: computed 2026-11-12 from the known-good files in ~/.faceless-shorts/kokoro
+# on the build machine — the set that produced every delivered project — originally
+# downloaded from the FILES URLs above. If upstream ever re-issues a file under the
+# same URL, this check fails LOUDLY on purpose: verify the new file by hand, then re-pin.
+EXPECTED = {
+    'kokoro-v1.0.onnx': (325532387, '7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5'),
+    'voices-v1.0.bin': (28214398, 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d'),
+}
 GOOD = {
     'am_michael': 'US male, steady explainer (default)', 'am_puck': 'US male, lively, playful', 'am_fenrir': 'US male, deeper',
     'am_onyx': 'US male, low', 'af_heart': 'US female, warm (best overall)', 'af_bella': 'US female, bright',
@@ -33,13 +43,47 @@ GOOD = {
 SR = 24000
 
 
+def _integrity_ok(p, name):
+    size, sha = EXPECTED[name]
+    if p.stat().st_size != size: return False
+    h = hashlib.sha256()
+    with open(p, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''): h.update(chunk)
+    return h.hexdigest() == sha
+
+
 def ensure_models():
+    socket.setdefaulttimeout(60)   # a stalled download must fail loudly, not hang setup forever
     KDIR.mkdir(parents=True, exist_ok=True)
     for name, url in FILES.items():
         p = KDIR / name
-        if p.exists() and p.stat().st_size > 1_000_000: continue
+        if p.exists() and _integrity_ok(p, name): continue
+        if p.exists():
+            print(f'voice.py: {name} failed its integrity check (size/hash) — deleting and re-downloading', flush=True)
+            p.unlink()
         print(f'downloading {name} (once)...', flush=True)
-        tmp = p.with_suffix('.part'); urllib.request.urlretrieve(url, tmp); tmp.rename(p)
+        tmp = p.with_suffix('.part')
+        try:
+            urllib.request.urlretrieve(url, tmp); tmp.rename(p)
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            raise SystemExit(f'voice.py: model file {name} failed integrity check (size/hash) — delete {KDIR} and re-run setup.sh')
+        if not _integrity_ok(p, name):
+            raise SystemExit(f'voice.py: model file {name} failed integrity check (size/hash) — delete {KDIR} and re-run setup.sh')
+
+
+def load_script(P):
+    """script.json validation at pipeline entry (v5 P-07): one actionable line, exit 2, no traceback."""
+    f = P / 'script.json'
+    if not f.exists(): print(f'script.json: not found in {P}'); sys.exit(2)
+    try: S = json.loads(f.read_text())
+    except Exception as e: print(f'script.json: cannot parse ({e})'); sys.exit(2)
+    lines = S.get('lines')
+    if not isinstance(lines, list) or not lines: print('script.json: "lines" is empty — nothing to narrate'); sys.exit(2)
+    for i, ln in enumerate(lines):
+        if not isinstance(ln, dict) or not isinstance(ln.get('text'), str) or not ln['text'].strip():
+            print(f"script.json: line {i + 1} has no 'text'"); sys.exit(2)
+    return S
 
 
 def trim(x, thr=0.008):
@@ -70,11 +114,16 @@ def main():
     if a.list:
         for k, v in GOOD.items(): print(f'{k:12s} {v}')
         return
+    S = load_script(Path(a.project)) if a.project and not a.download else None   # fail fast on a bad script, before any download
     ensure_models()
-    if a.download: return
+    if a.download:
+        from kokoro_onnx import Kokoro
+        Kokoro(str(KDIR / 'kokoro-v1.0.onnx'), str(KDIR / 'voices-v1.0.bin'))   # --download is a real verification: the model must LOAD
+        print('voice ok (model loads)')
+        return
     if not a.project: ap.error('project folder missing')
     from kokoro_onnx import Kokoro
-    P = Path(a.project); S = json.loads((P / 'script.json').read_text())
+    P = Path(a.project)
     voice = a.voice or S.get('voice', 'am_michael'); speed = a.speed or S.get('speed', 1.0)
     k = Kokoro(str(KDIR / 'kokoro-v1.0.onnx'), str(KDIR / 'voices-v1.0.bin'))
     lang = 'en-gb' if voice.startswith('b') else 'en-us'

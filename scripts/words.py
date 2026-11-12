@@ -9,12 +9,43 @@ or missed share the time between their matched neighbours, by length. Also write
 
 No Whisper (not installed, or its model can't download)? After voice.py the line times are exact anyway, so each
 line's words are spread inside it by length, with pauses at commas and full stops (within ~0.1-0.2 s of the speech).
+That fallback is LOUD (v5 P-04): a banner line is printed and data/words.fallback records the reason — words.json
+itself keeps its exact format either way. FS_WORDS_STRICT=1 makes a fallback run exit 2. Also: if script.json
+no longer matches data/lines.json (edited after voice.py), words.py refuses with exit 2 — re-run voice.py first.
 """
-import argparse, json, os, re, subprocess
+import argparse, json, os, re, subprocess, sys
 from difflib import SequenceMatcher
 from pathlib import Path
 
 norm = lambda w: re.sub(r'[^a-z0-9]+', '', w.lower())
+norm_line = lambda t: re.sub(r'\s+', ' ', re.sub(r'[^a-z0-9]+', ' ', t.lower())).strip()
+
+
+def check_lines_fresh(P, S):
+    """Staleness gate (v5 P-04): data/lines.json must describe the CURRENT script.json.
+    Legacy lines.json has no hash, so compare line count + normalised texts directly."""
+    f = P / 'data/lines.json'
+    if not f.exists(): return
+    have = json.loads(f.read_text())['lines']; want = S['lines']
+    for i in range(max(len(have), len(want))):
+        a = norm_line(have[i]['text']) if i < len(have) else None
+        b = norm_line(want[i]['text']) if i < len(want) else None
+        if a != b:
+            print(f'words.py: data/lines.json does not match script.json (line {i + 1} differs) — re-run voice.py first')
+            sys.exit(2)
+
+
+def fallback(P, S, reason):
+    """The length-spread fallback, made unmissable (v5 P-04): banner + marker file.
+    words.json keeps its format; exit stays 0 unless FS_WORDS_STRICT=1."""
+    print(reason)
+    print('*** WORDS FALLBACK — timings are length-spread ESTIMATES, not Whisper ***')
+    (P / 'data').mkdir(exist_ok=True)
+    (P / 'data/words.fallback').write_text(reason + '\n')
+    inline_fallback(P, S)
+    if os.environ.get('FS_WORDS_STRICT') == '1':
+        print('FS_WORDS_STRICT=1: refusing estimate-grade word timings (see data/words.fallback)')
+        sys.exit(2)
 
 
 def align(script_words, heard, t0, t1):
@@ -54,6 +85,7 @@ def inline_fallback(P, S):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('project'); ap.add_argument('--audio'); a = ap.parse_args()
     P = Path(a.project); S = json.loads((P / 'script.json').read_text())
+    if not a.audio: check_lines_fresh(P, S)   # --audio rebuilds lines.json from this script, so it is fresh by construction
     try:
         from faster_whisper import WhisperModel
         # r10 #2: CTranslate2 silently defaults to 4 CPU threads when cpu_threads
@@ -70,8 +102,7 @@ def main():
     except Exception as e:
         if a.audio or not (P / 'data/lines.json').exists():
             raise SystemExit(f'Whisper is needed for your own recording and could not load: {e}')
-        print(f'Whisper unavailable ({type(e).__name__}); spreading words inside the exact line times instead')
-        return inline_fallback(P, S)
+        return fallback(P, S, f'Whisper unavailable ({type(e).__name__}); spreading words inside the exact line times instead')
     if a.audio:
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', a.audio, '-ac', '1', '-ar', '24000', str(P / 'data/narration.wav')], check=True)
     try:   # decode with ffmpeg ourselves (avoids PyAV version problems), 16 kHz mono float32
@@ -82,24 +113,40 @@ def main():
     except Exception as e:
         if a.audio or not (P / 'data/lines.json').exists():
             raise SystemExit(f'Whisper could not transcribe the recording: {e}')
-        print(f'Whisper failed ({type(e).__name__}: {e}); spreading words inside the exact line times instead')
-        return inline_fallback(P, S)
+        return fallback(P, S, f'Whisper failed ({type(e).__name__}: {e}); spreading words inside the exact line times instead')
     toks = [(w, i) for i, ln in enumerate(S['lines']) for w in ln['text'].split() if norm(w)]
     # r10 #6 seatbelt: suspiciously few heard words (e.g. a dropped span) would
     # silently turn stretches of align() into length-proportional guesses.
     if toks and len(heard) < 0.9 * len(toks):
         print(f'warning: Whisper heard suspiciously few words ({len(heard)}) vs script ({len(toks)} words); word timings may be less accurate — check data/words.txt')
-    dur_audio = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(P / 'data/narration.wav')], capture_output=True, text=True).stdout)
+    try:
+        _ff = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(P / 'data/narration.wav')], capture_output=True, text=True)
+        if _ff.returncode != 0: raise ValueError(f'ffprobe exit {_ff.returncode}')
+        dur_audio = float(_ff.stdout.strip())
+    except (ValueError, AttributeError, OSError):   # ffprobe guard (v5 P-04): missing/binary-broken/empty-output ffprobe must never kill a good transcription
+        if (P / 'data/lines.json').exists():
+            dur_audio = float(json.loads((P / 'data/lines.json').read_text())['duration'])
+            print('words.py: ffprobe failed — using lines.json duration')
+        else:
+            dur_audio = heard[-1][1] if heard else 0.0
+            print('words.py: ffprobe failed — using the last heard word end')
     times = align([w for w, _ in toks], heard, 0.0, dur_audio)
     words = [{'w': w, 'line': i, 's': round(s, 3), 'e': round(e, 3)} for (w, i), (s, e) in zip(toks, times)]
     if a.audio or not (P / 'data/lines.json').exists():
         lines = []
         for i, ln in enumerate(S['lines']):
-            ws = [w for w in words if w['line'] == i]; lines.append({'i': i, 'text': ln['text'], 'start': ws[0]['s'], 'end': ws[-1]['e']})
+            ws = [w for w in words if w['line'] == i]
+            if not ws:   # empty-line guard (v5 P-04): nothing Whisper could anchor — zero-length window, warned, never IndexError
+                z = lines[-1]['end'] if lines else (words[0]['s'] if words else 0.0)
+                print(f'warning: line {i + 1} has no timed words — giving it a zero-length window at {z:.2f} s; check that script line')
+                lines.append({'i': i, 'text': ln['text'], 'start': z, 'end': z}); continue
+            lines.append({'i': i, 'text': ln['text'], 'start': ws[0]['s'], 'end': ws[-1]['e']})
         (P / 'data/lines.json').write_text(json.dumps({'duration': round(dur_audio, 3), 'lines': lines}, indent=1))
+        if a.audio: check_lines_fresh(P, S)   # spec order: in --audio mode the check runs against the rebuilt lines.json
     else:   # keep every word inside its line's exact TTS window
         L = json.loads((P / 'data/lines.json').read_text())['lines']
         for w in words: lo, hi = L[w['line']]['start'], L[w['line']]['end']; w['s'] = round(min(max(w['s'], lo), hi), 3); w['e'] = round(min(max(w['e'], w['s']), hi), 3)
+    (P / 'data/words.fallback').unlink(missing_ok=True)   # Whisper succeeded — no stale fallback marker may survive
     (P / 'data/words.json').write_text(json.dumps(words, indent=1))
     (P / 'data/words.txt').write_text('\n'.join(f"{w['s']:7.2f} {w['e']:7.2f}  L{w['line']:<2d} {w['w']}" for w in words))
     print(f'data/words.json: {len(words)} words (Whisper heard {len(heard)})')

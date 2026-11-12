@@ -9,7 +9,9 @@
 //   capture frames review/full "1.2,8.4"  full-size JPEGs of those times
 //   capture video renders/out.mp4 [start end] [--draft]   the film (30 fps) with data/mix.wav if it exists
 //   capture preview                       serve the project and print a URL to watch it in a browser
-// CHROME=/path/to/chrome overrides the browser.
+// CHROME=/path/to/chrome overrides the browser. Without it, discovery tries (in order) the
+// system Chrome/Chromium/Edge installs, then the faceless-shorts bundled Chrome
+// ($FACELESS_HOME/chrome/chrome, default ~/.faceless-shorts/chrome/chrome), then Brave.
 // CHROME_FLAGS="--no-sandbox --use-gl=angle --use-angle=gl"  extra Chrome flags, split on
 //   whitespace. ALWAYS set this on a machine with a real GPU (e.g. AMD iGPU over ANGLE/GL):
 //   without it headless Chrome silently falls back to SwiftShader (~3 s/frame on CPU);
@@ -27,7 +29,13 @@ const FPS = +(process.env.FPS || 30);
 const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
   '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium',
   '/usr/bin/chromium-browser', '/snap/bin/chromium', 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => p && fs.existsSync(p));
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  // v5 (P-09): appended LAST so any browser a machine already discovered keeps winning — these
+  // only rescue machines that found none: the ecosystem's own bundled Chrome (setup.sh's install
+  // spot, $FACELESS_HOME/chrome/chrome) and Brave (a Brave-only machine previously got
+  // 'Chrome not found' even though setup.sh already knew these paths).
+  path.join(process.env.FACELESS_HOME || path.join(os.homedir(), '.faceless-shorts'), 'chrome', 'chrome'),
+  '/usr/bin/brave-browser', '/usr/bin/brave', '/usr/bin/brave-browser-stable', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'].find((p) => p && fs.existsSync(p));
 // I4: FPS must be a positive finite number — FPS=abc/0/negative previously produced a 0-frame "success".
 if (!Number.isFinite(FPS) || FPS <= 0) { console.error(`capture: invalid FPS "${process.env.FPS}" — FPS must be a positive finite number (e.g. FPS=30)`); process.exit(1); }
 // I4: SOFTWARE_GL is parsed explicitly — only '1' or 'true' enable the SwiftShader path
@@ -39,7 +47,9 @@ if (SOFTWARE_GL && process.env.CHROME_FLAGS) console.warn('capture: WARNING — 
 // upscales onto #cv — exactly as on the JPEG path — so raw frames are always 1080x1920 RGBA.
 const RAW_W = 1080, RAW_H = 1920, RAW_BYTES = RAW_W * RAW_H * 4;
 let rawBuf: Buffer | null = null, rawWaiter: ((b: Buffer) => void) | null = null;
-function takeRawFrame(): Promise<Buffer> { if (rawBuf) { const b = rawBuf; rawBuf = null; return Promise.resolve(b); } return new Promise((res) => { rawWaiter = res; }); }
+// v5 (P-18): the raw waiter gains a 30 s timeout — if the page dies mid-frame, the render
+// fails with an error instead of hanging the render queue forever on a frame that never comes.
+function takeRawFrame(): Promise<Buffer> { if (rawBuf) { const b = rawBuf; rawBuf = null; return Promise.resolve(b); } return new Promise<Buffer>((res, rej) => { const to = setTimeout(() => { rawWaiter = null; rej(new Error('raw frame timeout — page did not deliver a frame')); }, 30000); rawWaiter = (b) => { clearTimeout(to); res(b); }; }); }
 function pushRawFrame(b: Buffer): void { if (rawWaiter) { const w = rawWaiter; rawWaiter = null; w(b); } else rawBuf = b; }
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const args = process.argv.slice(2), flags = new Set(args.filter((a) => a.startsWith('--')));
@@ -174,11 +184,12 @@ function auditSample(audit: Audit, t: number, cuts: unknown): void {
     }
   }
 }
-function printAudit(audit: Audit): void {
+function printAudit(audit: Audit, incomplete = false): void {
   if (audit.overflow.size) for (const e of audit.overflow.values()) console.log(`CANVAS OVERFLOW: ${e.id} (${e.desc}) ${e.sides.join(' ')} — pose ${e.pose}`);
-  else console.log('CANVAS OVERFLOW: none');
+  // v5 (P-03): an audit that lost samples must never certify 'none' — it reports 'unknown'.
+  else console.log(incomplete ? 'CANVAS OVERFLOW: unknown (audit incomplete)' : 'CANVAS OVERFLOW: none');
   if (audit.edge.size) for (const e of audit.edge.values()) console.log(`EDGE TOUCH (warning): ${e.shot} ${e.id} crosses ${e.side} (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames)`);
-  else console.log('EDGE TOUCH: none');
+  else console.log(incomplete ? 'EDGE TOUCH: unknown (audit incomplete)' : 'EDGE TOUCH: none');
 }
 function printContinuity(audit: Audit): void {
   if (audit.violations.length) for (const v of audit.violations) console.log(`CONTINUITY VIOLATION: ${v.id} in ${v.shotId} — changed: ${v.fields.join(', ')}`);
@@ -186,6 +197,23 @@ function printContinuity(audit: Audit): void {
 }
 const jpg = (d: string): Buffer => Buffer.from(d.slice(d.indexOf(',') + 1), 'base64');
 const FRAME = (t: number, q: number, label?: boolean): string => `(() => { const d = OP.frame(${t}, ${q}); ${label ? `const cv = document.getElementById('cv'), c = cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.fillStyle = '#000'; c.fillRect(0, 0, 250, 86); c.fillStyle = '#fff'; c.font = '700 60px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('${(+t).toFixed(2)}', 14, 64); return cv.toDataURL('image/jpeg', ${q});` : 'return d;'} })()`;
+
+// v5 (P-10): renderer probe, factored out of check mode (I4 r08) — every page mode (check,
+// sheet, frames, video) reports the renderer once, right after the page opens, so a silent
+// SwiftShader fallback is visible in the mode that actually burns the render time, not only
+// in a check that may have run in a different environment. Advisory only — it never fails a
+// run: GPU-less machines legitimately capture QA frames on SwiftShader.
+const RENDERER_PROBE = `(() => { try { const c = document.getElementById('gl'); const gl = c.getContext('webgl2') || c.getContext('webgl'); if (!gl) return 'unknown (no WebGL context)'; const ext = gl.getExtension('WEBGL_debug_renderer_info'); return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) { return 'unknown (' + e.message + ')'; } })()`;
+async function probeRenderer(P: Page): Promise<void> {
+  try {
+    const renderer = await P.ev(RENDERER_PROBE);
+    console.log(`renderer: ${renderer}`);
+    if (/swiftshader|llvmpipe|software/i.test(renderer)) {
+      if (process.env.CHROME_FLAGS) console.log(`*** WARNING: SOFTWARE RENDERER *** "${renderer}" indicates SwiftShader/llvmpipe even though CHROME_FLAGS is set — frames will render on the CPU (~3 s/frame, hot machine) instead of the GPU (~0.15 s/frame). Check CHROME_FLAGS and the GPU/driver before rendering.`);
+      else console.log(`*** WARNING: SOFTWARE RENDERER *** "${renderer}" indicates SwiftShader/llvmpipe — frames will render on the CPU (~3 s/frame, hot machine) instead of the GPU (~0.15 s/frame). On a GPU machine, set CHROME_FLAGS="--no-sandbox --use-gl=angle --use-angle=gl" (SKILL.md §1); on a GPU-less machine this warning is expected for QA captures.`);
+    }
+  } catch (e) { console.log(`renderer: unknown (probe failed: ${(e as Error).message.split('\n')[0]})`); }
+}
 
 const srv = await serve(mode === 'preview' ? 8765 : 0), port = (srv.address() as { port: number }).port;
 if (mode === 'preview') { console.log(`open http://127.0.0.1:${port}/  (Ctrl+C to stop)`); }
@@ -195,13 +223,8 @@ else {
     const dur: number = await P.ev('OP.duration()');
     if (mode === 'check') {
       console.log(`duration ${dur.toFixed(2)} s`);
-      // I4 (r08): renderer probe — print the unmasked WebGL renderer, and warn loudly on a silent
-      // software fallback (SwiftShader/llvmpipe) while CHROME_FLAGS says a GPU was requested.
-      try {
-        const renderer = await P.ev(`(() => { try { const c = document.getElementById('gl'); const gl = c.getContext('webgl2') || c.getContext('webgl'); if (!gl) return 'unknown (no WebGL context)'; const ext = gl.getExtension('WEBGL_debug_renderer_info'); return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch (e) { return 'unknown (' + e.message + ')'; } })()`);
-        console.log(`renderer: ${renderer}`);
-        if (process.env.CHROME_FLAGS && /swiftshader|llvmpipe/i.test(renderer)) console.log(`*** WARNING: SOFTWARE RENDERER *** "${renderer}" indicates SwiftShader/llvmpipe even though CHROME_FLAGS is set — frames will render on the CPU (~3 s/frame, hot machine) instead of the GPU (~0.15 s/frame). Check CHROME_FLAGS and the GPU/driver before rendering.`);
-      } catch (e) { console.log(`renderer: unknown (probe failed: ${(e as Error).message.split('\n')[0]})`); }
+      // I4 (r08) + v5 (P-10): renderer probe — see probeRenderer (now shared by all page modes).
+      await probeRenderer(P);
       const shotList: ShotInfo[] = await P.ev('OP.shots()');
       for (const s of shotList) console.log(`${s.id.padEnd(5)} ${s.at.toFixed(2).padStart(6)} → ${s.end.toFixed(2).padStart(6)}  (${(s.end - s.at).toFixed(2)} s)  ${s.note}`);
       console.log('captions:'); for (const c of await P.ev('OP.captions()')) console.log(`  ${c.s.toFixed(2).padStart(6)}–${c.e.toFixed(2).padEnd(6)} ${c.text}`);
@@ -214,17 +237,23 @@ else {
       printAudit(audit);
       printContinuity(audit);
       if (P.logs.length) console.log(P.logs.join('\n'));
-      console.log(bad || P.logs.length || audit.overflow.size || audit.violations.length ? 'CHECK FAILED' : 'CHECK OK');
+      const failed = !!(bad || P.logs.length || audit.overflow.size || audit.violations.length);
+      console.log(failed ? 'CHECK FAILED' : 'CHECK OK');
+      // v5 (P-01): a failed check must fail the process too — exitCode (not exit()) so buffered
+      // stdout and the finally { P.close() } cleanup still run. Successful checks still exit 0.
+      if (failed) process.exitCode = 1;
     } else if (mode === 'cues') {
       const cues = await P.ev('OP.cues()');
       fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
       fs.writeFileSync(path.join(ROOT, 'data/cues.json'), JSON.stringify({ duration: dur, cues }, null, 1));
       console.log(`data/cues.json: ${cues.length} cues, ${dur.toFixed(2)} s`);
     } else if (mode === 'frames') {
+      await probeRenderer(P);
       const dir = path.resolve(ROOT, rest[0] || 'review/frames'); fs.mkdirSync(dir, { recursive: true });
       for (const t of (rest[1] || '0').split(',').map(Number)) { fs.writeFileSync(path.join(dir, `t${t.toFixed(2)}.jpg`), jpg(await P.ev(FRAME(t, 0.92)))); }
       console.log(dir);
     } else if (mode === 'sheet') {
+      await probeRenderer(P);
       const out = path.resolve(ROOT, rest[0] || 'review/all.jpg'), step = +(rest[1] || 0.5), cols = +(rest[2] || 9);
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-sheet-')); let n = 0;
       for (let t = step / 2; t < dur; t += step) fs.writeFileSync(path.join(tmp, `f${String(n++).padStart(4, '0')}.jpg`), jpg(await P.ev(FRAME(t, 0.8, true))));
@@ -238,14 +267,24 @@ else {
       if (r.status !== 0) throw new Error(`ffmpeg failed (exit ${r.status}): ` + (r.stderr || 'no stderr'));
       console.log(`${out} (${n} frames, every ${step} s)`);
       // WP2: same audit as check mode, at the sheet's own sample times
-      // (t = step/2 + k*step). Report only — overflow never fails sheet mode.
+      // (t = step/2 + k*step). Overflow itself stays report-only here — but v5 (P-03):
+      // a sample that throws is now COUNTED (check mode's pattern), and if any sample was
+      // lost the sheet must not certify 'CANVAS OVERFLOW: none' for a page it never fully
+      // audited: it reports the audit INCOMPLETE, prints 'unknown', and exits non-zero.
       try {
         const audit = makeAudit(await P.ev('OP.shots()'));
-        for (let t = step / 2; t < dur; t += step) { try { const cuts = await P.ev(`(async () => { OP.draw(${t}); return OP.cutouts(); })()`); auditSample(audit, t, cuts); } catch {} }
-        printAudit(audit);
+        let bad = 0; for (let t = step / 2; t < dur; t += step) { try { const cuts = await P.ev(`(async () => { OP.draw(${t}); return OP.cutouts(); })()`); auditSample(audit, t, cuts); } catch { bad++; } }
+        if (bad > 0) { console.log(`ERROR: audit failed at ${bad} sample(s) — sheet audit INCOMPLETE`); printAudit(audit, true); process.exitCode = 1; }
+        else printAudit(audit);
       } catch (e) { console.log(`CANVAS OVERFLOW: audit unavailable (${(e as Error).message.split('\n')[0]})`); }
     } else if (mode === 'video') {
+      await probeRenderer(P);
       const out = path.resolve(ROOT, rest[0] || 'renders/video.mp4'); fs.mkdirSync(path.dirname(out), { recursive: true });
+      // v5 (P-18): encode to a sibling temp file and rename to `out` only after the exit-code
+      // check below passes (same directory, so the rename is atomic on one filesystem). A
+      // killed or failed encode leaves at worst this clearly-named .part file — never a
+      // truncated MP4 at the real path that looks like a finished render.
+      const part = `${out}.part.mp4`;
       const mix = path.join(ROOT, 'data/mix.wav'), hasMix = fs.existsSync(mix), a0 = rest[1] ? +rest[1] : 0, a1 = rest[2] ? Math.min(+rest[2], dur) : dur, n = Math.round((a1 - a0) * FPS);
       const draft = flags.has('--draft');
       // I4 (experimental, r07): FRAME_TRANSPORT=raw swaps only the input declaration + frame source;
@@ -263,27 +302,32 @@ else {
         : ['-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-threads', '4', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709', '-c:a', 'aac', '-b:a', '256k', '-ar', '48000'];
       const ff = spawn('ffmpeg', ['-v', 'error', '-y', ...inArgs,
         ...(hasMix ? ['-ss', String(a0), '-t', String(a1 - a0), '-i', mix] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']), '-map', '0:v', '-map', '1:a',
-        ...encArgs, '-shortest', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+        ...encArgs, '-shortest', '-movflags', '+faststart', part], { stdio: ['pipe', 'inherit', 'inherit'] });
       // I4: ffmpeg failures were previously invisible — the close code was discarded and success was
       // printed unconditionally. Capture spawn/stdin errors and fail loudly on a non-zero exit.
       let ffErr: Error | null = null; ff.on('error', (e: Error) => { ffErr = ffErr || e; }); ff.stdin!.on('error', (e: Error) => { ffErr = ffErr || e; });
-      const t0 = Date.now();
-      for (let i = 0; i < n; i++) {
-        let b: Buffer;
-        if (useRaw) {
-          const got = takeRawFrame(); // register the waiter before the page POSTs (see serve())
-          const len: number = await P.ev(RAW_FRAME(a0 + i / FPS));
-          b = await got;
-          if (len !== RAW_BYTES || b.length !== RAW_BYTES) throw new Error(`raw frame ${i}: expected ${RAW_BYTES} bytes (${RAW_W}x${RAW_H} RGBA), page sent ${len}, server received ${b.length}`);
-        } else b = jpg(await P.ev(FRAME(a0 + i / FPS, draft ? 0.8 : 0.93)));
-        if (!ff.stdin!.write(b)) await new Promise<void>((r) => ff.stdin!.once('drain', r));
+      // v5 (P-18): any failure inside this block removes the .part temp before the error
+      // propagates; success renames it onto `out` after the exit-code check.
+      try {
+        const t0 = Date.now();
+        for (let i = 0; i < n; i++) {
+          let b: Buffer;
+          if (useRaw) {
+            const got = takeRawFrame(); // register the waiter before the page POSTs (see serve())
+            const len: number = await P.ev(RAW_FRAME(a0 + i / FPS));
+            b = await got;
+            if (len !== RAW_BYTES || b.length !== RAW_BYTES) throw new Error(`raw frame ${i}: expected ${RAW_BYTES} bytes (${RAW_W}x${RAW_H} RGBA), page sent ${len}, server received ${b.length}`);
+          } else b = jpg(await P.ev(FRAME(a0 + i / FPS, draft ? 0.8 : 0.93)));
+          if (!ff.stdin!.write(b)) await new Promise<void>((r) => ff.stdin!.once('drain', r));
+          if (ffErr) throw new Error('ffmpeg: ' + (ffErr as Error).message);
+          if (i % 150 === 0) process.stdout.write(`\r${i}/${n} frames`);
+        }
+        ff.stdin!.end(); const ffCode = await new Promise<number | null>((r) => ff.on('close', r));
         if (ffErr) throw new Error('ffmpeg: ' + (ffErr as Error).message);
-        if (i % 150 === 0) process.stdout.write(`\r${i}/${n} frames`);
-      }
-      ff.stdin!.end(); const ffCode = await new Promise<number | null>((r) => ff.on('close', r));
-      if (ffErr) throw new Error('ffmpeg: ' + (ffErr as Error).message);
-      if (ffCode !== 0) throw new Error(`ffmpeg failed with exit code ${ffCode} — ${out} is missing or incomplete, do NOT use it`);
-      console.log(`\r${out} (${n} frames, ${hasMix ? 'with data/mix.wav' : 'SILENT: no data/mix.wav'}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+        if (ffCode !== 0) throw new Error(`ffmpeg failed with exit code ${ffCode} — ${out} is missing or incomplete, do NOT use it`);
+        fs.renameSync(part, out);
+        console.log(`\r${out} (${n} frames, ${hasMix ? 'with data/mix.wav' : 'SILENT: no data/mix.wav'}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+      } catch (e) { try { fs.rmSync(part, { force: true }); } catch {} throw e; }
     } else console.log('modes: check · cues · sheet · frames · video · preview');
   } finally { P.close(); srv.close(); }
 }

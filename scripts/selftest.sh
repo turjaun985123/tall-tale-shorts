@@ -21,10 +21,15 @@ P="$T/tall-tale-selftest"
   else echo "build: Bun not found and no shipped prebuilt build/ in this project — cannot continue"; exit 1; fi
   if [ $VOICE = 1 ]; then "$PY" "$SKILL/scripts/voice.py" . && "$PY" "$SKILL/scripts/words.py" . || exit 1
   else "$PY" "$SKILL/scripts/estimate.py" . || exit 1; fi
-  node tools/capture.mjs check | tee review/check.txt; grep -q "CHECK OK" review/check.txt || exit 1
-  node tools/capture.mjs cues && "$PY" tools/mix.py . || exit 1
-  node tools/capture.mjs sheet review/all.jpg 1 8 || exit 1
-  node tools/capture.mjs video renders/selftest.mp4 2 6 --draft || exit 1
+  # v5 (P-09): pass the caller's browser env through to capture explicitly (CHROME /
+  # CHROME_FLAGS / SOFTWARE_GL; an unset value passes as empty, which capture treats as
+  # unset) and state which browser selection this run uses — capture's own 'renderer:'
+  # line in the output below states the GPU/software path it actually got.
+  echo "selftest capture env: CHROME=${CHROME:-<capture auto-discovery>} CHROME_FLAGS=${CHROME_FLAGS:-<unset>} SOFTWARE_GL=${SOFTWARE_GL:-<unset>}"
+  CHROME="${CHROME:-}" CHROME_FLAGS="${CHROME_FLAGS:-}" SOFTWARE_GL="${SOFTWARE_GL:-}" node tools/capture.mjs check | tee review/check.txt; grep -q "CHECK OK" review/check.txt || exit 1
+  CHROME="${CHROME:-}" CHROME_FLAGS="${CHROME_FLAGS:-}" SOFTWARE_GL="${SOFTWARE_GL:-}" node tools/capture.mjs cues && "$PY" tools/mix.py . || exit 1
+  CHROME="${CHROME:-}" CHROME_FLAGS="${CHROME_FLAGS:-}" SOFTWARE_GL="${SOFTWARE_GL:-}" node tools/capture.mjs sheet review/all.jpg 1 8 || exit 1
+  CHROME="${CHROME:-}" CHROME_FLAGS="${CHROME_FLAGS:-}" SOFTWARE_GL="${SOFTWARE_GL:-}" node tools/capture.mjs video renders/selftest.mp4 2 6 --draft || exit 1
 ) >> "$LOG" 2>&1
 M="$P/renders/selftest.mp4"
 if [ -f "$M" ]; then
