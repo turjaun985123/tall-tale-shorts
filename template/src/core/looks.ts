@@ -60,7 +60,7 @@ export const LOOKS_LIBRARY: LibraryItemMeta[] = (Object.keys(LOOK_PRESETS) as Ar
     id: `look.${name}`, kind: 'look' as const, name: `${name} — ${p.note}`,
     snippet: `new Toon({ ...look, ...LOOK_PRESETS.${name}.look }, { height: LOOK_PRESETS.${name}.height })`,
     captionSafe: 'height changes headroom vs the caption zone — tall presets need the framing checked',
-    preview: `library/previews/look.${name}.jpg`,
+    preview: `library/previews/look-${name}.jpg`,
     optIn: `LOOK_PRESETS.${name} (look + height${p.pose ? ` + POSES.${p.pose}` : ''})`, since: '5.0',
   };
 });

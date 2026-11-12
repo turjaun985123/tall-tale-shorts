@@ -1,6 +1,14 @@
-// Captions: ONE word at a time (short words ride along with the next: "a single", "the whole"), white heavy sans with
-// a black outline and a soft drop shadow, centre of the screen. No colour highlight. Words keep their punctuation.
-// A script line may set "caps": "First part | second part | third part" to choose the chunks; otherwise they're made automatically.
+// Captions: shown in CHUNKS. A script line may set "caps": "First part | second part | third part"
+// to author its chunks (2–3 words each is the house style); otherwise chunks are made automatically
+// (one word per chunk, a short word riding along with the next when combined ≤ 11 chars:
+// "a single", "the whole"). Authored chunks are anchored by their FIRST word: each chunk starts
+// at the first timed word after the previous chunk whose normalised text (lowercase, punctuation
+// stripped) equals the chunk's first word — so a chunk's first word must match a spoken word
+// exactly, or the chunk silently falls back to the word after the previous anchor. A chunk stays
+// up until the next chunk starts; across a line break longer than 0.6 s it holds 0.25 s past its
+// own line's end. White heavy sans (Inter 900) with a black outline and a soft drop shadow,
+// centre of the screen, fit-scaled to CAP.maxW, pop-in ramp on entry. No colour highlight.
+// Words keep their punctuation.
 import { ctx, clamp, lerp, seg, eob } from './lib';
 import { T, lineWords } from './timing';
 

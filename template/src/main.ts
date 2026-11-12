@@ -64,7 +64,12 @@ function draw(t: number) {
     // pixels in the texture border strips, from Seat A's toon.js contract) plus
     // the toon plane's screen-space box, projected with the last render camera.
     // The plane is wider/taller than the figure (safety margin), so `box` is the
-    // plane bounds: an edge-touch warning fires slightly early, as intended.
+    // PLANE bounds. That is not what the edge-touch warning measures: capture
+    // converts `box` into the drawn figure's box (figBox in capture.ts — fixed
+    // stage fractions, x 384..896 / y 256..1280 of the canvas) and tests THAT
+    // against the frame, so a centred figure whose plane overhangs the frame
+    // no longer warns spuriously (v5, Phase 3). Canvas overflow keeps the
+    // plane/canvas pixel semantics exactly.
     OP.cutouts = () => {
       const items = TOONS.map((t) => {
       let box: CutoutBox | null = null;

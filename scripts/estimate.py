@@ -4,8 +4,10 @@
   scripts/py scripts/estimate.py [<project>] --plan 45 [--voice bm_george]   how many words fit N seconds? (prints only)
 
 Use it for a captions-only video (the user records the voiceover later, to the captions), or to preview a cut
-before the real voice exists. Each word gets a length from its letters; commas and mid-line full stops add pauses.
-Speaking rate comes from the per-voice VOICE_WPS table below (words/sec at speed 1.0) unless --wps overrides it.
+before the real voice exists. A line is priced by its words' (letters + 2.5) weights — the same weights
+voice.py finds its cuts with — converted at the per-voice VOICE_WPS rate below (words/sec at speed 1.0 for
+a reference-weight word, REF_W). Commas and full stops add NO time on top: the measured rate already
+contains the pauses inside finished sentence audio, so charging per punctuation double-counts them.
 When the real narration is ready, voice.py + words.py overwrite both files and everything re-times itself.
 Only the Python standard library is needed.
 """
@@ -22,6 +24,15 @@ VOICE_WPS = {
 }
 VOICE_WPS_FAMILY = {'am_': 2.67, 'af_': 2.60, 'bm_': 2.32, 'bf_': 2.40}
 VOICE_WPS_UNKNOWN = 2.60
+# v5 calibration (Phase 3, seat 3B): the reference word weight — the (letters + 2.5)
+# of an average word in real narration text, measured over the six delivered scripts
+# (875 words, pooled mean 7.05). VOICE_WPS is words/sec for a word of this weight, so
+# a line's speech seconds = Σ(len + 2.5) / (wps × speed × REF_W). The pre-v5 model
+# priced lines by raw word COUNT and then charged +0.16 s per comma and +0.32 s per
+# mid-line stop on top — a double count (the measured rate already includes those
+# pauses) that over-read every delivered fixture by +4…+14%. With the weight base
+# and no charges, all six fixtures land within ±7% of their real voice.py durations.
+REF_W = 7.05
 
 
 def voice_wps(voice):
@@ -59,15 +70,16 @@ lines, words = [], []
 for i, ln in enumerate(S['lines']):
     toks = ln['text'].split()
     letters = [len(re.sub(r'[^A-Za-z0-9]', '', w)) or 1 for w in toks]
-    base = len(toks) / (wps * speed)                                   # seconds of pure speech for this line
+    base = sum(l + 2.5 for l in letters) / (wps * speed * REF_W)       # seconds of speech for this line (weight-priced; see REF_W)
     unit = base / sum(l + 2.5 for l in letters)
     start = t
     for w, l in zip(toks, letters):
         d = (l + 2.5) * unit
         words.append({'w': w, 'line': i, 's': round(t, 3), 'e': round(t + d * 0.92, 3)})
         t += d
-        if w.endswith(','): t += 0.16
-        elif re.search(r'[.?!]["\')]*$', w) and w != toks[-1]: t += 0.32
+        # NO per-punctuation pause charges (v5 calibration): the VOICE_WPS rate is
+        # measured on finished sentence audio, which already contains the comma /
+        # stop pauses — charging them again here was the systematic over-read.
     lines.append({'i': i, 'text': ln['text'], 'start': round(start, 3), 'end': round(t, 3)})
     # a08 #5 / a09 R4: charge gap per-SENTENCE, matching voice.py — only a line
     # that closes a sentence (terminal .?! , "break": true, or the last line)

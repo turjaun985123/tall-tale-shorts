@@ -57,9 +57,12 @@ note. So:
   renderer constant `CAP.maxW` stays 960 in code — v4 projects must render
   pixel-identically — and the floors are enforced as a **caption audit in
   capture check** (WARN by default, FAIL under `CAP_CHECK=strict`; all v5
-  test shorts must pass strict). The audit lands with the camera seat's
-  check extension; until then, CAPS-CHUNK + CAPS-MISMATCH in the lint are
-  the pre-render enforcement.
+  test shorts must pass strict). The audit **has landed**: capture check
+  prints `CAPTION AUDIT: N chunks, A/L lines authored, min fit …, max
+  rendered width … px` from the renderer's own measureText metrics on
+  every run. CAPS-CHUNK + CAPS-MISMATCH in the lint remain the
+  *pre-render* enforcement (they catch the same failures before a
+  capture is spent).
 - **The 0.33 s/word display floor is advisory**: aim for it (chunk display
   median ≥0.65 s per 2-word chunk, ≤20 % of chunks under 0.45 s — the
   qa-gates Gate 1 numbers), fix violations by re-chunking or splitting

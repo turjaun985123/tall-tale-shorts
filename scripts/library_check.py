@@ -5,8 +5,14 @@ Every registered item must (a) carry all 8 required fields (id, kind, name,
 snippet, captionSafe, preview, optIn, since) plus file + call, (b) have a
 non-empty snippet, and (c) actually EXIST in the file it names - an export,
 a record key, a PROPS key, an FX cue, a music generator, or a tool file.
-Preview images are Phase 3 renders: missing files are reported as PENDING
-warnings, never as passes and never as failures.
+
+Preview rule (v5, Phase 3): every preview path follows the ONE convention
+library/previews/<kind>-<id>.jpg (the name castsheet writes). VISUAL kinds
+(set, atmosphere, pose, mood, look, held, prop3d, shot, motion) owe a real
+render file; NON-VISUAL kinds (sfx, music, tool) are EXEMPT - no file is
+owed and they are reported as exempt, never as pending. The check prints
+an honest census (rendered / exempt / pending, pending listed) and fails
+on convention drift or a zero-byte "render".
 
   scripts/py scripts/library_check.py [--verbose]
 
@@ -22,7 +28,11 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parent.parent
 INDEX = SKILL / "library" / "index.json"
 REQUIRED = ["id", "kind", "name", "snippet", "captionSafe", "preview", "optIn", "since"]
-KINDS = {"set", "atmosphere", "pose", "mood", "held", "prop3d", "sfx", "music", "tool"}
+KINDS = {"set", "atmosphere", "pose", "mood", "held", "prop3d", "sfx", "music", "tool",
+         "shot", "look", "motion"}
+VISUAL_KINDS = {"set", "atmosphere", "pose", "mood", "look", "held", "prop3d",
+                "shot", "motion"}
+EXEMPT_KINDS = {"sfx", "music", "tool"}   # non-visual: no preview file owed
 
 
 def type_line(src, type_name):
@@ -49,11 +59,11 @@ def exists(item, cache):
     if rel not in cache:
         cache[rel] = path.read_text()
     src = cache[rel]
-    if kind in ("set", "prop3d"):
+    if kind in ("set", "prop3d", "shot", "motion"):
         return re.search(rf"export function {re.escape(i)}\s*\(", src) is not None
     if kind == "atmosphere":
         return f"'{i}'" in type_line(src, "AtmosphereName")
-    if kind == "pose":
+    if kind in ("pose", "look"):
         return re.search(rf"^  {re.escape(i)}:", src, re.M) is not None
     if kind == "mood":
         return f"'{i}'" in type_line(src, "Mood")
@@ -79,6 +89,7 @@ def main():
         print(f"LIBRARY FAIL: cannot read {INDEX}: {e}")
         return 1
     fails, pending, seen, cache = [], [], set(), {}
+    rendered = exempt = 0
     for n, item in enumerate(items):
         tag = item.get("id", f"<entry {n}>")
         for f in REQUIRED + ["file", "call"]:
@@ -99,16 +110,29 @@ def main():
             continue
         if not exists(item, cache):
             fails.append(f"{tag}: id not found in {item['file']} (kind {item['kind']})")
+        # --- preview census: convention + rendered / exempt / pending ---
+        want = f"library/previews/{item['kind']}-{tag}.jpg"
+        if item.get("preview") != want:
+            fails.append(f"{tag}: preview '{item.get('preview')}' breaks the "
+                         f"<kind>-<id>.jpg convention (want '{want}')")
         prev = SKILL / item.get("preview", "")
-        if not prev.is_file():
+        if item["kind"] in EXEMPT_KINDS:
+            exempt += 1
+        elif prev.is_file():
+            if prev.stat().st_size > 0:
+                rendered += 1
+            else:
+                fails.append(f"{tag}: preview file is zero bytes (claimed render): "
+                             f"{item['preview']}")
+        else:
             pending.append(item["preview"])
     for f in fails:
         print("FAIL", f)
-    if pending:
-        print(f"PENDING: {len(pending)}/{len(items)} previews not yet rendered (Phase 3)")
-        if verbose:
-            for p in pending:
-                print("  pending preview:", p)
+    print(f"PREVIEWS: {rendered} rendered / {exempt} exempt (non-visual: "
+          f"sfx, music, tool) / {len(pending)} pending")
+    if pending and verbose:
+        for p in pending:
+            print("  pending preview:", p)
     if fails:
         print(f"LIBRARY FAIL ({len(fails)} problems, {len(items)} items)")
         return 1

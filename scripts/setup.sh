@@ -11,10 +11,22 @@ if [ -n "$NODE_V" ] && [ "$NODE_V" -ge 22 ]; then say node "ok ($(node -v))"; el
 BUN=""; if command -v bun >/dev/null 2>&1; then BUN="$(command -v bun)"; elif [ -x /opt/hatch-image/bin/bun ]; then BUN=/opt/hatch-image/bin/bun; elif [ -x "$HOME/.bun/bin/bun" ]; then BUN="$HOME/.bun/bin/bun"; fi
 if [ -n "$BUN" ]; then say bun "ok ($("$BUN" --version 2>/dev/null)) — recommended runtime (build step + capture tooling)"; else say bun "WARNING: not found — recommended, not required (Node still runs capture on the built output); install: curl -fsSL https://bun.sh/install | bash"; fi
 NPMLOG="$(mktemp)"
-if [ -f "$SKILL/package.json" ] && [ ! -d "$SKILL/node_modules/typescript" ] && command -v npm >/dev/null 2>&1; then (cd "$SKILL" && npm install --quiet >"$NPMLOG" 2>&1); fi
+# v5 (Phase 3): ONE shared node_modules store in $FACELESS_HOME (the "hub"), symlinked
+# into the skill root — every skill and scaffold on this machine shares it instead of
+# carrying its own ~60 MB copy (upstream field report, item A). A legacy per-skill
+# install is migrated into the hub on first sight, never re-downloaded.
+HUB="$FH/node_modules"; NM="$SKILL/node_modules"
+mkdir -p "$FH"
+if [ -d "$NM" ] && [ ! -L "$NM" ] && [ ! -d "$HUB" ]; then mv "$NM" "$HUB"; fi
+if [ ! -d "$HUB/typescript" ] && [ -f "$SKILL/package.json" ] && command -v npm >/dev/null 2>&1; then
+  [ -f "$FH/package.json" ] || cp "$SKILL/package.json" "$FH/package.json"
+  (cd "$FH" && npm install --quiet >"$NPMLOG" 2>&1)
+fi
+if [ -d "$HUB" ] && [ ! -e "$NM" ]; then ln -s "$HUB" "$NM"; fi
 # v5 P-08: selftest HARD-requires this tsc (its typecheck gate exits 1 without it), so a
 # missing one is a failure here too — setup must never print "All set" over a broken gate.
-if [ -x "$SKILL/node_modules/.bin/tsc" ]; then say typescript "ok (skill-root tsc, for the selftest typecheck gate)"; else say typescript "MISSING: skill-root TypeScript tooling not installed — selftest's typecheck gate will fail; run: cd $SKILL && npm install"; ok=0; [ -s "$NPMLOG" ] && { echo "--- npm install log (tail) ---"; tail -n 20 "$NPMLOG"; }; fi
+# The check resolves through the hub symlink exactly as selftest's $SKILL/node_modules/.bin/tsc does.
+if [ -x "$SKILL/node_modules/.bin/tsc" ]; then say typescript "ok (tsc via the shared hub $HUB, for the selftest typecheck gate)"; else say typescript "MISSING: TypeScript tooling not installed in the shared hub ($HUB) — selftest's typecheck gate will fail; run: cd $FH && npm install, then re-run setup.sh"; ok=0; [ -s "$NPMLOG" ] && { echo "--- npm install log (tail) ---"; tail -n 20 "$NPMLOG"; }; fi
 if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then say ffmpeg ok; else say ffmpeg "MISSING (brew install ffmpeg · winget install ffmpeg · sudo apt install ffmpeg)"; ok=0; fi
 CH=""; for p in "${CHROME:-}" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Chromium.app/Contents/MacOS/Chromium" "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" /usr/bin/google-chrome /usr/bin/google-chrome-stable /usr/bin/chromium /usr/bin/chromium-browser /usr/bin/brave-browser /usr/bin/brave /snap/bin/chromium "/c/Program Files/Google/Chrome/Application/chrome.exe"; do [ -n "$p" ] && [ -x "$p" ] && CH="$p" && break; done
 if [ -n "$CH" ]; then say chrome ok; else say chrome "MISSING (install Google Chrome from google.com/chrome, or set CHROME=/path/to/chrome)"; ok=0; fi

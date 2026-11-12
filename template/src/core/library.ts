@@ -6,7 +6,8 @@
 // generated library/*.md docs can never drift from the code. Rules:
 //   (1) an item does not exist for the library until its meta row exists — builders add
 //       the row in the same patch as the feature;
-//   (2) preview paths follow ONE convention for all squads: 'library/previews/<id>.jpg',
+//   (2) preview paths follow ONE convention for all squads: 'library/previews/<kind>-<id>.jpg'
+//       (the exact name castsheet writes),
 //       and a preview is ALWAYS a tool render (castsheet / world sheet / capture sheet),
 //       never generated art (Hard Law 2); '' only for non-visual kinds ('sound'/'caption');
 //   (3) wording lives in these rows, in code review — the doc generator is a dumb table
@@ -23,7 +24,7 @@ export interface LibraryItemMeta {
   captionSafe: string; // composition note: what the item does near the caption zone
                        // (frame y 1340–1550) / edges, e.g. 'arms stay inside stage x 60..452; safe over captions'
   preview: string;     // repo-relative path to the item's preview image, ALWAYS a tool render,
-                       // e.g. 'library/previews/pose.react.jpg'; '' only for kind 'sound'/'caption'
+                       // e.g. 'library/previews/pose-react.jpg'; '' only for kind 'sound'/'caption'
   optIn: string;       // the exact enabling switch/field, verbatim: "spread POSES.react into set()",
                        // "mood: 'puzzled'", "new Toon(look, { multiPlane: true })", 'none — data only' where true
   since: string;       // '5.0' for everything added in the v5 wave

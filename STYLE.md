@@ -10,7 +10,8 @@ Example: `template/` = **THE GIRL WHO WAS MAILED TO GRANDMA** (1914; 52 s, 21 sh
   shadow. Never build people in 3D; never draw sets flat.
 - **Faces do the acting.** Change the mood on the beat: `smug` when someone's clever, `shock` on the reveal, `laugh` /
   `happy` for the payoff, `worried` + `sweat` for trouble. Blink with `blink(t)`, talk with `talk(t)`.
-- One hat + one neck thing per character; same look all video. Kids: `kid: true` (short legs) and `height: 1.4`.
+- One hat + one neck thing per character; same look all video. Kids: `kid: true` (short legs) and `height: 1.35`
+  (the `LOOK_PRESETS.kid` preset, `core/looks.ts`).
 - Camera always moving: push-ins, pans, crane-downs, a punch-in on the reveal word. New shot every 1.5-3 s.
 - Bright midday sun outside, warm bulbs inside, pink sunset for endings or flashbacks.
 - Captions: **chunked by default** — set the per-line `caps` field in `script.json` to **2–3 word chunks broken at
@@ -34,20 +35,26 @@ Example: `template/` = **THE GIRL WHO WAS MAILED TO GRANDMA** (1914; 52 s, 21 sh
 ## 2. Engine map (`template/src/`)
 | file | gives you |
 |---|---|
-| `core/engine.js` | `makeEngine` (neutral tone curve, soft shadows, bloom, depth of field, saturation grade), `camera(fov)` |
-| `core/toon.ts` | `drawToon(g, look, st)` (2D drawing), `new Toon(look, { height, res })` (3D cut-out: `.at(x,y,z)`, `.set(st)`, `.face(cam)`, `.tint(col)`, `.restyle(patch)`), `PROPS` held in hands; since v3 the character canvas has a wide safety margin around the logical box (see the prop-reach contract below); v4 adds head control (`headTilt` / `headTurn` state, §8), perspective (`{ perspective: true }` + `camPitchOf(toon, camPos)`, §9), multi-plane heads (`{ multiPlane: true }`, §9), ground contact (`groundY`, `sitOn`, §10), environment matching (`{ envMatch: true }` + `.matchEnv(tint)`, §11) and attach3D (`.attach(obj, hand, opts)` / `.detach(obj?)`, §2 prop contract + §12) |
-| `core/poses.ts` | `POSES` — curated pose/expression starting bundles for `Toon#set` (§8): `point`, `wave`, `shrug`, `think`, `celebrate`, `mourn`, `explain`, `listen` |
-| `core/env.ts` | atmosphere presets + environment matching (§11): `ATMOSPHERES` (the seven presets `dawn`, `noon`, `golden`, `dusk`, `night`, `storm`, `fog`), `applyAtmosphere(scene, name, { rig, sky })` (re-dresses fog, sky, clouds, the light rig and every `envMatch` Toon in the scene; returns the preset), and the preset's advisory `grade` (`{ sat, warm, exposure }`, fed by the shot into its `E.render` look) |
+| `core/engine.ts` | `makeEngine` (neutral tone curve, soft shadows, bloom, depth of field, saturation grade), `camera(fov)`, `lightRig()` (the standard key/rim/hemisphere rig) |
+| `core/lib.ts` | shared context + math helpers every core module imports (`ctx`, `clamp`, `lerp`, `seg`, the easings) |
+| `core/timing.ts` | the voice's clock: `T` (loaded timing), `L(i)` / `Le(i)` (line start/end), `Wd(prefix, line?, 's'\|'e')` (first word in a line whose text starts with the prefix — throws when nothing matches), `lineWords(i)`, `loadTiming()` |
+| `core/board.ts` | the pose/mood style-sheet board (QA surface only — never shipped in a film) |
+| `core/library.ts` | `LibraryItemMeta` — the in-code catalog metadata type the `*_LIBRARY` exports use (the machine catalog itself is `library/index.json`) |
+| `core/looks.ts` | `LOOK_PRESETS` (v5): `kid` (h 1.35), `adult` (h 1.75, the default), `tall` (h 1.95), `elder` (h 1.68 + `POSES.elderStoop` — age is posture, never a new face), `stocky` (h 1.66); `crowdLook(seed, palette)` — seeded per-member crowd variation that can never touch identity |
+| `core/shots.ts` | the shot engine (v5 factoring — `template/src/shots.ts` re-exports it): `cut`, `createShoot`, `Cue`, `ShotLook` (adds `roll` for dutch), `SHOT_CATALOG` + the named shot helpers (`library/cameras.md`): `smashIn`, `slowPush`, `whipPan`, `reveal`, `punchIn`, `overShoulder`, `dutch`, `orbitShot`, `craneDown`, `craneUp`, `cutIn`, `wideGag`, `anchored` |
+| `core/toon.ts` | `drawToon(g, look, st)` (2D drawing), `new Toon(look, { height, res })` (3D cut-out: `.at(x,y,z)`, `.set(st)`, `.face(cam)`, `.tint(col)`, `.restyle(patch)`), `PROPS` held in hands — all 36: `parcels, book, ticket, purse, letters, rubberStamp, stamp, cash, bill, stack, paper, mirror, cup, key, sign` + v5 `axe, hammer, wrench, shovel, apple, bottle, sandwich, fish, flower, egg, feather, ball, trophy, phone, camera, radio, umbrella, lantern, map, rope, medal`; since v3 the character canvas has a wide safety margin around the logical box (see the prop-reach contract below); v4 adds head control (`headTilt` / `headTurn` state, §8), perspective (`{ perspective: true }` + `camPitchOf(toon, camPos)`, §9), multi-plane heads (`{ multiPlane: true }`, §9), ground contact (`groundY`, `sitOn`, §10), environment matching (`{ envMatch: true }` + `.matchEnv(tint)`, §11) and attach3D (`.attach(obj, hand, opts)` / `.detach(obj?)`, §2 prop contract + §12) |
+| `core/poses.ts` | `POSES` — curated pose/expression starting bundles for `Toon#set` (§8): the v4 eight `point`, `wave`, `shrug`, `think`, `celebrate`, `mourn`, `explain`, `listen` + v5 nine `react`, `facepalm`, `sneak`, `exhausted`, `dazed`, `boast`, `salute`, `read`, `elderStoop` (17 total) |
+| `core/env.ts` | atmosphere presets + environment matching (§11): `ATMOSPHERES` (ten presets: `dawn`, `noon`, `golden`, `dusk`, `night`, `storm`, `fog` + v5 `snow`, `underwater`, `dust`), `applyAtmosphere(scene, name, { rig, sky })` (re-dresses fog, sky, clouds, the light rig and every `envMatch` Toon in the scene; returns the preset), and the preset's advisory `grade` (`{ sat, warm, exposure }`, fed by the shot into its `E.render` look) |
 | `core/cast.ts` | cast registry + continuity (§12): `registerCast(name, look)` (define each character's one true look once), `castLook(name)` (a fresh clone of it for each set's own Toon), `lookSignature(look)` (the canonical JSON signature of a look's identity fields) |
-| `core/motion.ts` | pure motion helpers (v3, §6): easings (`smootherstep`, `overshoot`, `snap`, `softLand`, `anticipate`), camera holds (`camK`), analytic follow-through (`settle`, `springStep`), arcs (`arc`, `arcV`), hold-move-hold poses (`poseTrack`), beat timing (`beatStart`), distance-locked walking (`walkPhase`, `walkBob`), blink direction (`blinkDirector`, `blinkAt`); v4 camera rigs (§6 purity rules apply — THREE-free, driven by an eased `k` from `camK`): `dollyZoom(from, to, look, k, fov0, fov1)`, `orbit(centre, radius, height, a0, a1, k, lookAt?)`, `crane(from, to, lookFrom, lookTo, k)`, `trackAhead(subjFrom, subjTo, offset, lead, k)` — each returns a `RigFrame` `{ pos, look, fov? }` |
-| `core/world.js` | sets: `mainStreet(E, { shops, dusk })` (returns `buildings` with each shop's position), `interior(E, { wall, motif, floor, ceiling, view, signText, counterOn })`, `meadow(E, { sunset, fenceOn })`; pieces: `sky, clouds, sunlight, hills, tree, pole, wire, lamp, barrel, crate, car, fence, bunting, signBoard, facade, extras`; painted textures `T.planks/wallpaper/brick/siding/dirt/grass/felt`; `snapshot(E, scene, cam)` renders a set into a texture (window views) |
-| `core/props.js` | `house()` (`.door` opens), `signpost`, `platformScale()` (`.set(lbs)`), `train()` (`.update(t)`), `rails`, `cubbies`, `mailSack`, `parcel`, `desk`, `poster(lines)`, `chickCrate()` |
-| `core/captions.js` | word-synced chunked captions (chunks from `script.json` `caps`), `captionText(text, x, y)` |
+| `core/motion.ts` | pure motion helpers (v3, §6): easings (`smootherstep`, `overshoot`, `snap`, `softLand`, `anticipate`), camera holds (`camK`), analytic follow-through (`settle`, `springStep`), arcs (`arc`, `arcV`), hold-move-hold poses (`poseTrack`), beat timing (`beatStart`), distance-locked walking (`walkPhase`, `walkBob`), blink direction (`blinkDirector`, `blinkAt`); v4 camera rigs (§6 purity rules apply — THREE-free, driven by an eased `k` from `camK`): `dollyZoom(from, to, look, k, fov0, fov1)`, `orbit(centre, radius, height, a0, a1, k, lookAt?)`, `crane(from, to, lookFrom, lookTo, k)`, `trackAhead(subjFrom, subjTo, offset, lead, k)` — each returns a `RigFrame` `{ pos, look, fov? }`; v5 acting tracks (§6 table): `moodCue`, `reactCue`, `crowdReact`, `talkTrack`, `speakingAt` |
+| `core/world.ts` | sets: `mainStreet(E, { shops, dusk })` (returns `buildings` with each shop's position), `interior(E, { preset: 'shop' \| 'home' \| 'office' \| 'classroom', wall, motif, floor, ceiling, view, signText, counterOn, … })` (v5: a preset supplies the room's defaults; an explicit option always beats the preset — resolution is `!== undefined`, so an explicit `null`/`false` wins too), `meadow(E, { sunset, fenceOn })`; v5 sets: `openSky(E, { deckY, deckOn, cloudCol, sunAlt })` (altitude — NO ground, NO stage; the falling-staging contract is in `library/worlds.md`), `farm`, `desert`, `snowfield`, `beach`, `cityStreet`, `mountain`, `fieldCamp`, `spaceLite` (envMatch OFF there by design); pieces: `sky, clouds, sunlight, hills, tree, pole, wire, lamp, barrel, crate, car, fence, bunting, signBoard, facade, extras` + v5 `palm, cactus, peak, stars, cloudDeck, fgLeaves`; painted textures `T.planks/wallpaper/brick/siding/dirt/grass/felt`; `snapshot(E, scene, cam)` renders a set into a texture (window views) |
+| `core/props.ts` | `house()` (`.door` opens), `signpost`, `platformScale()` (`.set(lbs)`), `train()` (`.update(t)` — its smoke puffs are the kit's smoke), `rails`, `cubbies`, `mailSack`, `parcel`, `desk`, `poster(lines)`, `chickCrate()`; v5 builders: `aircraft()` (`.update(t)` spins the prop), `parachute()` (origin AT the harness), `windsock`, `barn`, `tent`, `sandbags`, `watchtower`, `boat`, `balloon`, `lander`, `table` (top 0.74 m), `chair` (seat 0.45 m), `shelf`, and the attach-first trio `lantern3D` / `bucket` / `toolbox` (origins AT the handle) |
+| `core/captions.ts` | word-synced chunked captions (chunks from `script.json` `caps`), `captionText(text, x, y)` |
 | `src/main.ts` | the page/outliner bridge (`OP`): `OP.cutouts()` items carry a `sig` (the `lookSignature` of each Toon's CURRENT look) and `OP.cast()` returns the registered cast names — the data capture's CAST/CONTINUITY report (§12) is built from |
 | `tools/capture.mjs` / `tools/capture.ts` | capture in both runtimes: check mode prints the `CAST: …` line and the `CONTINUITY: clean (N named characters tracked)` / `CONTINUITY VIOLATION: …` report lines (§12 — violations fail the check); sheet mode accepts `--guides` (rule-of-thirds grid + caption-zone overlay on every tile, §12) |
 
-**Toon look**: `{ body, pattern: plain│check│stripes│overalls│vest│apron│stamps, patCol, hat: none│cap│bowler│boater│beanie│visor│tophat│bun│flower│bow│mailcap, hatCol, band, neck: none│bowtie│tie│scarf│collar, neckCol, dots, extra: [mustache, glasses, freckles, blush, pencil, monocle], kid, stamps }`.
-**Toon state**: `{ mood: neutral│smug│happy│laugh│shock│worried│angry│sad│sly│proud│tired│dizzy│determined│embarrassed│awe│suspicious│relieved, look: [dx, dy], blink, talk,
+**Toon look**: `{ name?, body, shade?, pattern: plain│check│stripes│overalls│vest│apron│stamps, patCol, patCol2, hat: none│cap│bowler│boater│beanie│visor│tophat│bun│flower│bow│mailcap, hatCol, band, neck: none│bowtie│tie│scarf│collar, neckCol, dots, extra: [mustache, glasses, freckles, blush, pencil, monocle], head: round│square│long, kid, stamps, hairCol, mustacheCol }` (`shade` = a darker shade of the body colour for the far arm/leg; `patCol2` = the pattern's second colour; `head` picks the head outline).
+**Toon state**: `{ mood: neutral│smug│happy│laugh│shock│worried│angry│sad│sly│proud│tired│dizzy│determined│embarrassed│awe│suspicious│relieved│puzzled│deadpan, look: [dx, dy], blink, talk,
 sweat, tears, armL / armR: [shoulder°, elbow°] (0 = down, 150 = up), legs: stand│walk│run│sit│jump, phase, lean, bob,
 holdL / holdR: PROPS.x, flip, headTilt (° about the neck pivot, + = head top tips toward screen-right; default 0), headTurn: −1..1 (+ = face turns toward screen-right; default 0), camPitch: −1..1 (from `camPitchOf(toon, camPos)`; default 0), sitOn (seat height in metres above the feet line, with `legs: 'sit'`; §10) }` (§8–§10). A prop made with arguments (`PROPS.book('RULES', 1)`) needs a `v: 'something'` in the
 state that changes when the prop changes, so the cut-out redraws.
@@ -59,7 +66,7 @@ Positions: people stand at y 0 (boardwalks y 0.18, on a counter y 1.26). Interio
 
 **Custom canvas characters:** the overflow gate is not Toon-specific. Any project-local class that paints a character into its own canvas (an animal, a mascot, a one-off creature) registers that canvas once, where it is created — `registerOverflowCanvas(canvas, 'label', { res, pose })` from `core/toon` (also exposed as `window.__registerOverflowCanvas` for code that does not import the engine modules). Registered canvases are audited by the same check/sheet scans, reported under their label, and fail the check on overflow exactly like a built-in Toon. `res` = canvas pixels per logical unit of the drawing (default 1). Built-in Toons register automatically.
 
-## 3. Shot anatomy (see `template/src/shots.js`)
+## 3. Shot anatomy (see `template/src/shots.ts`; the shot engine itself is `core/shots.ts`)
 Build every set once at the top, give each set its own cut-outs, then per shot: place people, set each person's and
 prop's visibility explicitly (`p.group.visible = true/false` — see the visibility lesson in §5), `set()` their state
 from `t`, `shoot(scene, people, camFrom, camTo, lookFrom, lookTo, k, LOOK)` (moves the camera, turns everyone to face
@@ -70,17 +77,19 @@ it, renders with depth of field), `blit()`, then any 2D overlay (a RETURN TO SEN
 - A cut-out seen from the side becomes a sliver: keep the camera within ~60° of facing people (`.face(cam)` handles the rest).
 - People inside furniture: check feet heights (boardwalk 0.18, counter top 1.18 + scale 0.08).
 - Shadows only fall inside the sun's shadow box: move `sun.key.target` near the action when you build a new set.
-- Rendering speed **on GPU-less machines only**: `SOFTWARE_GL=1 QS='&res=0.6&aa=0&shadow=1024' FPS=24`
-  (≈2-3 s/frame, draft/QA grade). This recipe is for machines with no GPU — never use it on a GPU machine
-  (see the GPU-first lesson in §5 and SKILL.md §1) and never for a master. On a GPU machine, run capture at full
-  quality with `CHROME_FLAGS` instead.
+- **No draft-quality shortcuts — ever.** There is no reduced-resolution / reduced-fps recipe in this kit:
+  drafts are the same frames at the same settings, just fewer of them (check samples, sheets, single frames).
+  On a GPU-less machine capture is slow (software GL, ~3 s/frame) — a reason to check less often, never to
+  render smaller. `SOFTWARE_GL=1` exists only as the explicit opt-out that forces the software path at FULL
+  quality (GPU-less machines, driver debugging); on a GPU machine capture already defaults to the GPU flags.
 
 ## 5. Field lessons (from real projects: emu-war, two-bombs, 127 Hours, The Girl Who Fell, Lightning Rod)
 
-- **GPU first, at full quality.** On a machine with a real GPU (e.g. AMD Vega iGPU), run every capture with
-  `CHROME_FLAGS="--no-sandbox --use-gl=angle --use-angle=gl"` (this skill's `capture.mjs` supports it; the stock
-  faceless-shorts one does not). ~0.15 s/frame on the iGPU vs ~3 s/frame in SwiftShader, at identical settings —
-  a 60 s film renders in ~2.5 minutes, not an hour. Never use `SOFTWARE_GL=1` on a GPU machine.
+- **GPU first, at full quality.** On a Linux machine with a real GPU (e.g. AMD Vega iGPU), capture turns the
+  GPU ANGLE flags on **by default** when a GPU is present — you no longer pass `CHROME_FLAGS` by hand; set it
+  only to override, and `SOFTWARE_GL=1` only as the explicit opt-out. ~0.15 s/frame on the iGPU vs ~3 s/frame
+  in SwiftShader, at identical settings — a 60 s film renders in ~2.5 minutes, not an hour. Capture prints the
+  flags it used at startup: believe that line.
 - **Visibility is not automatic — and there is no helper for it.** Set `p.group.visible` **explicitly in every
   shot**, for every person (and prop) the shot shows or hides: `may.group.visible = false;` hides May,
   `may.group.visible = true;` shows her. **There is no `hide()` function in this kit — do not call one.**
@@ -91,11 +100,15 @@ it, renders with depth of field), `blit()`, then any 2D overlay (a RETURN TO SEN
 - **The horizontal FOV is narrow.** At `fov: 36` on a 9:16 frame it is only **~20.7° wide (±10.4°)** — about
   1.46 m of frame width at 4 m distance. Two people 2 m apart at 4 m distance fall outside it. Aim at the midpoint
   between subjects and open the fov to 50-60 for two-shots, or back the camera off.
+- **Camera-distance rule.** Same maths, worked for set pieces: at fov 36 a **10 m object needs the camera
+  25–30 m away** to read whole. If a barn, train or tower "doesn't fit", the fix is distance (or a wider fov
+  from the shot catalog), never scaling the set down. The capture framing linter warns when a subject exceeds
+  the frame or falls under 15% of frame height — believe it.
 - **Move the camera, not the story, out of the way.** A parked prop on the sight line ruins a shot: lamp posts, sign
   posts, utility poles on the boardwalk, a tram in the middle of the street. Park the tram at `z = -95` unless the
   shot needs it.
-- **Camera vs rubble/smoke:** keep a clear stage in `rubble()` and keep smoke puff opacity ≤ 0.2 near the lens, or
-  the shot is a grey screen.
+- **Camera vs debris/smoke:** keep the stage in front of the lens clear of debris, and keep smoke (the train's
+  puffs, `core/props.ts`) opacity low near the lens, or the shot is a grey screen.
 - **Captions sit at y 1340 (max y 1550).** Keep faces, plaques and props above ~1250. Caption QA floors: the
   longest chunk must still render at **fit ≥ ~0.68 (≈ 60 px effective size)** — split the chunk rather than accept
   the shrink — and rendered caption **width ≤ 850 px** (the Shorts button rail eats ~96–190 px of the right edge).
@@ -104,11 +117,11 @@ it, renders with depth of field), `blit()`, then any 2D overlay (a RETURN TO SEN
 - **Copy the closest finished project, not just the template**, when one exists with the sets/kit you need (two-bombs
   added a 1945 Japan kit: `props1945.js`, `sets1945.js`, `cards.js`, `toon.js` `extra: ['greyhair']`, `PROPS.briefcase`).
 - **Serious subjects:** keep the look, drop the comedy — muted grade, documentary voice (`bm_george`), `bed` music,
-  no gore, no jokes (see SKILL.md tone rule).
+  no gore, no jokes (see the tone defaults in SKILL.md §2).
 
 ## 6. Motion (v3)
 
-All motion goes through `template/src/core/motion.js` (`import * as MO from './core/motion.js'`). The helpers were
+All motion goes through `template/src/core/motion.ts` (`import * as MO from './core/motion'`). The helpers were
 generalised from a production episode's shots-local curve bank, where they were proven on a real film.
 
 - **The purity rule.** `draw(t)` is a pure function of film time `t` — capture draws arbitrary times in arbitrary
@@ -148,6 +161,11 @@ generalised from a production episode's shots-local curve bank, where they were 
 | `walkBob(phase, amp = 6)` | bob px paired with `walkPhase`: `amp × (1 − \|sin(phase)\|)` — body lowest as the feet pass, highest at full split |
 | `blinkDirector(seed)` | returns a pure `blink(t)` for one character: irregular intervals [2.7, 3.9, 3.1, 4.4, 2.9, 3.6] s rotated / offset by the seed, 0.12 s blinks |
 | `blinkAt(t, beats)` | 1 if `t` is within 0.12 s after any beat time — a deliberate blink ON a thought beat |
+| `moodCue(keys, t)` | v5: a per-character mood arc as ONE key list `[[time, mood, maskSecs?], …]`; returns `{ mood, blink, squash, headTilt }` — swaps are blink-masked (blink peaks at exactly 1 on the swap instant), so a mood change never pops |
+| `reactCue(t, tHit, opts?)` | v5: the word-anchored double-take — gaze-away anticipation, blink-masked flip AT the word, reaction hold; `takes: 2` adds the classic second flick; spread the result LAST into `set()` |
+| `crowdReact(t, tHit, seed, opts?)` | v5: `reactCue` delayed per member by `rnd(seed) × 0.18 s` with squash × 0.6 — a crowd ripples instead of snapping in unison |
+| `talkTrack(words, t, opts?)` | v5: lip-sync-lite — a `talk` value (0..~0.85) from word timings alone; apply only to the on-camera speaker for that line's span, with a mouth talk can open |
+| `speakingAt(words, t)` | v5: true while `t` falls inside any word's `[s, e]` span |
 
 ### Walking
 
@@ -189,6 +207,9 @@ any props — can rely on **without re-testing**:
 - **Overflow gate.** `capture check` (and sheet mode) audits every registered canvas —
   built-in Toons automatically, project-local canvas characters via `registerOverflowCanvas` —
   and FAILS on any canvas overflow. An episode never ships with a clipped character.
+  **Sampling caveat (honest limit):** the audit samples the film every **0.25 s** — a pose held
+  entirely *between* two samples escapes it. Keep extreme poses on beats the sampler lands on,
+  and judge the sheet as well; the gate plus the sheet together are the guarantee, not the gate alone.
 - **Motion.** The `core/motion` curves and directors are pure functions of time/state with
   content-agnostic APIs: the beat rule, holds, arcs, distance-locked walk phase and irregular
   blinks (§6) apply to any action in any story.
@@ -197,6 +218,11 @@ any props — can rely on **without re-testing**:
 - **Runtime.** Page sources are TypeScript (strict); projects build with Bun (`bun run build`)
   into dependency-free JS the browser loads directly, and run identically under Node. The
   capture tooling runs under both (`bun run tools/capture.mjs` / `node tools/capture.mjs`).
+  Without Bun, only the template's shipped prebuilt bundle runs — edited sources need a build
+  (SKILL.md §0 states the limit plainly).
+- **Golden sheet procedure.** The regression golden sheet is made with
+  `node tools/capture.mjs sheet <file> 0.5 9` (0.5 s step, 9 columns). `selftest.sh`'s own sheet
+  step uses **1 s / 8 cols** — it does **not** reproduce the golden; don't compare them.
 
 ## 8. Poses & expressions (v4)
 
@@ -226,7 +252,26 @@ Poses are **state bundles, nothing more**: they contain no functions, so they ar
 repaint key, and they obey the §6 purity rule like any other state (same state in, same drawing
 out, at any `t`, in any order).
 
-**Five new moods (v4)** — the mood list is now 17; the new five:
+**Nine new poses (v5)** — the pose library is now 17; the v5 nine (bundles verbatim from `poses.ts`):
+
+| pose | bundles |
+|---|---|
+| `react` | `mood: 'shock'`, `armL / armR: [34, -26]`, `lean: -3`, `squash: 0.03` — the hands-half-up flinch; the starting bundle under `reactCue` |
+| `facepalm` | `mood: 'embarrassed'`, `armR: [120, 78]`, `armL: [10, 6]`, `headTilt: -6`, `lean: 4`, `bob: 2` — the hand lands at the **cheek edge**: arms draw before the head, so a literal palm-over-face is structurally impossible; the bowed embarrassed face carries the read |
+| `sneak` | `mood: 'sly'`, `armL / armR: [35, -55]`, `lean: 8`, `bob: 2`, `look: [0.5, 0]` — mid-stride crouch, eyes slid aside |
+| `exhausted` | `mood: 'tired'`, `armL / armR: [4, 2]`, `lean: 9`, `headTilt: -7`, `bob: 5`, `sweat: 1` — full stoop with a sweat drop |
+| `dazed` | `mood: 'dizzy'`, `armL: [70, -15]`, `armR: [105, -40]`, `lean: -4`, `headTilt: 9`, `squash: 0.02`, `look: [0.3, 0.2]` — spiral eyes, uneven windmill arms |
+| `boast` | `mood: 'proud'`, `armR: [25, -105]`, `armL: [38, -110]`, `lean: -3`, `bob: -2` — arms folded at the chest |
+| `salute` | `mood: 'determined'`, `armR: [146, 30]`, `armL: [8, 6]` — right hand snapped to the brow |
+| `read` | `mood: 'neutral'`, `armL / armR: [42, -48]`, `look: [0, 0.5]`, `headTilt: 4` — both hands down-forward holding a letter/book (pair with `PROPS.paper` / `PROPS.book`) |
+| `elderStoop` | `mood: 'neutral'`, `armL: [12, 8]`, `armR: [20, -30]`, `lean: 7`, `headTilt: -5`, `bob: 3` — the age posture; pairs with `LOOK_PRESETS.elder` |
+
+**Two new moods (v5)** — the mood list is now 19:
+
+- `puzzled` — one brow up, the other down, a short diagonal mouth: "wait, what?" — the not-quite-getting-it beat.
+- `deadpan` — heavy lids dropped further, a perfectly flat mouth: the driest delivery in the kit; the wide-gag's face.
+
+**Five new moods (v4)** — the v4 five (the list reached 17 in v4, 19 in v5):
 
 - `determined` — heavy lids, brows angled in, a flat straight mouth: set-jaw resolve, "I'm doing it anyway."
 - `embarrassed` — brows raised at the inner ends, blush on both cheeks, a small wavy mouth: flustered, caught out.
@@ -314,9 +359,9 @@ under them, with the group's feet line on the floor the seat stands on.
 
 ## 11. Atmosphere & environment matching (v4)
 
-`ATMOSPHERES` (`template/src/core/env.ts`) bundles a whole scene's light into seven presets. Each
-preset carries the sky-dome colours, a cloud tint, scene fog, key / rim / hemisphere values for a
-light rig, a render `grade` and a character `tint`.
+`ATMOSPHERES` (`template/src/core/env.ts`) bundles a whole scene's light into ten presets (seven
+from v4, three added in v5). Each preset carries the sky-dome colours, a cloud tint, scene fog,
+key / rim / hemisphere values for a light rig, a render `grade` and a character `tint`.
 
 | preset | the light it makes |
 |---|---|
@@ -327,6 +372,9 @@ light rig, a render `grade` and a character `tint`.
 | `night` | dim blue moonlight — weak blue key (`keyPos` set), very low hemisphere bounce, fog near 18, far 90; characters pulled a quarter of the way (`fogMix` 0.25) toward the blue-grey fog colour |
 | `storm` | grey flat light, low-contrast key with the hemisphere doing most of the work, near grey fog (near 12, far 65) |
 | `fog` | white-grey everything, fog starting almost at the camera (near 3, far 38) — the world dissolves within a few dozen metres and characters fade hardest into it (`fogMix` 0.35) |
+| `snow` (v5) | pale blue-white winter light: warm-white key, bright haze fog (near 20, far 95), exposure a touch up (1.05); the lowest-contrast preset family for captions — judge caption legibility on the sheet |
+| `underwater` (v5) | deep blue-green: cyan key from directly above, fog near 4 / far 42 (the world ends fast), grade slightly cooled (`warm` −0.06); pair with `spaceLite`-style restraint — no bubbles/particles ship, the grade carries it |
+| `dust` (v5) | desert haze / dust-storm-lite — a warm tan wall of air (fog near 10, far 60, `#E8C79A`), amber key, grade warmed (+0.07); the `desert` / `fieldCamp` sets' preset |
 
 **Call pattern:** `applyAtmosphere(scene, name, { rig, sky })` returns the preset. `rig` is the
 set's `sunlight()` return (the outdoor sets expose it as e.g. `ST.sun`); interiors, whose rig is a

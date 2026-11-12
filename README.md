@@ -1,12 +1,12 @@
 # Tall Tale Shorts: a standalone skill
 
-**Current version: 4.0** (see the CHANGELOG below).
+**Current version: 5.0** (see `CHANGELOG.md`; the pre-v5 history is in the CHANGELOG section below).
 
 One style from the faceless-shorts family, packaged on its own: funny (or amazing) **true stories** told with flat 2D
 cartoon people acting in a sunny 3D world — script, local AI voice, chunked word-synced captions, procedural music
 and sound, rendered to MP4 fully in code. No AI video, no API keys, no credits.
 
-**Bun + TypeScript (v4.0).** The template sources are now TypeScript, and **Bun is the recommended runtime**.
+**Bun + TypeScript (since v4.0).** The template sources are now TypeScript, and **Bun is the recommended runtime**.
 What Bun replaces: it runs the **build step** that bundles the TypeScript sources (`src/main.ts` + `src/sheet.ts`)
 into plain JavaScript (`build/main.js` + `build/sheet.js`), and it is a faster runtime for the capture tooling
 (`bun run tools/capture.mjs …`). **Node remains a supported fallback for running captures** on the built output.
@@ -15,9 +15,10 @@ The browser still loads a plain JS bundle — projects stay dependency-free at r
 Extracted from the `faceless-shorts` skill (which also has Deep Dive, Night File, Inside Out, Stick Story and
 Paper Atlas). This standalone version adds two things the original stock skill does not have:
 
-1. **GPU-first rendering at full quality.** The template's `tools/capture.mjs` supports `CHROME_FLAGS`; on a machine
-   with a real GPU (e.g. an AMD Ryzen iGPU) renders run at ~0.15 s/frame on the GPU instead of ~3 s/frame in CPU
-   software rendering — same resolution, same CRF, no quality trade. See `SKILL.md` section 1.
+1. **GPU-first rendering at full quality.** On Linux, the template's `tools/capture.mjs` turns the GPU ANGLE
+   flags on by default when a GPU is present (`CHROME_FLAGS` only overrides); on a machine with a real GPU
+   (e.g. an AMD Ryzen iGPU) renders run at ~0.15 s/frame on the GPU instead of ~3 s/frame in CPU software
+   rendering — same resolution, same CRF, no quality trade. See `SKILL.md` section 0.
 2. **Field lessons** from the real Tall Tale projects (emu-war, two-bombs, 127 Hours, The Girl Who Fell From The Sky,
    The Human Lightning Rod) in `STYLE.md` section 5: the visibility trap (set `group.visible` explicitly in every
    shot — the state persists across shots, and there is no `hide()` helper), the narrow-FOV two-shot rule,
@@ -35,14 +36,18 @@ faster capture runtime) but not required — Node runs captures on the built out
 `bash scripts/selftest.sh` (prints "SELFTEST PASSED"). Then ask: "Make a Tall Tale short about …".
 
 **Layout:** `SKILL.md` (what the agent follows) · `STYLE.md` (look rules + engine manual + field lessons) ·
+`library/` (the built-in skill library: machine catalog + area docs) · `CHANGELOG.md` (v5.0 and later) ·
 `style-sheet.png` (the look in one image) · `scripts/` (setup, selftest, new_video, voice, words, estimate) ·
 `template/` (a complete project that renders as-is).
 
-**Licenses:** code, stories, drawings and sound are original and free to use in your videos. Inter font: SIL Open
-Font License 1.1. Installed on first use: Kokoro-82M (Apache-2.0) via kokoro-onnx (MIT), faster-whisper + Whisper
-small.en (MIT), numpy, scipy. three.js: MIT (license in `template/vendor/`).
+**Licenses:** the skill's own code is MIT (`LICENSE`); stories, drawings and sound are original and free to use
+in your videos. Inter and Caladea fonts: SIL Open Font License 1.1 (full texts in `template/fonts/`). Installed
+on first use: Kokoro-82M (Apache-2.0) via kokoro-onnx (MIT), faster-whisper + Whisper small.en (MIT), numpy,
+scipy. three.js: MIT (license in `template/vendor/`).
 
 ## CHANGELOG
+
+*(v5.0 and later live in `CHANGELOG.md`. The entries below are the pre-v5 history, kept verbatim.)*
 
 ### v4.0 — 2026-11-11
 

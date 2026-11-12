@@ -7,16 +7,19 @@
 //   capture cues                          write data/cues.json (the sound cues, for tools/mix.py)
 //   capture sheet review/all.jpg [step=0.5] [cols=9] [--guides]   contact sheet, a frame every `step` s, time-stamped; --guides overlays a grid + caption zone
 //   capture frames review/full "1.2,8.4"  full-size JPEGs of those times
+//   capture castsheet <outdir> [kind]     library previews: one staged frame per pose/mood/look/held prop as <kind>-<id>.jpg, plus a labelled castsheet.jpg contact sheet ([kind] renders one kind only)
 //   capture video renders/out.mp4 [start end] [--draft]   the film (30 fps) with data/mix.wav if it exists
 //   capture preview                       serve the project and print a URL to watch it in a browser
 // CHROME=/path/to/chrome overrides the browser. Without it, discovery tries (in order) the
 // system Chrome/Chromium/Edge installs, then the faceless-shorts bundled Chrome
 // ($FACELESS_HOME/chrome/chrome, default ~/.faceless-shorts/chrome/chrome), then Brave.
 // CHROME_FLAGS="--no-sandbox --use-gl=angle --use-angle=gl"  extra Chrome flags, split on
-//   whitespace. ALWAYS set this on a machine with a real GPU (e.g. AMD iGPU over ANGLE/GL):
-//   without it headless Chrome silently falls back to SwiftShader (~3 s/frame on CPU);
-//   with it the same frames render on the GPU (~0.15 s/frame) at identical quality.
-//   Never combine with SOFTWARE_GL=1 (that forces the software path back on).
+//   whitespace; an explicit value always wins. When it is UNSET on Linux with a GPU
+//   present (/dev/dri), capture applies the GPU default "--use-gl=angle --use-angle=gl"
+//   itself (v5 Phase 3, GPU_DEFAULT_FLAGS below): on a real GPU (e.g. AMD iGPU over
+//   ANGLE/GL) frames render at ~0.15 s/frame instead of silently falling back to
+//   SwiftShader (~3 s/frame on CPU), at identical quality. SOFTWARE_GL=1 opts out of
+//   the default and forces the software path; never combine it with CHROME_FLAGS.
 import { spawn, spawnSync } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -42,6 +45,13 @@ if (!Number.isFinite(FPS) || FPS <= 0) { console.error(`capture: invalid FPS "${
 // (previously any non-empty value, including SOFTWARE_GL=0 / =false, forced software rendering).
 const SOFTWARE_GL = ['1', 'true'].includes(String(process.env.SOFTWARE_GL ?? '').trim().toLowerCase());
 if (SOFTWARE_GL && process.env.CHROME_FLAGS) console.warn('capture: WARNING — SOFTWARE_GL and CHROME_FLAGS are both set. SOFTWARE_GL forces SwiftShader (software/CPU rendering) while CHROME_FLAGS is meant to select the GPU; the two conflict — unset one of them.');
+// v5 (Phase 3): GPU-by-default — see the header. /dev/dri is the Linux DRM device dir:
+// present on the user's GPU machine, absent on GPU-less QA VMs (no default there, so
+// behavior on such machines is exactly the pre-v5 behavior).
+const GPU_DEFAULT_FLAGS = '--use-gl=angle --use-angle=gl';
+const ENV_FLAGS = String(process.env.CHROME_FLAGS ?? '').split(/\s+/).filter(Boolean);
+const GPU_DEFAULTED = !ENV_FLAGS.length && !SOFTWARE_GL && process.platform === 'linux' && fs.existsSync('/dev/dri');
+const CHROME_FLAGS_EFF = GPU_DEFAULTED ? GPU_DEFAULT_FLAGS.split(/\s+/) : ENV_FLAGS;
 // I4 (experimental, r07): raw frame transport state for FRAME_TRANSPORT=raw in video mode.
 // #cv is fixed at 1080x1920 (index.html); QS res only shrinks the hidden WebGL canvas, which draw()
 // upscales onto #cv — exactly as on the JPEG path — so raw frames are always 1080x1920 RGBA.
@@ -86,16 +96,16 @@ interface Page {
   close: () => void;
 }
 
-async function openPage(port: number): Promise<Page> {
+async function openPage(port: number, page = 'index.html', readyExpr: string | null = null): Promise<Page> {
   if (!CHROME) throw new Error('Chrome not found: install Google Chrome or set CHROME=/path/to/chrome');
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-chrome-'));
   const getuid = (process as unknown as { getuid?: () => number }).getuid;
   const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check',
-    '--hide-scrollbars', '--window-size=1080,1920', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(SOFTWARE_GL ? ['--use-angle=swiftshader'] : []), ...(process.env.CHROME_FLAGS ? process.env.CHROME_FLAGS.split(/\s+/).filter(Boolean) : []), ...(getuid?.() === 0 ? ['--no-sandbox'] : []), '--disable-background-timer-throttling', '--disable-renderer-backgrounding', 'about:blank'], { stdio: 'ignore' });
+    '--hide-scrollbars', '--window-size=1080,1920', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...(SOFTWARE_GL ? ['--use-angle=swiftshader'] : []), ...CHROME_FLAGS_EFF, ...(getuid?.() === 0 ? ['--no-sandbox'] : []), '--disable-background-timer-throttling', '--disable-renderer-backgrounding', 'about:blank'], { stdio: 'ignore' });
   let dbg: string | undefined;
   for (let i = 0; i < 200 && !dbg; i++) { try { dbg = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); } catch { await sleep(100); } }
   if (!dbg) throw new Error('Chrome did not start');
-  const r = await fetch(`http://127.0.0.1:${dbg}/json/new?${encodeURIComponent(`http://127.0.0.1:${port}/index.html?capture=1${process.env.QS || ''}`)}`, { method: 'PUT' });
+  const r = await fetch(`http://127.0.0.1:${dbg}/json/new?${encodeURIComponent(`http://127.0.0.1:${port}/${page}?capture=1${process.env.QS || ''}`)}`, { method: 'PUT' });
   const target = await r.json() as { webSocketDebuggerUrl: string };
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise<void>((res, rej) => { ws.onopen = () => res(); ws.onerror = (e) => rej(e); });
@@ -111,7 +121,7 @@ async function openPage(port: number): Promise<Page> {
   const ev = async (expr: string): Promise<any> => { const x = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (x.exceptionDetails) throw new Error(x.exceptionDetails.exception?.description || x.exceptionDetails.text); return x.result.value; };
   await send('Runtime.enable');
   for (let i = 0; ; i++) {
-    const st = await ev('window.OP ? (OP.bootError ? "ERR:" + OP.bootError : OP.ready) : false').catch(() => false);
+    const st = await ev(readyExpr || 'window.OP ? (OP.bootError ? "ERR:" + OP.bootError : OP.ready) : false').catch(() => false);
     if (st === true) break;
     if (typeof st === 'string') throw new Error('boot failed: ' + st + '\n' + logs.join('\n'));
     if (i > 1200) throw new Error('boot timeout\n' + logs.join('\n'));
@@ -174,11 +184,18 @@ function auditSample(audit: Audit, t: number, cuts: unknown): void {
     }
     const b = c.box;
     if (b) {
+      // v5 (Phase 3): EDGE TOUCH measures the DRAWN FIGURE (figBox), not the toon
+      // plane — the plane carries the 384-unit canvas safety margin around the
+      // figure on every side, so a centred figure whose plane overhangs the frame
+      // warned spuriously (upstream field report: 37 warnings on a clean film;
+      // the v4 chicken rebuild printed 99). CANVAS OVERFLOW above is untouched:
+      // it keeps the canvas/plane pixel semantics exactly.
+      const fb = figBox(b);
       const crossed: string[] = [];
-      if (b.y0 < 0) crossed.push('top');
-      if (b.x1 > 1080) crossed.push('right');
-      if (b.y1 > 1920) crossed.push('bottom');
-      if (b.x0 < 0) crossed.push('left');
+      if (fb.y0 < 0) crossed.push('top');
+      if (fb.x1 > 1080) crossed.push('right');
+      if (fb.y1 > 1920) crossed.push('bottom');
+      if (fb.x0 < 0) crossed.push('left');
       for (const side of crossed) {
         const key = `${shotId}\0${c.id}\0${side}`;
         const prev = audit.edge.get(key);
@@ -296,17 +313,54 @@ async function probeRenderer(P: Page): Promise<void> {
     const renderer = await P.ev(RENDERER_PROBE);
     console.log(`renderer: ${renderer}`);
     if (/swiftshader|llvmpipe|software/i.test(renderer)) {
-      if (process.env.CHROME_FLAGS) console.log(`*** WARNING: SOFTWARE RENDERER *** "${renderer}" indicates SwiftShader/llvmpipe even though CHROME_FLAGS is set — frames will render on the CPU (~3 s/frame, hot machine) instead of the GPU (~0.15 s/frame). Check CHROME_FLAGS and the GPU/driver before rendering.`);
-      else console.log(`*** WARNING: SOFTWARE RENDERER *** "${renderer}" indicates SwiftShader/llvmpipe — frames will render on the CPU (~3 s/frame, hot machine) instead of the GPU (~0.15 s/frame). On a GPU machine, set CHROME_FLAGS="--no-sandbox --use-gl=angle --use-angle=gl" (SKILL.md §1); on a GPU-less machine this warning is expected for QA captures.`);
+      if (GPU_DEFAULTED) console.log(`*** WARNING: SOFTWARE RENDERER *** "${renderer}" indicates SwiftShader/llvmpipe even though the GPU default flags were applied (/dev/dri present) — frames will render on the CPU (~3 s/frame, hot machine) instead of the GPU (~0.15 s/frame). Check the GPU/driver (or set CHROME_FLAGS explicitly) before rendering.`);
+      else if (process.env.CHROME_FLAGS) console.log(`*** WARNING: SOFTWARE RENDERER *** "${renderer}" indicates SwiftShader/llvmpipe even though CHROME_FLAGS is set — frames will render on the CPU (~3 s/frame, hot machine) instead of the GPU (~0.15 s/frame). Check CHROME_FLAGS and the GPU/driver before rendering.`);
+      else console.log(`*** WARNING: SOFTWARE RENDERER *** "${renderer}" indicates SwiftShader/llvmpipe — frames will render on the CPU (~3 s/frame, hot machine) instead of the GPU (~0.15 s/frame). On a Linux GPU machine capture normally applies the ANGLE/GL flags by itself when /dev/dri is present (CHROME_FLAGS overrides, SOFTWARE_GL=1 forces software); on a GPU-less machine this warning is expected for QA captures.`);
     }
   } catch (e) { console.log(`renderer: unknown (probe failed: ${(e as Error).message.split('\n')[0]})`); }
+}
+
+// v5 (Phase 3): castsheet mode — render the skill library's preview frames from code.
+// The castsheet.html page (src/castsheet.ts) stages one item per CAST.draw(i) on a
+// plain set; this mode saves each as <kind>-<id>.jpg (the library/index.json preview
+// naming) and tiles the labelled frames into <outdir>/castsheet.jpg for eyeballing.
+interface CastItem { kind: string; id: string; name: string }
+async function castsheetMode(P: Page): Promise<void> {
+  await probeRenderer(P);
+  const outdir = path.resolve(ROOT, rest[0] || 'review/cast');
+  const kindFilter = rest[1] || '';
+  fs.mkdirSync(outdir, { recursive: true });
+  const items: CastItem[] = await P.ev('CAST.items()');
+  const sel = items.map((it, i) => ({ ...it, i })).filter((it) => !kindFilter || it.kind === kindFilter);
+  if (!sel.length) { console.error(`castsheet: no items${kindFilter ? ` of kind "${kindFilter}"` : ''} — kinds on this page: ${[...new Set(items.map((x) => x.kind))].join(', ')}`); process.exitCode = 1; return; }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-cast-'));
+  let n = 0;
+  for (const it of sel) {
+    await P.ev(`CAST.draw(${it.i})`);
+    fs.writeFileSync(path.join(outdir, `${it.kind}-${it.id}.jpg`), jpg(await P.ev(`document.getElementById('cv').toDataURL('image/jpeg', 0.92)`)));
+    await P.ev(`CAST.label(${it.i})`);
+    fs.writeFileSync(path.join(tmp, `f${String(n++).padStart(4, '0')}.jpg`), jpg(await P.ev(`document.getElementById('cv').toDataURL('image/jpeg', 0.8)`)));
+    console.log(`${it.kind}-${it.id}.jpg`);
+  }
+  const cols = 4, rows = Math.ceil(n / cols), out = path.join(outdir, 'castsheet.jpg');
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '1', '-i', path.join(tmp, 'f%04d.jpg'), '-vf', `scale=270:480,tile=${cols}x${rows}:padding=4:color=black`, '-frames:v', '1', '-q:v', '3', out], { encoding: 'utf8' });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (r.error) throw new Error('ffmpeg failed to start: ' + r.error.message);
+  if (r.status !== 0) throw new Error(`ffmpeg failed (exit ${r.status}): ` + (r.stderr || 'no stderr'));
+  console.log(`${out} (${n} items${kindFilter ? `, kind=${kindFilter}` : ''})`);
 }
 
 const srv = await serve(mode === 'preview' ? 8765 : 0), port = (srv.address() as { port: number }).port;
 if (mode === 'preview') { console.log(`open http://127.0.0.1:${port}/  (Ctrl+C to stop)`); }
 else {
-  const P = await openPage(port);
+  if (mode === 'castsheet' && (!fs.existsSync(path.join(ROOT, 'castsheet.html')) || !fs.existsSync(path.join(ROOT, 'build', 'castsheet.js')))) {
+    console.error('castsheet: castsheet.html / build/castsheet.js not found in this project — it predates the v5 template. Add castsheet.html + src/castsheet.ts from the v5 template, rebuild (bun run build), then re-run.');
+    process.exit(1);
+  }
+  const P = await openPage(port, mode === 'castsheet' ? 'castsheet.html' : 'index.html', mode === 'castsheet' ? 'window.CAST ? (CAST.bootError ? "ERR:" + CAST.bootError : CAST.ready) : false' : null);
   try {
+    if (mode === 'castsheet') { await castsheetMode(P); }
+    else {
     const dur: number = await P.ev('OP.duration()');
     if (mode === 'check') {
       console.log(`duration ${dur.toFixed(2)} s`);
@@ -421,6 +475,7 @@ else {
         fs.renameSync(part, out);
         console.log(`\r${out} (${n} frames, ${hasMix ? 'with data/mix.wav' : 'SILENT: no data/mix.wav'}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
       } catch (e) { try { fs.rmSync(part, { force: true }); } catch {} throw e; }
-    } else console.log('modes: check · cues · sheet · frames · video · preview');
+    } else console.log('modes: check · cues · sheet · frames · video · preview · castsheet');
+    }
   } finally { P.close(); srv.close(); }
 }

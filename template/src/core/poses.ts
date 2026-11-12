@@ -35,7 +35,7 @@ export const POSE_NAMES = Object.keys(POSES) as PoseName[];
 // Skill-library metadata (D4 §5.1): one row per pose, declared next to the data.
 const poseMeta = (name: PoseName, display: string, captionSafe: string, since: string): LibraryItemMeta => ({
   id: `pose.${name}`, kind: 'pose', name: display, snippet: `p.set({ ...POSES.${name} })`,
-  captionSafe, preview: `library/previews/pose.${name}.jpg`, optIn: `spread POSES.${name} into set()`, since,
+  captionSafe, preview: `library/previews/pose-${name}.jpg`, optIn: `spread POSES.${name} into set()`, since,
 });
 export const POSES_LIBRARY: LibraryItemMeta[] = [
   poseMeta('point', 'Point', 'raised arm stays inside the stage margins', 'pre-5.0'),

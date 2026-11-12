@@ -1,8 +1,38 @@
 # CAMERAS — transitions, movement discipline, and the distance rule
 
 When to cut, when to move, and how far away the camera has to be. The named
-shot helpers (smashIn, slowPush, whipPan, …) join this doc when the camera
-seat's `core/shots.ts` lands; the rules below govern any shot code today.
+shot helpers live in `core/shots.ts` (the template's `src/shots.ts`
+re-exports them); the catalog below is the contract, and the rules after it
+govern how the moves are used.
+
+## The named shots (SHOT_CATALOG, core/shots.ts)
+
+Every helper returns a `RigFrame { pos, look, fov? }` to feed `shoot()`.
+Distances are camera→subject metres from the catalog; `anchor: word` means
+the move completes exactly on its `Wd()` word (built on `anchored()`).
+
+| catalog name | helper | use it for | dist | fov |
+|---|---|---|---|---|
+| hook-smash-in | `smashIn(from, to, look, lt, landSecs = 0.5)` | the hook; the punchline return (max 2×/film) | 3.5–9 | 36–44 |
+| slow-push | `slowPush(from, to, look, k)` | explanation / intimacy build — the serious default | 4–5.5 | 36–44 |
+| whip-pan | `whipPan(centre, radius, height, a0, a1, lt, dur = 0.25)` | intra-line change of place, one continuous space | 4–7 | 44–55 |
+| dolly-reveal | `reveal(from, to, lookFrom, lookTo, t, wordAt, dur = 0.55)` | a hidden person/thing revealed **on its word** | 3–5 | 36–50 |
+| punch-in | `punchIn(from, to, at, t, wordAt, dur = 0.28)` | the biggest reveal / the punchline word | 2.2–5 | 36 |
+| over-shoulder | `overShoulder(fg, target, opts)` | dialogue / confrontation (fg cropped at the lower corner) | 2.5–5 | 44–55 |
+| dutch | `dutch(deg = 5)` → spread `{ roll }` into the look | unease / a lie / the villain — never hook or punchline, ≤2×/film | — | — |
+| orbit | `orbitShot(centre, k, { radius, height, swing, from })` | wonder / a new place / scale | radius 4.5–7 | 36–44 |
+| crane-down | `craneDown(from, to, lookFrom, lookTo, k)` | establishing hook that lands on the subject (6 m → 1.7 m) | 4–9 | 40–48 |
+| crane-up | `craneUp(from, to, lookFrom, lookTo, k)` | endings / scale — the loop-return finale (T7) | 4–9 | 36–44 |
+| reaction-cut-in | `cutIn(subj, faceY, camPos, opts)` | the listener's answer face after a reveal — a CUT, not a move | 2.2–3.0 | — |
+| wide-gag | `wideGag(centre, camPos, k, { fov })` | deadpan wide; falls, chases, scale jokes taken whole | 7–11 | 55–65 |
+
+Helpers under the catalog: `anchored(t, wordAt, dur = 0.3, curve = snap)`
+(progress that completes exactly on a word), `headY(heightM)` (a standing
+figure's face height, for `cutIn`), and `ShotLook.roll` (degrees; the
+dutch mechanism — `shoot()` applies it to the camera).
+
+All twelve are also registered in `library/index.json` (kind `shot`) with
+copy-paste snippets.
 
 ## The distance rule (learn this before blocking a single shot)
 
@@ -75,8 +105,11 @@ wideGag and restraint.
 
 *Machine-checkability, honestly labelled:* T1 and T5 are countable from
 source + timing data; T3 is grep-classifiable by a reviewer; T2/T4/T6/T7
-are reviewer + rubric judgements backed by the sheet. A framing check —
-project the subject's bounding box to screen space and warn when it exceeds
-the frame or falls under 15 % of frame height — is specced for capture
-check with the camera seat's build; until it lands, framing is a sheet
-review duty (qa-gates Gate 3).
+are reviewer + rubric judgements backed by the sheet. The framing check
+**has landed** in capture check: every subject's drawn-figure box is
+projected to screen space on each check sample, and the check prints
+`FRAMING (warning)` when it exceeds the frame or falls under 15 % of
+frame height, plus caption-zone / safe-area warnings and a thirds
+advisory — all summarised in the `COMPOSITION:` line. These are
+WARN/ADVISORY only, never part of the CHECK verdict; framing *judgement*
+remains a sheet review duty (qa-gates Gate 3).

@@ -769,7 +769,7 @@ export function camPitchOf(toon: Toon, camPos: { x: number; y: number; z: number
 // Previews are always engine renders (castsheet / sheets), never generated art (Hard Law 2).
 const moodMeta = (name: Mood, display: string, since: string): LibraryItemMeta => ({
   id: `mood.${name}`, kind: 'mood', name: display, snippet: `p.set({ mood: '${name}' })`,
-  captionSafe: 'face-only change; nothing enters the caption zone', preview: `library/previews/mood.${name}.jpg`,
+  captionSafe: 'face-only change; nothing enters the caption zone', preview: `library/previews/mood-${name}.jpg`,
   optIn: `mood: '${name}'`, since,
 });
 export const MOODS_LIBRARY: LibraryItemMeta[] = [
@@ -785,13 +785,13 @@ export const MOODS_LIBRARY: LibraryItemMeta[] = [
 const hatMeta = (name: HatKind): LibraryItemMeta => ({
   id: `hat.${name}`, kind: 'hat', name, snippet: `registerCast('hero', { hat: '${name}' })`,
   captionSafe: 'identity field (lookSignature) — choose at registerCast time, never swap mid-film',
-  preview: `library/previews/hat.${name}.jpg`, optIn: `hat: '${name}'`, since: 'pre-5.0',
+  preview: `library/previews/hat-${name}.jpg`, optIn: `hat: '${name}'`, since: 'pre-5.0',
 });
 export const HATS_LIBRARY: LibraryItemMeta[] = HATS.map(hatMeta);
 const neckMeta = (name: NeckKind): LibraryItemMeta => ({
   id: `neck.${name}`, kind: 'neck', name, snippet: `registerCast('hero', { neck: '${name}' })`,
   captionSafe: 'identity field (lookSignature) — choose at registerCast time, never swap mid-film',
-  preview: `library/previews/neck.${name}.jpg`, optIn: `neck: '${name}'`, since: 'pre-5.0',
+  preview: `library/previews/neck-${name}.jpg`, optIn: `neck: '${name}'`, since: 'pre-5.0',
 });
 export const NECKS_LIBRARY: LibraryItemMeta[] = NECKS.map(neckMeta);
 /** the extra strings drawFace/drawPattern actually honour (unknown strings are silently ignored) */
@@ -799,5 +799,5 @@ export const EXTRAS: readonly string[] = ['mustache', 'glasses', 'freckles', 'bl
 export const EXTRAS_LIBRARY: LibraryItemMeta[] = EXTRAS.map((name) => ({
   id: `extra.${name}`, kind: 'extra' as const, name, snippet: `registerCast('hero', { extra: ['${name}'] })`,
   captionSafe: 'identity field (lookSignature) — choose at registerCast time, never swap mid-film',
-  preview: `library/previews/extra.${name}.jpg`, optIn: `extra: ['${name}']`, since: 'pre-5.0',
+  preview: `library/previews/extra-${name}.jpg`, optIn: `extra: ['${name}']`, since: 'pre-5.0',
 }));

@@ -25,6 +25,12 @@ VOICE_WPS = {
     'bm_george': 2.30, 'bm_fable': 2.35, 'bf_emma': 2.40,
 }
 VOICE_WPS_FAMILY = {'am_': 2.67, 'af_': 2.60, 'bm_': 2.32, 'bf_': 2.40}
+# Reference word weight for the estimator below — must match scripts/estimate.py's
+# REF_W (v5 calibration, Phase 3 seat 3B: (letters + 2.5) of an average word over the
+# six delivered scripts, pooled mean 7.05). Speech seconds = Σ(len + 2.5) / (wps ×
+# speed × REF_W), with NO per-punctuation pause charges (the measured rate already
+# contains them; charging again was the old model's systematic over-read).
+REF_W = 7.05
 
 def wps_for(voice):
     if voice in VOICE_WPS:
@@ -174,8 +180,10 @@ def sentence_closing(ln, is_last):
 
 # ---------------------------------------------------------------- timing model
 def estimate_timeline(S):
-    """estimate.py's letter-weight model (len + 2.5 per word, comma +0.16 s,
-    mid-line sentence-end +0.32 s, per-sentence gap rule) at the per-voice wps."""
+    """estimate.py's calibrated letter-weight model (v5, Phase 3 seat 3B): a line's
+    speech seconds = Σ(len + 2.5) / (wps × speed × REF_W), word durations pro-rata
+    by weight, NO pause charges, per-sentence gap rule. Kept in lock-step with
+    scripts/estimate.py — same formula, same constants."""
     speed = float(S.get('speed', 1.0))
     wps = wps_for(S.get('voice'))
     t = float(S.get('lead', 0.4))
@@ -184,28 +192,27 @@ def estimate_timeline(S):
     for i, ln in enumerate(S['lines']):
         toks = ln['text'].split()
         letters = [len(re.sub(r'[^A-Za-z0-9]', '', w)) or 1 for w in toks]
-        base = len(toks) / (wps * speed)
+        base = sum(l + 2.5 for l in letters) / (wps * speed * REF_W)
         unit = base / sum(l + 2.5 for l in letters) if toks else 0.0
         start = t
         for j, (w, l) in enumerate(zip(toks, letters)):
             d = (l + 2.5) * unit
             words.append({'w': w, 'line': i, 's': t, 'e': t + d * 0.92})
             t += d
-            if w.endswith(','):
-                t += 0.16
-            elif re.search(r'[.?!]$', w) and j != len(toks) - 1:
-                t += 0.32
+            # NO per-punctuation pause charges — see REF_W note above.
         lines.append({'i': i, 'text': ln['text'], 'start': start, 'end': t})
         if sentence_closing(ln, i == n - 1):
-            t += float(ln.get('gap', S.get('gap', 0.32)))
+            t += float(ln.get('gap', S.get('gap', 0.30)))
     return lines, words
 
 def expected_seconds(S):
-    words = sum(len(ln['text'].split()) for ln in S['lines'])
-    eff = wps_for(S.get('voice')) * float(S.get('speed', 1.0))
-    gaps = sum(float(ln.get('gap', S.get('gap', 0.32)))
+    weight = sum(sum((len(re.sub(r'[^A-Za-z0-9]', '', w)) or 1) + 2.5
+                     for w in ln['text'].split())
+                 for ln in S['lines'])
+    eff = wps_for(S.get('voice')) * float(S.get('speed', 1.0)) * REF_W
+    gaps = sum(float(ln.get('gap', S.get('gap', 0.30)))
                for i, ln in enumerate(S['lines']) if sentence_closing(ln, i == len(S['lines']) - 1))
-    return words / eff + gaps + float(S.get('lead', 0.4)) + float(S.get('outro', 0.9))
+    return weight / eff + gaps + float(S.get('lead', 0.4)) + float(S.get('outro', 0.9))
 
 # ---------------------------------------------------------------- main lint
 def run_lint(S, mode, tl_lines, tl_words, actual_dur, target_override, lenient_caps):

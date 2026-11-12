@@ -4,7 +4,7 @@ Run in order; write the **measured numbers** beside each gate in the
 episode's `review/NOTES.md` (not "ok" — the numbers). Ordering rationale:
 Gates 0–1 are free and catch the retention killers (hook, pacing,
 chunking) before any capture; Gates 2–3 are the only render-lock
-consumers; Gates 4–6 are measurement and paperwork.
+consumers; Gates 4–7 are measurement, paperwork and the verdict record.
 
 - [ ] **Gate 0 — Script lint (pre-voice).** `scripts/py tools/script_lint.py
   <project>` + `scripts/py scripts/estimate.py <project>`.
@@ -33,11 +33,11 @@ consumers; Gates 4–6 are measurement and paperwork.
   PASS: `CHECK OK` + `CANVAS OVERFLOW: none` + `CONTINUITY: clean` +
   caption audit with zero FAIL lines (min fit ≥ 0.75, max rendered width
   ≤ 850 px, 100 % lines authored, no display-time outliers).
-  *Status note:* the caption-audit portion lands with the camera seat's
-  check extension; until it prints, Gate 2 = CHECK OK + OVERFLOW none +
-  CONTINUITY clean, with widths verified via the lint's CAPS-* checks —
-  record which form ran. **Fix →** caps / shots.ts, `bun run build`,
-  re-check.
+  The caption audit prints as part of the check (`CAPTION AUDIT: …`
+  line); under `CAP_CHECK=strict` its width/fit violations fold into the
+  verdict. (The looser WARN-only form — audit printed, verdict unaffected
+  — is what a plain `check` runs; Gate 2 requires the strict form.)
+  **Fix →** caps / shots.ts, `bun run build`, re-check.
 
 - [ ] **Gate 3 — Sheet review.** Render lock. `capture sheet --guides`;
   read the whole sheet + key frames full-size.

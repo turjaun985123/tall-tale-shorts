@@ -13,6 +13,8 @@ spoken in ONE pass, so the intonation flows naturally; then every cut inside a s
 to the nearest pause, else placed by a text-weighted prior — the len+2.5 per-word weighting used by estimate.py /
 words.py — with no per-line re-synthesis). "gap" (on a sentence's last line) = the pause after that sentence.
 Write numbers the way they're SAID. Then run words.py for the word timings.
+Optional "pronounce": {"Onoda": "oh-no-da"} respells words ONLY in the string handed to Kokoro (D7-3) —
+the script, lines.json, captions and words.py keep the correct written spelling; absent = identical narration.
 """
 import argparse, hashlib, json, os, re, socket, sys, urllib.request
 from pathlib import Path
@@ -86,6 +88,28 @@ def load_script(P):
     return S
 
 
+def apply_pronounce(text, pmap):
+    """D7-3 pronunciation map: respell ONLY the string handed to Kokoro — the script,
+    lines.json, cut weights, words.py and captions all keep the written spelling.
+    Word-boundary regex over the keys, longest key first, case-insensitive; the
+    surrounding punctuation is never part of the match, so it survives untouched,
+    and a Capitalised token capitalises the replacement's first letter (sentence
+    starts and proper nouns). Values may contain spaces/hyphens (multi-syllable
+    respells) — Kokoro is grapheme-based, so respelling IS the mechanism.
+    Returns (spoken_text, substitution_count)."""
+    if not pmap: return text, 0
+    keys = sorted(pmap, key=len, reverse=True)
+    pat = re.compile(r'\b(?:' + '|'.join(re.escape(k) for k in keys) + r')\b', re.IGNORECASE)
+    lower = {k.lower(): v for k, v in pmap.items()}
+    n = 0
+    def _sub(m):
+        nonlocal n; n += 1
+        rep = lower[m.group(0).lower()]
+        if m.group(0)[:1].isupper(): rep = rep[:1].upper() + rep[1:]
+        return rep
+    return pat.sub(_sub, text), n
+
+
 def trim(x, thr=0.008):
     """cut leading/trailing silence so line start/end times are exact"""
     idx = np.where(np.abs(x) > thr)[0]
@@ -125,6 +149,12 @@ def main():
     from kokoro_onnx import Kokoro
     P = Path(a.project)
     voice = a.voice or S.get('voice', 'am_michael'); speed = a.speed or S.get('speed', 1.0)
+    # D7-3: opt-in pronunciation map — absent/empty/invalid = the spoken string is
+    # built exactly as v4 built it (byte-identical narration).
+    pmap = {}
+    if isinstance(S.get('pronounce'), dict):
+        pmap = {str(k): str(v) for k, v in S['pronounce'].items() if str(k).strip() and str(v).strip()}
+    pron_n = 0
     k = Kokoro(str(KDIR / 'kokoro-v1.0.onnx'), str(KDIR / 'voices-v1.0.bin'))
     lang = 'en-gb' if voice.startswith('b') else 'en-us'
     say = lambda text: trim(np.asarray(k.create(text, voice=voice, speed=speed, lang=lang)[0], dtype=np.float64))
@@ -135,7 +165,9 @@ def main():
         if re.search(r'[.?!]["\')]*$', ln['text'].strip()) or ln.get('break') or i == len(S['lines']) - 1: groups.append(cur); cur = []
     out = [np.zeros(int(S.get('lead', 0.4) * SR))]; t = len(out[0]) / SR; lines = [None] * len(S['lines'])
     for g in groups:
-        x = say(' '.join(S['lines'][i]['text'] for i in g))
+        spoken = ' '.join(S['lines'][i]['text'] for i in g)   # ORIGINAL texts — lines.json + cut weights below read S, never this string
+        if pmap: spoken, _nsub = apply_pronounce(spoken, pmap); pron_n += _nsub
+        x = say(spoken)
         cuts = [0.0]
         if len(g) > 1:                                    # find each cut inside the sentence
             # Text-weighted prior (a08 #1 / r10 #1): weight each line by its words'
@@ -182,6 +214,7 @@ def main():
     outro = np.zeros(int(float(S.get('outro', 0.9)) * SR)); out.append(outro)
     y = np.concatenate(out); y = y / (np.abs(y).max() + 1e-9) * 0.9
     (P / 'data').mkdir(exist_ok=True)
+    if pmap: print(f'pronunciation: applied {pron_n} substitutions ({len(pmap)} keys)')
     wavfile.write(P / 'data/narration.wav', SR, (y * 32767).astype(np.int16))
     dur = len(y) / SR
     (P / 'data/lines.json').write_text(json.dumps({'duration': round(dur, 3), 'voice': voice, 'speed': speed, 'lines': lines}, indent=1))
