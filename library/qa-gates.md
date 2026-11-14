@@ -33,6 +33,11 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
   PASS: `CHECK OK` + `CANVAS OVERFLOW: none` + `CONTINUITY: clean` +
   caption audit with zero FAIL lines (min fit ≥ 0.75, max rendered width
   ≤ 850 px, 100 % lines authored, no display-time outliers).
+  **Two bars, stated once:** the code's strict check FAILs below fit
+  **0.68** — the hard floor (captions.md §3 states the same number).
+  This gate's release bar is **0.75**, deliberately stricter: an episode
+  at fit 0.70 passes `CAP_CHECK=strict` yet FAILs Gate 2. The gap is a
+  decision, not drift.
   The caption audit prints as part of the check (`CAPTION AUDIT: …`
   line); under `CAP_CHECK=strict` its width/fit violations fold into the
   verdict. (The looser WARN-only form — audit printed, verdict unaffected

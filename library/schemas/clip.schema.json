@@ -1,0 +1,298 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "FaceTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "keys": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "blink": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "look": {
+                "description": "Gaze direction [x, y], -1..1 each.",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "mood": {
+                "description": "The Mood union (toon.ts) — drawFace expressions.",
+                "enum": [
+                  "neutral",
+                  "smug",
+                  "happy",
+                  "laugh",
+                  "shock",
+                  "worried",
+                  "angry",
+                  "sad",
+                  "sly",
+                  "proud",
+                  "tired",
+                  "dizzy",
+                  "determined",
+                  "embarrassed",
+                  "awe",
+                  "suspicious",
+                  "relieved",
+                  "puzzled",
+                  "deadpan"
+                ],
+                "type": "string"
+              },
+              "t": {
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "t",
+              "mood"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "kind": {
+          "const": "face"
+        }
+      },
+      "required": [
+        "kind",
+        "keys"
+      ],
+      "type": "object"
+    },
+    "ParamSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "def": {
+          "description": "Default value.",
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "unit": {
+          "description": "e.g. 'm', 's', 'deg'.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "def"
+      ],
+      "type": "object"
+    },
+    "ScalarTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "description": "The single ToonState field this track drives.",
+          "type": "string"
+        },
+        "keys": {
+          "description": "PoseKey tuples (motion.ts): [time, value, moveSecs?]. The 4th PoseKey element (a curve function) exists only in code-defined clips — JSON clips use the default curve.",
+          "items": {
+            "items": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "minimum": 0,
+                "type": "number"
+              }
+            ],
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "kind": {
+          "const": "scalar"
+        }
+      },
+      "required": [
+        "kind",
+        "field",
+        "keys"
+      ],
+      "type": "object"
+    },
+    "StateTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "keys": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "ease": {
+                "description": "Easing name from motion.ts (default smootherstep semantics).",
+                "type": "string"
+              },
+              "moveSecs": {
+                "description": "Move INTO this key ends at t and lasts moveSecs (poseTrack semantics).",
+                "minimum": 0,
+                "type": "number"
+              },
+              "state": {
+                "description": "A Partial<ToonState> (toon.ts). Open object by design: ToonState carries an index-signature for cache-busting keys, fenced by the TS type at build time, not by this schema.",
+                "type": "object"
+              },
+              "t": {
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "t",
+              "state"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "kind": {
+          "const": "state"
+        }
+      },
+      "required": [
+        "kind",
+        "keys"
+      ],
+      "type": "object"
+    },
+    "Track": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/StateTrack"
+        },
+        {
+          "$ref": "#/definitions/ScalarTrack"
+        },
+        {
+          "$ref": "#/definitions/FaceTrack"
+        }
+      ]
+    }
+  },
+  "description": "A reusable animation clip (v6 contract, Agent 01 §4.3 / Agent 09). A clip is a pure, seek-safe function of time: evaluating it at any t yields a Partial<ToonState> (the S1 interchange currency) — no dependence on previous frames. 'state' tracks generalise poseTrack's hold-then-move semantics (motion.ts). Crosswalk to a catalog entry (library-item.schema.json): clip `loop` wrap/pingpong -> item timing.mode 'loop', none -> 'track'; clip duration -> item timing.seconds when fixed; clip rootMotion.kind describes the trajectory shape a clip carries, while item rootMotion (none|inplace|external) describes who supplies root displacement.",
+  "properties": {
+    "duration": {
+      "description": "Clip length in seconds.",
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "events": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "cue": {
+            "description": "SFX cue id; emitted as a Cue (core/shots.ts) when the recipe/controller compiles the clip.",
+            "type": "string"
+          },
+          "gain": {
+            "type": "number"
+          },
+          "t": {
+            "description": "Seconds from clip start.",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "t",
+          "cue"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "id": {
+      "description": "Stable clip id, referenced by ControllerDef states and RecipeDef steps.",
+      "pattern": "^[a-z][a-zA-Z0-9_-]*$",
+      "type": "string"
+    },
+    "loop": {
+      "description": "Default 'none'.",
+      "enum": [
+        "none",
+        "wrap",
+        "pingpong"
+      ],
+      "type": "string"
+    },
+    "params": {
+      "additionalProperties": {
+        "$ref": "#/definitions/ParamSpec"
+      },
+      "description": "The Rule-5 customization surface: named numeric parameters with defaults and optional ranges. (In catalog items the same surface is an ARRAY of {name, type, default, unit?, range?, desc?} — see library-item.schema.json; `def` here is `default` there.)",
+      "type": "object"
+    },
+    "rootMotion": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "none",
+            "forward",
+            "arc",
+            "path"
+          ],
+          "type": "string"
+        },
+        "stride": {
+          "description": "Stride length in metres when the clip is distance-driven (ties to walkPhase's distance law).",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "since": {
+      "description": "Skill version that first shipped this clip. (Phase 1 reconciliation: Agent 01's ClipDef draft omits it, but cataloguing requires it — CharacterDef sets the precedent.)",
+      "pattern": "^\\d+\\.\\d+$",
+      "type": "string"
+    },
+    "tracks": {
+      "items": {
+        "$ref": "#/definitions/Track"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "duration",
+    "tracks",
+    "params"
+  ],
+  "title": "ClipDef",
+  "type": "object"
+}

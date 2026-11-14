@@ -18,7 +18,9 @@ Example: `template/` = **THE GIRL WHO WAS MAILED TO GRANDMA** (1914; 52 s, 21 sh
   grammatical boundaries** (never split article+noun, preposition+phrase, or a name); **one-word pop is reserved
   for line 1 (the hook) and the punchline's key word**. White Inter Black with a black edge and soft shadow,
   centre screen (y 1340). No colour highlight. Words keep their punctuation. (Note: the shipped template example
-  predates this chunked default — it is not the captioning pattern to copy for a new episode.)
+  predates the current Gate 0 rules generally — not just this chunked default: its line 1 is 12 words, its caps
+  are missing on most lines, its loop pair and `tone` field are absent, and the lint FAILs it on all of those.
+  It is a worked example of the *format*, not a passing script — never copy its script habits into a new episode.)
 - Story shape: open on the most surprising fact ("they mailed their daughter"), then "See, ..." rewind and explain the
   trick step by step — but lines 2–3 must carry a **second surprise, a stake, or a proof of the hook**, not background
   alone — one picture per clause, short reaction beats, end on a punchline that flips the start **and loops back to
@@ -40,12 +42,26 @@ Example: `template/` = **THE GIRL WHO WAS MAILED TO GRANDMA** (1914; 52 s, 21 sh
 | `core/timing.ts` | the voice's clock: `T` (loaded timing), `L(i)` / `Le(i)` (line start/end), `Wd(prefix, line?, 's'\|'e')` (first word in a line whose text starts with the prefix — throws when nothing matches), `lineWords(i)`, `loadTiming()` |
 | `core/board.ts` | the pose/mood style-sheet board (QA surface only — never shipped in a film) |
 | `core/library.ts` | `LibraryItemMeta` — the in-code catalog metadata type the `*_LIBRARY` exports use (the machine catalog itself is `library/index.json`) |
-| `core/looks.ts` | `LOOK_PRESETS` (v5): `kid` (h 1.35), `adult` (h 1.75, the default), `tall` (h 1.95), `elder` (h 1.68 + `POSES.elderStoop` — age is posture, never a new face), `stocky` (h 1.66); `crowdLook(seed, palette)` — seeded per-member crowd variation that can never touch identity |
+| `core/looks.ts` | `LOOK_PRESETS` (v5): `kid` (h 1.35), `adult` (h 1.75, the default), `tall` (h 1.95), `elder` (h 1.68 + `POSES.elderStoop` — age is posture, never a new face), `stocky` (h 1.66); `crowdLook(i, palette)` — seeded per-member crowd variation (hat / neck / kid flag / body colour) |
 | `core/shots.ts` | the shot engine (v5 factoring — `template/src/shots.ts` re-exports it): `cut`, `createShoot`, `Cue`, `ShotLook` (adds `roll` for dutch), `SHOT_CATALOG` + the named shot helpers (`library/cameras.md`): `smashIn`, `slowPush`, `whipPan`, `reveal`, `punchIn`, `overShoulder`, `dutch`, `orbitShot`, `craneDown`, `craneUp`, `cutIn`, `wideGag`, `anchored` |
 | `core/toon.ts` | `drawToon(g, look, st)` (2D drawing), `new Toon(look, { height, res })` (3D cut-out: `.at(x,y,z)`, `.set(st)`, `.face(cam)`, `.tint(col)`, `.restyle(patch)`), `PROPS` held in hands — all 36: `parcels, book, ticket, purse, letters, rubberStamp, stamp, cash, bill, stack, paper, mirror, cup, key, sign` + v5 `axe, hammer, wrench, shovel, apple, bottle, sandwich, fish, flower, egg, feather, ball, trophy, phone, camera, radio, umbrella, lantern, map, rope, medal`; since v3 the character canvas has a wide safety margin around the logical box (see the prop-reach contract below); v4 adds head control (`headTilt` / `headTurn` state, §8), perspective (`{ perspective: true }` + `camPitchOf(toon, camPos)`, §9), multi-plane heads (`{ multiPlane: true }`, §9), ground contact (`groundY`, `sitOn`, §10), environment matching (`{ envMatch: true }` + `.matchEnv(tint)`, §11) and attach3D (`.attach(obj, hand, opts)` / `.detach(obj?)`, §2 prop contract + §12) |
 | `core/poses.ts` | `POSES` — curated pose/expression starting bundles for `Toon#set` (§8): the v4 eight `point`, `wave`, `shrug`, `think`, `celebrate`, `mourn`, `explain`, `listen` + v5 nine `react`, `facepalm`, `sneak`, `exhausted`, `dazed`, `boast`, `salute`, `read`, `elderStoop` (17 total) |
 | `core/env.ts` | atmosphere presets + environment matching (§11): `ATMOSPHERES` (ten presets: `dawn`, `noon`, `golden`, `dusk`, `night`, `storm`, `fog` + v5 `snow`, `underwater`, `dust`), `applyAtmosphere(scene, name, { rig, sky })` (re-dresses fog, sky, clouds, the light rig and every `envMatch` Toon in the scene; returns the preset), and the preset's advisory `grade` (`{ sat, warm, exposure }`, fed by the shot into its `E.render` look) |
 | `core/cast.ts` | cast registry + continuity (§12): `registerCast(name, look)` (define each character's one true look once), `castLook(name)` (a fresh clone of it for each set's own Toon), `lookSignature(look)` (the canonical JSON signature of a look's identity fields) |
+| `core/rig.ts` + `core/character.ts` | v6 contracts: `RigDef` / `JointDef` / `AppendageDef` (joint limits are ADVISORY envelopes, never renderer clamps), `DEFAULT_RIG` + `DEFAULT_RIG_GEOMETRY` (every constant cited to its toon.ts line), `CharacterDef` (identity lives in `look`; `rig` embeds the RigDef) |
+| `core/characters.ts` | v6 CharacterRegistry: `defineCharacter(def)` (validate + register, identity immutable), `instantiate(id)` (Toon built through the cast registry), `variantOf(base, spec)` (age/scale variants that may not touch identity fields); shipped defs `ADULT_DEF`, `KID_DEF`, `FINN_DEF` (fox ears + 3-segment tail), `BIRD_DEF` (wing, 0.5 m) |
+| `core/clips.ts` + `core/cliplib.ts` | v6 clips: `ClipDef` (data: tracks/params/events) evaluated by `evalClip` into a partial state; layers compose via `mergePartials` / `blendPartials` in `LAYER_ORDER`; the ready library is `CLIP_LIBRARY` in cliplib.ts (idles, gestures, reactions, `poseToClip`, `makeTalkLoop`) |
+| `core/controller.ts` + `core/control.ts` | v6 controllers: `ControllerDef` + `resolveState` (state derived purely from (t, anchors), never simulated); the runtime `evaluateController` composes clips with crossfades; `locomotionController()` is the ready idle→walk→run rig |
+| `core/ik.ts` | v6 two-bone IK in drawToon's angle convention: `twoBoneIK`, `fkChain`, `handTarget` / `footTarget` (return ready-to-set state; ankle math only — drawing stays footless), `headLookAt` (pupils lead, head follows) |
+| `core/locomotion.ts` | v6 locomotion: named gait styles as parameterised clip factories (`walkCycle` / `runCycle`), phase ALWAYS from distance travelled; `locomotion(spec)` drives a whole journey (accel/decel/turn segments) and returns root position with the pose |
+| `core/actions.ts` | v6 action sequences: closed-form jump/fall/recover arcs (`jump`, `tripFall`, `slipFall`, `loseBalance`, `getUp`, `landFrom`, …), composed with `sequenceActions`, roots placed with `rootOffsetM` |
+| `core/mechanics.ts` | v6 body mechanics — the 12-principles layer above motion.ts: `anticipation`, `squashStretch`, `followThrough`, `overlap`, `weightShiftTo`, `recoil`, `drag`, `exaggerate` |
+| `core/secondary.ts` | v6 secondary motion: tails/ears/hair/scarves/accessories as CLOSED-FORM springs of t (`tailChain`, `earFlick`, `hairSway`, `scarfWave`, `accessorySettle`) — analytic, seek-safe, never simulated |
+| `core/moves.ts` | v6 movement set: `pivotTurnClip`, `crawlClip`, `climbClip`, `swimClip`, `danceClip`, `sitDownClip` / `standUpClip`, `kneelClip`, `pushClip` / `pullClip`, `carryClip`, `balanceClip` |
+| `core/face.ts` | v6 facial animation over the existing face channels: `gazeTrack`, `gazePursuit`, `gazeAt`, `blinkTrack` / `blinkOnAnchors`, `expressionTrack` / `expressionBlend`, `browEmphasis`, composed with `combineFace` |
+| `core/acting.ts` | v6 acting library: full emotional PERFORMANCES as clips in `ACTING_LIBRARY` (laughing fit, crying sob, anger build, grief collapse, joy burst, …), sequenced with `chainActing`, mood arcs attached with `withMoodCue` |
+| `core/dialogue.ts` | v6 dialogue: `visemeTrack` (mouth shaped over word spans — APPROXIMATION from the word's letters, see §6), `emphasisTrack`, `listenerTrack`, `breathTrack`; planned by `tools/dialogue_plan.py` |
+| `core/physics.ts` | v6 prop physics: closed-form, event-anchored (`ballisticArc`, `bounceSeq`, `dropAndSettle`, `rollCircle`, `slideFriction`, `pendulum`, `propCarry`, `throwRelease`); events compile to sound via `tools/audio_recipes.py`, never directly into cues.json |
 | `core/motion.ts` | pure motion helpers (v3, §6): easings (`smootherstep`, `overshoot`, `snap`, `softLand`, `anticipate`), camera holds (`camK`), analytic follow-through (`settle`, `springStep`), arcs (`arc`, `arcV`), hold-move-hold poses (`poseTrack`), beat timing (`beatStart`), distance-locked walking (`walkPhase`, `walkBob`), blink direction (`blinkDirector`, `blinkAt`); v4 camera rigs (§6 purity rules apply — THREE-free, driven by an eased `k` from `camK`): `dollyZoom(from, to, look, k, fov0, fov1)`, `orbit(centre, radius, height, a0, a1, k, lookAt?)`, `crane(from, to, lookFrom, lookTo, k)`, `trackAhead(subjFrom, subjTo, offset, lead, k)` — each returns a `RigFrame` `{ pos, look, fov? }`; v5 acting tracks (§6 table): `moodCue`, `reactCue`, `crowdReact`, `talkTrack`, `speakingAt` |
 | `core/world.ts` | sets: `mainStreet(E, { shops, dusk })` (returns `buildings` with each shop's position), `interior(E, { preset: 'shop' \| 'home' \| 'office' \| 'classroom', wall, motif, floor, ceiling, view, signText, counterOn, … })` (v5: a preset supplies the room's defaults; an explicit option always beats the preset — resolution is `!== undefined`, so an explicit `null`/`false` wins too), `meadow(E, { sunset, fenceOn })`; v5 sets: `openSky(E, { deckY, deckOn, cloudCol, sunAlt })` (altitude — NO ground, NO stage; the falling-staging contract is in `library/worlds.md`), `farm`, `desert`, `snowfield`, `beach`, `cityStreet`, `mountain`, `fieldCamp`, `spaceLite` (envMatch OFF there by design); pieces: `sky, clouds, sunlight, hills, tree, pole, wire, lamp, barrel, crate, car, fence, bunting, signBoard, facade, extras` + v5 `palm, cactus, peak, stars, cloudDeck, fgLeaves`; painted textures `T.planks/wallpaper/brick/siding/dirt/grass/felt`; `snapshot(E, scene, cam)` renders a set into a texture (window views) |
 | `core/props.ts` | `house()` (`.door` opens), `signpost`, `platformScale()` (`.set(lbs)`), `train()` (`.update(t)` — its smoke puffs are the kit's smoke), `rails`, `cubbies`, `mailSack`, `parcel`, `desk`, `poster(lines)`, `chickCrate()`; v5 builders: `aircraft()` (`.update(t)` spins the prop), `parachute()` (origin AT the harness), `windsock`, `barn`, `tent`, `sandbags`, `watchtower`, `boat`, `balloon`, `lander`, `table` (top 0.74 m), `chair` (seat 0.45 m), `shelf`, and the attach-first trio `lantern3D` / `bucket` / `toolbox` (origins AT the handle) |
@@ -141,7 +157,7 @@ generalised from a production episode's shots-local curve bank, where they were 
   (a hop touching down, a character plopping onto a seat, the beat after a `springStep` arrival). Bigger reads as
   a glitch, not as cartoon squash.
 
-### The motion.js API
+### The motion.ts API
 
 | helper | does what |
 |---|---|
@@ -157,8 +173,8 @@ generalised from a production episode's shots-local curve bank, where they were 
 | `arcV(a, b, lift, u, up = 'y')` | `arc` for plain `{x, y, z}` objects; control offset `lift` along the `up` axis (+y raises, world space) |
 | `poseTrack(keys, t)` | hold-move-hold: `[[time, value, moveSecs?, curve?], …]`; the move INTO a key runs over its `moveSecs` ENDING at its time (default 0.35, smootherstep) |
 | `beatStart(wordTime, framesEarly = 4, fps = 30)` | `wordTime − framesEarly / fps` — start the action here so its peak lands on the word |
-| `walkPhase(distance, stride = 0.62)` | walk phase in radians from DISTANCE travelled (`distance / stride × π`; one π = one step) |
-| `walkBob(phase, amp = 6)` | bob px paired with `walkPhase`: `amp × (1 − \|sin(phase)\|)` — body lowest as the feet pass, highest at full split |
+| `walkPhase(distance, stride = 0.62)` | walk phase in radians from DISTANCE travelled (`−(distance / stride) × π`; one π = one step). **The sign is the law (v6 FIX-WALK): phase DECREASES with distance** — with a rising phase the planted foot sweeps toward travel and the gait reads as walking backward |
+| `walkBob(phase, amp = 6)` | bob px paired with `walkPhase`: `amp × \|sin(phase)\|` — body LOWEST at footstrike / full split (\|sin\| = 1), HIGHEST at passing. (Pre-v6 this row read `amp × (1 − \|sin\|)`, peaked at passing — the inverted bounce FIX-WALK corrected in the code; the code won.) |
 | `blinkDirector(seed)` | returns a pure `blink(t)` for one character: irregular intervals [2.7, 3.9, 3.1, 4.4, 2.9, 3.6] s rotated / offset by the seed, 0.12 s blinks |
 | `blinkAt(t, beats)` | 1 if `t` is within 0.12 s after any beat time — a deliberate blink ON a thought beat |
 | `moodCue(keys, t)` | v5: a per-character mood arc as ONE key list `[[time, mood, maskSecs?], …]`; returns `{ mood, blink, squash, headTilt }` — swaps are blink-masked (blink peaks at exactly 1 on the swap instant), so a mood change never pops |
@@ -173,6 +189,27 @@ Feet must not slide: advance the walker's world position by speed × progress, t
 **distance travelled** with `walkPhase` and the body bob from the same phase with `walkBob` — never take either
 from `t`. Set the stride per character: **stride ≈ 0.35 × height** in metres (≈ 0.62 for a 1.75 m adult, ≈ 0.49
 for a 1.4 m kid).
+
+**Locomotion styles (v6).** `core/locomotion.ts` packages this law into named, parameterised gaits:
+`walkCycle(style, opts)` (styles: `normal`, `slow`, `fast`, `happy`, `sad`, `nervous`, `sneak`, `tired`,
+`heavy`) and `runCycle(style, opts)` (`jog`, `sprint`, `panic`, `excited`, `exhausted`) — every style is a
+parameter bundle (speed, stride factor, bob, lean, arm swing) over the same distance law, so feet stay locked
+in every style. For a whole journey (start → travel → stop, with turns), use the `locomotion(spec)` driver:
+it owns the root position and returns the pose with it — clips themselves never move a character. Style is a
+performance choice (a sad walk at the sad beat), not a per-project reinvention.
+
+**Stage walks through the driver (v6 FIX-WALK steering).** Prefer the `locomotion()` driver for any
+staged journey: it emits the character's facing (`flip` + `headTurn` from the travel direction) and the
+`strideU` foot-lock channel with the pose. Hand-rolled phase is where the backward-walk bug lived: if you
+compute phase yourself, it must come from distance via `walkPhase` — phase DECREASES as distance grows —
+and never as `phase: t × k`, which reads backward and slides. Project staging that hand-rolls the old
+rising-phase convention stays reversed until it adopts the corrected sign or the driver.
+
+**Mouth honesty (v6).** words.json carries word timings only — no phonemes, no audio energy. `talkTrack`
+pulses the mouth on word spans, and `visemeTrack` (`core/dialogue.ts`) shapes openness by viseme CLASSES
+guessed from a word's letters (vowels open, b/p/m close, s/f narrow). Both are **labelled approximations** —
+they read as speech rhythm at cartoon scale and are never phonetic truth; no doc or tool may claim otherwise.
+The full statement is carried verbatim in SKILL.md §5.
 
 ### Blinking
 
@@ -457,3 +494,13 @@ into the caption zone; without the flag the sheet is unchanged.
   offsets read from that origin. `WD.crate`'s origin is its **base**, so a crate attached with no
   offset sits its base at the hand — allow for the object's height in the offset (or in where you
   expect it to hang) instead of assuming a centred origin.
+
+## 13. Acting performances (v6)
+
+Poses (§8) are instants; **performances** are arcs. `core/acting.ts` ships full emotional performances as
+parameterised clips in `ACTING_LIBRARY` — laughing fit, crying sob, anger build, fear-tremble build, joy
+burst, grief collapse, suspicion narrow, relief exhale, determination set, love swoon — each a body clip
+with its mood arc attached (fetch the pair with `getActingFn` / `getActingDef`; attach a mood arc to any
+other body clip with `withMoodCue`, sequence performances with `chainActing`). Use a performance when the
+beat is the *change* of feeling over 1–4 s; use a pose + `moodCue` when the beat is a held reaction. The
+performance owns its arc — don't fight it with per-frame mood overrides inside its span.

@@ -1,0 +1,72 @@
+{
+ "title": "good60",
+ "voice": "bm_george",
+ "speed": 1.05,
+ "lead": 0.3,
+ "gap": 0.18,
+ "music": "bed",
+ "tone": "serious",
+ "sources": [
+  "Test Fixture, 'Beat planner fixtures' (synthetic lines for tool tests)"
+ ],
+ "lines": [
+  {
+   "text": "A fox found a bird that could not fly."
+  },
+  {
+   "text": "The pine forest was quiet and cold."
+  },
+  {
+   "text": "Snow covered every track Finn knew well."
+  },
+  {
+   "text": "Finn lived alone under the hollow pine."
+  },
+  {
+   "text": "He knew every creek and stone here."
+  },
+  {
+   "text": "He found her beside the frozen creek."
+  },
+  {
+   "text": "He had never seen a bird so still."
+  },
+  {
+   "text": "He circled twice, watching her breathe slow."
+  },
+  {
+   "text": "Her left wing hung bent at a wrong angle."
+  },
+  {
+   "text": "Meltwater dripped down onto her wet feathers."
+  },
+  {
+   "text": "A hawk had struck her down hard."
+  },
+  {
+   "text": "Then the wing twitched. Her eyes opened wide."
+  },
+  {
+   "text": "She was hiding from the hunting hawk above them."
+  },
+  {
+   "text": "The hawk still hunted over the pines every single day, still waiting."
+  },
+  {
+   "text": "Finn built her a warm safe nest deep inside the old hollow pine tree."
+  },
+  {
+   "text": "He brought berries and guarded her all winter."
+  },
+  {
+   "text": "By spring her wing healed straight and strong."
+  },
+  {
+   "text": "She stepped out and looked at the sky."
+  },
+  {
+   "text": "And the bird who could not fly flew."
+  }
+ ],
+ "target": 60
+}

@@ -48,11 +48,13 @@ new Toon({ ...look, ...LOOK_PRESETS.kid.look }, { height: LOOK_PRESETS.kid.heigh
 | `elder` | 1.68 | carries `pose: 'elderStoop'` — stoop + bowed head do the ageing |
 | `stocky` | 1.66 | height-only illusion of breadth; body width is NOT a look field — never fake it with squash |
 
-`crowdLook(seed, palette)` dresses background crowds: seeded variation
-of pattern / colours / hat / neck / extras across 8 palettes. It
-**cannot** touch identity fields (`body, patCol, head, kid`) — safe for
-extras; principals are always cast explicitly via the cast registry
-(STYLE §12).
+`crowdLook(i, palette)` dresses background crowds: per-member seeded
+variation of **hat, neck, kid flag (~1 in 5) and body colour cycled
+from a palette you supply** — there is no built-in palette set, and no
+pattern or extras variation. Crowd members are unregistered extras by
+design; never dress a cast principal with it — principals are cast
+explicitly via the cast registry (STYLE §12), whose signatures the
+continuity gate protects.
 
 ## Motion tracks (`core/motion.ts`) — v5
 
@@ -75,3 +77,66 @@ table + purity/beat rules):
   worried` — under `laugh` / `awe` the mouth is fixed-shape and talk
   is inert).
 - `speakingAt(words, t)` — true while `t` is inside any word's span.
+
+## v6 systems roster (integration, 2026-11-13)
+
+The v6 intelligence layer registers its motion-kind items here; full
+signatures live in `library/index.json` and each module's header docs.
+
+- **IK solvers** (`core/ik.ts`): `twoBoneIK` (the closed-form two-bone
+  solve), `fkChain`, `fkArm`, `handTarget`, `legIK`, `footTarget`,
+  `headLookAt` — analytic limb placement; poses stay data, IK only aims.
+- **Priority controller** (`core/control.ts`): `evaluateController`,
+  `evaluatePriorityRig`, `resolvePriority` (react > interact > locomotion
+  > idle), `locomotionController`, `locomotionAnchors`, `gaitForSpeed`,
+  `validateControllerDef`, `validatePriorityRig`.
+- **Locomotion substrate** (`core/motion.ts` + `core/locomotion.ts`):
+  `walkBob` pairs with the registered `walkPhase` (phase from DISTANCE,
+  corrected sign — see STYLE.md); `gaitSweep` (`core/lib.ts`) is the
+  stance-linear sweep the foot-lock emits.
+- **Ballistics substrate** (`core/actions.ts`): `jumpY`, `jumpFlightTime`,
+  `jumpVelY`, `fallY`, `fallTime`, `fallSpeed`, `impactSpeed` — the
+  analytic curves the action clips are built from.
+- **Mechanics** (`core/mechanics.ts`): `squashStretchFactors` (exact,
+  volume-preserving), `squashStretch`, `followThroughValue`,
+  `followThrough`, `overlap`, `weightShiftPhase`, `weightShiftTo`,
+  `recoil`, `dragLag`, `drag`, `exaggerate`.
+- **Secondary motion** (`core/secondary.ts`): `springResponse`,
+  `springTrack`, `springEvents`, `springFromAppendage`, `appendageSpring`,
+  `tailChain`, `tailPose`, `earFlick`, `earFlicks`, `hairSway`,
+  `scarfWave`, `accessorySettle`, `heavePulse` — closed-form springs, no
+  state, no drift.
+- **Face** (`core/face.ts`): `gazeAt` — screen-space gaze aim for a
+  subject at a target (the registered gaze clips sit on top of it).
+- **Interaction math** (`core/interact.ts`): `solveHand`, `placeMetres`,
+  `handOf` — the shared pair-frame solvers under the pair recipes.
+- **Physics** (`core/physics.ts`): `ballisticArc`, `bounceSeq`,
+  `dropAndSettle`, `rollCircle`, `slideFriction`, `pendulum`, `propCarry`,
+  `throwRelease` — precomputed-as-data trajectories.
+- **Camera math registered as motion** (`core/cinema.ts`): `camForScale`,
+  `frameSubject`, `distForHeight` (the derived distance rule),
+  `screenPosOf`, `aimForScreenPos`, `evalCamClip`, `blendCamStates`.
+- **Environment animation** (`core/envanim.ts`): `windField` (closed-form
+  gust phase), `treeSway`, `waterShimmer`, `waves`, `rain`, `snowFall`,
+  `cloudDrift`, `fireFlicker`, `dayCycle`, `envStateAt`, `evalEnvClip`,
+  `envClipState`, `blendEnvStates`. Still-at-zero is byte-identical to
+  the static scene.
+- **Dialogue analysis** (`core/dialogue.ts`): `analyzeWord`,
+  `visemeTrack` (spelling-based approximation — see SKILL.md §5.6),
+  `phraseEnds`, `pauseBeats`, `breathTrack`, `emphasisTrack`,
+  `listenerTrack`.
+- **Butterfly flight** (`core/butterfly.ts`): `butterflyFollow`
+  (followPath), `butterflyWander` (wanderPath), `butterflyPerch`
+  (perchAt) — the wing-flap phase and the body bob are locked by
+  construction.
+- **Sit/kneel solvers** (`core/toon.ts`, `core/lib.ts`): `solveSitBody`,
+  `solveSitLegs` (FIX-SIT seat-contact solver), `solveKneelBody`,
+  `sitBodyDrop`, `kneelBodyDrop` — body drop and leg pose solved from the
+  seat height, exact contact, planted feet.
+- **Easing substrate** (`core/motion.ts`): `smootherstep`, `settle`,
+  `springStep`, `anticipate`, `overshoot`, `snap`, `softLand`, `camK`,
+  `arcV`, `beatStart`, `blinkAt`, `blinkDirector`, `poseTrack` — the
+  pure functions every track above is timed with.
+- **Characters** (`core/characters.ts`): `appendageLook` derives a look's
+  appendage fields (ears/tail/wing/hair) from a CharacterDef; authored
+  look fields always win.

@@ -11,6 +11,12 @@ what the skill already shipped).
 
 - `library/index.json` — the machine catalog (the doctor/QA contract).
 - `library/LIBRARY.md` — this file: the format rules.
+- `library/schemas/` — JSON Schema (draft-07) contracts for the v6 data
+  formats: `library-item.schema.json` (one index entry, schema v2 below),
+  `character.schema.json` (CharacterDef), `clip.schema.json` (ClipDef +
+  tracks), `recipe.schema.json` (RecipeDef + steps). These are the Phase 1
+  shared contracts: code and catalog entries that claim these shapes are
+  validated against them.
 - Area docs: `story.md` (writing), `worlds.md` (sets, sky, 3D props,
   atmospheres), `acting.md` (poses, moods, look presets, motion tracks),
   `cameras.md` (shots + transitions), `captions.md` (the caption
@@ -31,6 +37,9 @@ what the skill already shipped).
   never a silent pass.
 
 ## index.json — schema (v1)
+
+(The entry shape below is unchanged in v2 — the file's `"version"` is now
+2 and v2 adds optional fields; see the next section.)
 
 ```json
 { "version": 1,
@@ -76,10 +85,100 @@ must be measured, never guessed. Two known exceptions are already flagged in
 their `captionSafe` text: `sign` (~250 units, outside the guarantee) and
 `parcels` (~220 units).
 
+## index.json — schema (v2)
+
+The catalog file is now `"version": 2`. **The v1 → v2 conversion of the file
+is exactly that version bump** — no entry rewrites, no id changes, no preview
+renames. All v1 fields stay required and unchanged; v2 adds **optional**
+fields that carry the metadata discovery, composition and the clip era need
+(parameters, capabilities, dependencies, time semantics). The full machine
+contract is `library/schemas/library-item.schema.json`.
+
+**Migration rule:** a v2 catalog whose legacy entries carry **zero** v2
+fields is valid. Requirements phase in by the item's own `since`:
+
+- Items with `since` < "6.0": every v2 field is optional. `library_check.py`
+  *reports* v2-field coverage as a census line; it never fails a legacy item
+  for missing optional fields.
+- Items with `since` ≥ "6.0": `category` and `timing` are **required**, and
+  `params` is required whenever the item's signature has parameters.
+- Whenever a v2 field **is** present, it is validated: enums are closed,
+  references must resolve, invented parameters fail (see The check).
+
+| field | type | required for since ≥ 6.0 | meaning |
+|---|---|---|---|
+| `category` | string (enum) | **yes** | the v6 logical taxonomy, as data: `character` · `rig` · `pose` · `clip` · `locomotion` · `transition` · `gesture` · `acting` · `facial` · `secondary` · `env-animation` · `prop` · `interaction` · `camera` · `lighting` · `atmosphere` · `set` · `sfx` · `music` · `recipe` · `tool` · `body-mechanics` · `action` · `movement` · `physics` · `dialogue` · `audio` · `qa` (the last seven added at v6 integration: the shelves the Phase 2–4 seats actually filed under, plus Agent 27's `qa`). `kind` stays the machine key the existence check greps by; `category` is discovery's axis — the two are deliberately separate |
+| `tags` | string[] | no | semantic tags / synonyms for discovery (free-form in v2; a controlled vocabulary is later work) |
+| `params` | object[] | **yes, if the signature has parameters** | one object per real parameter: `{name, type, default, unit?, range?, desc?}` with `type` ∈ `number` · `string` · `boolean` · `enum` · `vec3` · `object`. `name` must literally appear in the item's `call` string, in the signature of `id` (or of the call head) in `file`, in the Params interface that signature references (including its `extends` base), or in the item's own def literal (`params: {...}` records included) — an invented parameter fails the check |
+| `rigs` | string[] | no | rig registry tokens this item works on (registry below) |
+| `requires` | string[] | no | capability tokens the item needs (vocabulary below); a token is a vocabulary base, optionally with a `:variant` suffix (`ears:fox`) |
+| `provides` | string[] | no | capability tokens this item gives its user (a character provides its appendages; a set provides its staging) — same vocabulary as `requires` |
+| `depends` | string[] | no | hard dependencies, each a `"kind:id"` ref to another catalog item. Must resolve; self-dependency fails; the depends graph must be acyclic |
+| `composesWith` | string[] | no | `"kind:id"` refs this item is designed to compose with. Must resolve (cycles are allowed — composition is mutual) |
+| `timing` | object | **yes** | `{mode, seconds, loop}` — `mode` ∈ `state` (a held state; duration is the shot's choice) · `track` (a function of t) · `oneshot` (fixed-length behaviour) · `loop` (repeats). `seconds` = the fixed duration when the item has one, else `null`. `loop: true` requires mode `loop` or `track` |
+| `rootMotion` | string (enum) | no | who supplies root displacement: `none` · `inplace` (cyclic in place; shot code moves the root) · `external` (the item generates root motion). Poses/moods/looks — static bundles — may not claim `external` |
+| `transitions` | string[] | no | how other animation may join this item: subset of `cut` · `blend`. Poses must include `cut` when the field is present |
+| `previewSheet` | path | no | keyframe contact-sheet preview for animated items (start / anticipation / action / contact / follow-through / final) — a real render, recorded only when the file exists |
+| `previewClip` | path | no | animated preview — a real video-mode render of the item, never placeholder art; recorded only when the file exists |
+| `tests` | string[] | no | test references covering this item; each must resolve to an existing file/directory in the skill. **Never backfill plausible-looking refs** — an item gains a ref only when a test really covers it |
+| `deprecated` | string \| null | no | `"<version> — use <kind:id>"`, e.g. `"6.0 — use motion:walkCycle"`; the named replacement must exist in the catalog |
+| `optInSwitch` | string | no | the exact enabling switch/field, verbatim (e.g. `"mood: 'puzzled'"`) — the informative string form the in-code metadata carries, companion to the boolean `optIn` |
+
+**Kind-level defaults** (a legacy item's *effective* metadata while its entry
+carries no v2 fields): `rigs` = `["toon"]` for every current kind;
+`rootMotion` = `none` for every current kind (no v5 item generates root
+motion — shot code places the character); `timing.mode` by kind — `state`
+for pose · mood · look · held · set · atmosphere · prop3d · shot · tool,
+`track` for motion, `oneshot` for sfx, `loop` for music; `transitions` =
+`["cut"]` for pose · mood · look, `["cut", "blend"]` for motion (keyframe
+tracks blend by construction), unspecified (cut) otherwise.
+
+**Capability vocabulary** (for `requires` / `provides`; extend only by
+amending this list and the checker together): `grip` (a hand that can hold)
+· `ground-plane` (flat acting ground) · `stage-3d` (a 3D set) ·
+`words-timing` (needs word timings / `Wd()`) · `second-character` (needs a
+partner character) · `sky-staging` (openSky falling staging) · `tail` ·
+`ears` · `hair` · `scarf` · `wing` · `flight` (appendage family; use
+`:variant` suffixes, e.g. `ears:fox`) · `legs` (a legged gait; variants
+`legs:walk`, `legs:run`) · `standing` · `lying-state` · `side-lying-state`
+(body states) · `stage` · `seat` · `water` · `crossing` (staging facts) ·
+`wind` · `gust` · `waterLevel` · `wavePhase` · `cloudDrift` · `lightFlicker`
+· `sunAngle` · `sunElev` · `rainAmt` · `snowAmt` (the env-anim channels
+`envStateAt` provides) · `capture` · `qa` · `teaching` (tooling
+capabilities). The channel/state/tooling tokens were added at v6
+integration — they are the tokens the Phase 2–4 items genuinely
+provide/require; the merge ledger records the extension.
+
+**Rig registry** (for `rigs`): `toon` (the standard character rig) plus the
+look-proportion variants `toon:kid` · `toon:adult` · `toon:tall` ·
+`toon:elder` · `toon:stocky`. New rig tokens are registered here when real
+rigs land.
+
+**New kinds** are added to the checker's kind set only when the owning
+agent's code lands — the checker's existence idiom for the kind ships in
+the same patch. At v6 integration five kinds landed this way: `clip`
+(exported function, exported record key, `id: '<id>'` def literal, or an
+exported call head), `character` (a CharacterDef literal: `id: '<id>'` in
+`core/characters.ts`), `recipe` (the clip idioms, plus Python record keys
+in `RECIPES`), `doc` and `example` (the named file exists and is
+non-empty — the file IS the item). `doc`/`recipe`/`example` are non-visual
+and join the exempt preview set. Still unadded (no catalog kind yet):
+`rig`, `transition`, `secondary`, `hat`, `neck`, `extra`.
+
+**Two metadata systems:** the in-code `LibraryItemMeta` rows
+(`template/src/core/library.ts` — dotted ids, string `optIn`, its own kind
+vocabulary) still exist beside this index. The check prints their divergence
+as a **warning report**, not a failure; reconciling the two systems is
+scheduled Phase 2 work. Where they disagree today, the index + the code win.
+
 ## Adding an item (the same patch does all three)
 
 1. The code (export / key / cue / tool), following the area's existing idiom.
-2. An `index.json` entry — all fields, `snippet` copied from real usage.
+2. An `index.json` entry — all v1 fields, `snippet` copied from real usage.
+   For a new item (`since` ≥ "6.0") also the v2 fields the schema requires:
+   `category`, `timing`, and `params` when the signature has parameters —
+   plus `requires` / `depends` whenever they are real (seed them from the
+   "Pairs with" facts, never invent them).
 3. A doc entry in the item's area doc, in the fixed shape below.
 Then run `scripts/py scripts/library_check.py` — it must print
 `LIBRARY OK` before the patch is done.
@@ -105,12 +204,34 @@ Where an area doc and the index disagree, the index + the code win.)
 
 ## The check
 
-`scripts/py scripts/library_check.py` (stdlib-only, no captures) validates:
-index.json parses · ids unique within their kind · every entry has all 8 required fields ·
+`scripts/py scripts/library_check.py [--verbose] [--strict-previews]`
+(stdlib-only, no captures) validates:
+index.json parses · **schema version gate** (top-level `"version"` must be
+1 or 2) · ids unique within their kind · every entry has all 8 required fields ·
 every `snippet` is non-empty · every `id` actually exists in its `file`
 (export / record-key / PROPS-key / FX-cue scan) · every `preview` path follows
-the `<kind>-<id>.jpg` convention. It then prints the preview census —
+the `<kind>-<id>.jpg` convention · every item `id` appears in its kind's area
+doc. It then prints the preview census —
 **rendered / exempt / pending** — where visual kinds owe a file (missing =
 pending, listed), exempt kinds (`sfx`/`music`/`tool`) owe none, and a
 zero-byte preview file is a failure (a claimed render that is not one).
+
+Schema v2 checks (each fires when the field is present; `category` +
+`timing` + signature-`params` are additionally *required* for
+`since` ≥ "6.0" items): category in the closed taxonomy · timing object
+shape (`loop: true` only on `loop`/`track`) · params reality (names must
+appear in the `call` string or the real signature; unique names; valid
+types; sane ranges) · `depends` / `composesWith` refs resolve ·
+**dependency cycles fail** · `requires` / `provides` tokens in the
+capability vocabulary · `rigs` tokens in the rig registry · rootMotion
+sanity (static bundles may not claim `external`) · transitions ⊆
+{cut, blend} (poses must include `cut`) · `tests` refs resolve to real
+files · `deprecated` carries a version and an existing replacement.
+
+Two reports print every run and are **never failures**: the
+index ↔ in-code-meta **divergence report** (warnings; Phase 2 reconciles),
+and the **v2 coverage census** (how many items carry each v2 field).
+`--strict-previews` turns pending *visual* previews into failures — the
+release-gate form; default mode keeps them census-only so work in progress
+stays committable.
 Exit 0 = catalog in sync with an honest census, 1 = drift.

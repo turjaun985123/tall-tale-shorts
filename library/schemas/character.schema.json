@@ -1,0 +1,321 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "AppendageDef": {
+      "additionalProperties": false,
+      "properties": {
+        "attach": {
+          "description": "Joint id the appendage hangs from.",
+          "type": "string"
+        },
+        "damping": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "tail",
+            "ears",
+            "hair",
+            "scarf",
+            "wing",
+            "custom"
+          ],
+          "type": "string"
+        },
+        "palette": {
+          "type": "string"
+        },
+        "segLen": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "segments": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "stiffness": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "attach",
+        "segments",
+        "segLen",
+        "stiffness",
+        "damping"
+      ],
+      "type": "object"
+    },
+    "JointDef": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor": {
+          "additionalProperties": false,
+          "description": "Rest offset from the parent anchor in stage units; present where drawToon anchors the joint by offsetting from the body box (shoulders, hips) rather than by a bone length (p1-B D-B1/D-B7, ratified at the Phase 1 gate).",
+          "properties": {
+            "dx": {
+              "type": "number"
+            },
+            "dy": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "dx",
+            "dy"
+          ],
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "len": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxDeg": {
+          "type": "number"
+        },
+        "minDeg": {
+          "type": "number"
+        },
+        "parent": {
+          "description": "Parent joint id; absent = root of its chain.",
+          "type": "string"
+        },
+        "restDeg": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "len",
+        "minDeg",
+        "maxDeg",
+        "restDeg"
+      ],
+      "type": "object"
+    },
+    "RigDef": {
+      "additionalProperties": false,
+      "description": "Optional 2D/2.5D rig (Agent 01 §4.2 / Agent 07). Mirrors core/rig.ts. Ankle/foot joints exist for placement math; the drawn limb stays the footless stickman line unless a look explicitly opts into a terminal mark (off by default).",
+      "properties": {
+        "appendages": {
+          "description": "Absent/empty = exactly the v5 character (no secondary-motion chains).",
+          "items": {
+            "$ref": "#/definitions/AppendageDef"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "joints": {
+          "description": "head, neck, torso, shoulderL/R, elbowL/R, wristL/R, hipL/R, kneeL/R, ankleL/R.",
+          "items": {
+            "$ref": "#/definitions/JointDef"
+          },
+          "type": "array"
+        },
+        "proportions": {
+          "additionalProperties": false,
+          "properties": {
+            "foreArm": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "neck": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "shin": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "thigh": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "torso": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "upperArm": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "upperArm",
+            "foreArm",
+            "thigh",
+            "shin",
+            "neck",
+            "torso"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "proportions",
+        "joints"
+      ],
+      "title": "RigDef",
+      "type": "object"
+    },
+    "ToonLook": {
+      "additionalProperties": false,
+      "description": "The character's visual identity, verbatim from template/src/core/toon.ts (ToonLook). All fields optional; the resolved look fills defaults at runtime. Changing any field changes lookSignature — identity fields are chosen at registerCast time, never swapped mid-film.",
+      "properties": {
+        "band": {
+          "type": "string"
+        },
+        "body": {
+          "description": "Ink/body colour.",
+          "type": "string"
+        },
+        "dots": {
+          "type": "number"
+        },
+        "extra": {
+          "description": "Face decals drawFace honours, e.g. 'mustache', 'glasses', 'freckles', 'blush', 'pencil', 'monocle'.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hairCol": {
+          "type": "string"
+        },
+        "hat": {
+          "enum": [
+            "none",
+            "cap",
+            "bowler",
+            "boater",
+            "beanie",
+            "visor",
+            "tophat",
+            "bun",
+            "flower",
+            "bow",
+            "mailcap"
+          ],
+          "type": "string"
+        },
+        "hatCol": {
+          "type": "string"
+        },
+        "head": {
+          "description": "Head fill colour.",
+          "type": "string"
+        },
+        "kid": {
+          "type": "boolean"
+        },
+        "mustacheCol": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "neck": {
+          "enum": [
+            "none",
+            "bowtie",
+            "tie",
+            "scarf",
+            "collar"
+          ],
+          "type": "string"
+        },
+        "neckCol": {
+          "type": "string"
+        },
+        "patCol": {
+          "type": "string"
+        },
+        "patCol2": {
+          "type": "string"
+        },
+        "pattern": {
+          "enum": [
+            "plain",
+            "check",
+            "stripes",
+            "overalls",
+            "vest",
+            "apron",
+            "stamps"
+          ],
+          "type": "string"
+        },
+        "shade": {
+          "type": "string"
+        },
+        "stamps": {
+          "type": "number"
+        }
+      },
+      "title": "ToonLook",
+      "type": "object"
+    }
+  },
+  "description": "A reusable character identity (v6 contract, Agent 01 §4.1 / Agent 06). Invariant: new Toon(def.look, { height: def.heightM }) + registerCast(def.id, def.look) reproduces the character in any project; identity lives in `look` (ToonLook, toon.ts) and is never restyled by animation. A catalogued character is a library item of kind 'character' whose `provides` mirrors this def's `capabilities`.",
+  "properties": {
+    "capabilities": {
+      "description": "Capability tokens this character provides, e.g. ['tail', 'ears:fox']. Tokens are a vocabulary base, optionally with a ':variant' suffix; bases are validated against the capability vocabulary in LIBRARY.md. Discovery (Agent 04) and RecipeDef capability checks read this list.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "heightM": {
+      "description": "Character height in metres. Default 1.75 (the Toon constructor default) when absent.",
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "id": {
+      "description": "Stable, library-unique character id, e.g. 'finn'. Used by registerCast and by RecipeDef.characters.",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "type": "string"
+    },
+    "look": {
+      "$ref": "#/definitions/ToonLook"
+    },
+    "name": {
+      "description": "Human display name.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "preset": {
+      "description": "Optional LOOK_PRESETS key (looks.ts) used as the base proportions; fields in `look` override it.",
+      "type": "string"
+    },
+    "rig": {
+      "$ref": "#/definitions/RigDef",
+      "description": "Optional rig (Agent 07). Absent = DEFAULT_RIG, which reproduces v5 drawToon proportions exactly."
+    },
+    "since": {
+      "description": "Skill version that first shipped this character, e.g. '6.0'.",
+      "pattern": "^\\d+\\.\\d+$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "look",
+    "capabilities",
+    "since"
+  ],
+  "title": "CharacterDef",
+  "type": "object"
+}

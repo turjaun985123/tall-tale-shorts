@@ -7,8 +7,8 @@ cartoon people acting in a sunny 3D world — script, local AI voice, chunked wo
 and sound, rendered to MP4 fully in code. No AI video, no API keys, no credits.
 
 **Bun + TypeScript (since v4.0).** The template sources are now TypeScript, and **Bun is the recommended runtime**.
-What Bun replaces: it runs the **build step** that bundles the TypeScript sources (`src/main.ts` + `src/sheet.ts`)
-into plain JavaScript (`build/main.js` + `build/sheet.js`), and it is a faster runtime for the capture tooling
+What Bun replaces: it runs the **build step** that bundles the TypeScript sources (`src/main.ts` + `src/sheet.ts` + `src/castsheet.ts`)
+into plain JavaScript (`build/main.js` + `build/sheet.js` + `build/castsheet.js`), and it is a faster runtime for the capture tooling
 (`bun run tools/capture.mjs …`). **Node remains a supported fallback for running captures** on the built output.
 The browser still loads a plain JS bundle — projects stay dependency-free at render time.
 
@@ -37,7 +37,7 @@ faster capture runtime) but not required — Node runs captures on the built out
 
 **Layout:** `SKILL.md` (what the agent follows) · `STYLE.md` (look rules + engine manual + field lessons) ·
 `library/` (the built-in skill library: machine catalog + area docs) · `CHANGELOG.md` (v5.0 and later) ·
-`style-sheet.png` (the look in one image) · `scripts/` (setup, selftest, new_video, voice, words, estimate) ·
+`style-sheet.png` (the look in one image) · `scripts/` (setup, selftest, new_video, voice, words, estimate, library_check, metadata_check) ·
 `template/` (a complete project that renders as-is).
 
 **Licenses:** the skill's own code is MIT (`LICENSE`); stories, drawings and sound are original and free to use
@@ -114,8 +114,8 @@ Golden A/B vs v3.1 (SwiftShader QA settings on the build VM; the renderer is det
 - **TypeScript conversion** (`template/src/`): the template sources are now TypeScript (`.ts`, strict
   `template/tsconfig.json`), with extensionless relative imports. The skill root carries the TypeScript 7
   tooling (plus `@types/three`) used by the typecheck gate; the sources themselves stay dependency-free.
-- **Build step** (`template/package.json` `build` script): a Bun build bundles `src/main.ts` + `src/sheet.ts`
-  into `build/main.js` + `build/sheet.js`, with `three` and `three/addons/` kept external (the vendor copies
+- **Build step** (`template/package.json` `build` script): a Bun build bundles `src/main.ts` + `src/sheet.ts` + `src/castsheet.ts`
+  into `build/main.js` + `build/sheet.js` + `build/castsheet.js`, with `three` and `three/addons/` kept external (the vendor copies
   still load via the import map). `index.html` / `sheet.html` load the bundles in `build/` — after editing any
   `src/*.ts`, re-run `bun run build` before capturing. `new_video.sh` scaffolds + builds a new project when Bun
   is available, and prints the exact build command to run first when it is not.

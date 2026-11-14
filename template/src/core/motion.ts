@@ -216,31 +216,49 @@ export function beatStart(wordTime: number, framesEarly = 4, fps = 30) {
 
 /**
  * walkPhase(distance, stride = 0.62) — walk-cycle phase in radians for a
- * walker who has travelled `distance` metres: phase = distance / stride * π
- * (one π = one step; a full 2π cycle = 2 steps = 2 * stride metres), matching
- * drawToon's sin(phase) leg swing. ALWAYS derive phase from DISTANCE
- * TRAVELLED (advance the walker's position by speed * shot progress, then
- * convert that distance), never from t — phase-from-t makes feet slide
- * whenever speed and stride disagree. Stride guidance: stride ≈ 0.35 × the
- * character's height in metres (≈ 0.62 for a 1.75 m adult, ≈ 0.49 for a
- * 1.4 m kid) — pass it per character.
+ * walker who has travelled `distance` metres: phase = -(distance / stride) * π
+ * (one π of phase = one step; a full 2π cycle = 2 steps = 2 * stride metres).
+ * THE SIGN IS THE GAIT (v6 FIX-WALK, findings6/fix-WALK.md): drawToon's leg
+ * painter lifts a foot while -cos(phase + sideOffset) > 0 and plants it for
+ * the other half-cycle, sweeping the planted foot toward +local-x as phase
+ * INCREASES. Fed an increasing phase, a traveller's PLANTED foot therefore
+ * sweeps FORWARD (toward travel, outrunning the body in world space) while
+ * the LIFTED foot swings BACKWARD — the leg cycle of a person walking
+ * BACKWARD, and the read audiences reported ("walking looks backward, face
+ * front"; measured: contact foot mean body-relative velocity +0.147 m/s
+ * toward travel at 1.35 m/s, swing foot -0.147 m/s). With phase DECREASING
+ * over distance the same painter plants the foot and sweeps it backward
+ * under the body while the lifted foot swings forward — a forward gait.
+ * The magnitude law is unchanged (π per step), and stance/lift timing is
+ * cos-based (even in phase), so only the sin-driven sweep direction flips.
+ * ALWAYS derive phase from DISTANCE TRAVELLED (advance the walker's
+ * position by speed * shot progress, then convert that distance), never
+ * from t — phase-from-t makes feet slide whenever speed and stride
+ * disagree. Stride guidance: stride ≈ 0.35 × the character's height in
+ * metres (≈ 0.62 for a 1.75 m adult, ≈ 0.49 for a 1.4 m kid) — pass it
+ * per character.
  * Usage: `const dist = speed * lt; walker.at(x0 + dist, 0, z); const phase = walkPhase(dist, 0.35 * height);`
  */
 export function walkPhase(distance: number, stride = 0.62) {
-  return (distance / (stride || 0.62)) * Math.PI;
+  return -(distance / (stride || 0.62)) * Math.PI;
 }
 
 /**
  * walkBob(phase, amp = 6) — vertical bob in px for drawToon's `bob` state,
- * paired with walkPhase: bob = amp * (1 - |sin(phase)|). drawToon's bob ADDS
- * downward px to the body, and a walking body is LOWEST as the feet pass each
- * other (sin(phase) ≈ 0) and HIGHEST when the legs are split (|sin| = 1) —
- * so bob peaks (body lowest) at passing and is 0 at full split. It bobs twice
- * per 2π cycle, once per step, as a real walk does.
+ * paired with walkPhase: bob = amp * |sin(phase)|. drawToon's bob ADDS
+ * downward px to the body, and a walking body is LOWEST at double support —
+ * footstrike, legs split (|sin(phase)| = 1), where the split legs' vertical
+ * reach is shortest — and HIGHEST at passing (sin(phase) ≈ 0), where the
+ * support leg stands vertical under the hip. So bob peaks (body lowest) at
+ * footstrike and is 0 at passing. It bobs twice per 2π cycle, once per
+ * step, as a real walk does. (v6 FIX-WALK: the pre-v6 formula
+ * amp * (1 - |sin|) peaked at passing — the bounce ran upside-down against
+ * the footfalls, one of the cues behind the "walking looks wrong/backward"
+ * report; see findings6/fix-WALK.md.)
  * Usage: `toon.set({ legs: 'walk', phase, bob: walkBob(phase) });`
  */
 export function walkBob(phase: number, amp = 6) {
-  return amp * (1 - Math.abs(Math.sin(phase)));
+  return amp * Math.abs(Math.sin(phase));
 }
 
 // Base blink intervals (seconds), proven on a real episode: deliberately

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate library/index.json against the code on disk.
+"""Validate library/index.json against the code on disk. (schema v2)
 
 Every registered item must (a) carry all 8 required fields (id, kind, name,
 snippet, captionSafe, preview, optIn, since) plus file + call, (b) have a
@@ -14,7 +14,23 @@ owed and they are reported as exempt, never as pending. The check prints
 an honest census (rendered / exempt / pending, pending listed) and fails
 on convention drift or a zero-byte "render".
 
-  scripts/py scripts/library_check.py [--verbose]
+SCHEMA v2 (v6 Phase 1, Agent 03's spec): the catalog file carries a
+top-level "version" (1 or 2; anything else fails). All v1 fields stay
+required and unchanged. v2 adds OPTIONAL fields (category, tags, params,
+rigs, requires, provides, depends, composesWith, timing, rootMotion,
+transitions, previewSheet, previewClip, tests, deprecated, optInSwitch -
+see library/schemas/library-item.schema.json and LIBRARY.md). Checks for
+them fire only when a field is present, EXCEPT the phase-in rule: items
+with since >= "6.0" must carry category + timing, and params when their
+signature has parameters. Legacy items (since < "6.0") with zero v2 fields
+are valid - a coverage census reports migration progress, never a failure.
+The index <-> in-code LibraryItemMeta divergence is reported as WARNINGS
+only (reconciling the two metadata systems is Phase 2 work, not a gate).
+
+  scripts/py scripts/library_check.py [--verbose] [--strict-previews]
+
+--strict-previews turns pending VISUAL previews into failures (Agent 30's
+release gate); default mode keeps them census-only.
 
 Exit 0 = catalog in sync (LIBRARY OK), 1 = drift or malformed catalog.
 Standard library only; reads only; no captures.
@@ -29,10 +45,57 @@ SKILL = Path(__file__).resolve().parent.parent
 INDEX = SKILL / "library" / "index.json"
 REQUIRED = ["id", "kind", "name", "snippet", "captionSafe", "preview", "optIn", "since"]
 KINDS = {"set", "atmosphere", "pose", "mood", "held", "prop3d", "sfx", "music", "tool",
-         "shot", "look", "motion"}
+         "shot", "look", "motion",
+         # v6 integration (Agent 01 merge seat): the Phase 2-4 kinds land
+         # with their existence idioms in exists() below.
+         "clip", "character", "doc", "recipe", "example"}
 VISUAL_KINDS = {"set", "atmosphere", "pose", "mood", "look", "held", "prop3d",
-                "shot", "motion"}
-EXEMPT_KINDS = {"sfx", "music", "tool"}   # non-visual: no preview file owed
+                "shot", "motion", "clip", "character"}
+EXEMPT_KINDS = {"sfx", "music", "tool", "doc", "recipe", "example"}   # non-visual: no preview file owed
+
+# ---- schema v2 vocabularies (mirror library/schemas/library-item.schema.json;
+# ---- the prose source of truth is LIBRARY.md "schema (v2)") ----
+CATEGORIES = {"character", "rig", "pose", "clip", "locomotion", "transition",
+              "gesture", "acting", "facial", "secondary", "env-animation", "prop",
+              "interaction", "camera", "lighting", "atmosphere", "set", "sfx",
+              "music", "recipe", "tool",
+              # v6 integration additions: the brief §4 shelves the Phase 2-4
+              # seats actually filed under, plus 'qa' (Agent 27's tools).
+              "body-mechanics", "action", "movement", "physics", "dialogue",
+              "audio", "qa"}
+PARAM_TYPES = {"number", "string", "boolean", "enum", "vec3", "object"}
+# kinds whose id is a callable with a real signature (params reality check)
+PARAM_KINDS = {"set", "prop3d", "shot", "motion", "clip", "recipe"}
+# capability vocabulary: a token is a base, optionally with a ":variant"
+# suffix ("ears:fox"); the base must be in this set (LIBRARY.md publishes it)
+CAPABILITY_VOCAB = {"grip", "ground-plane", "stage-3d", "words-timing",
+                    "second-character", "sky-staging",
+                    "tail", "ears", "hair", "scarf",
+                    # v6 integration: 'wing'/'flight' are the Phase 1
+                    # contract tokens (Pip); the rest are the channel/state
+                    # tokens the Phase 2-4 seats genuinely provide/require
+                    # (env-anim channels, body states, tooling capabilities)
+                    # - recorded in the merge ledger, LIBRARY.md updated.
+                    "wing", "flight",
+                    "legs", "lying-state", "side-lying-state", "standing",
+                    "stage", "seat", "water", "crossing", "wind", "gust",
+                    "waterLevel", "wavePhase", "cloudDrift", "lightFlicker",
+                    "sunAngle", "sunElev", "rainAmt", "snowAmt",
+                    "capture", "qa", "teaching"}
+RIG_REGISTRY = {"toon", "toon:kid", "toon:adult", "toon:tall", "toon:elder",
+                "toon:stocky"}
+TIMING_MODES = {"state", "track", "oneshot", "loop"}
+ROOT_MOTIONS = {"none", "inplace", "external"}
+NO_EXTERNAL_KINDS = {"pose", "mood", "look"}   # static bundles make no root motion
+TRANSITION_KINDS = {"cut", "blend"}
+# kinds with a defined area doc (LIBRARY.md area map); other kinds are
+# exempt from the area-doc check because no area doc owns them yet
+AREA_DOCS = {"set": "worlds.md", "prop3d": "worlds.md", "atmosphere": "worlds.md",
+             "held": "worlds.md", "pose": "acting.md", "mood": "acting.md",
+             "look": "acting.md", "motion": "acting.md", "shot": "cameras.md"}
+V2_FIELDS = ["category", "tags", "params", "rigs", "requires", "provides",
+             "depends", "composesWith", "timing", "rootMotion", "transitions",
+             "previewSheet", "previewClip", "tests", "deprecated", "optInSwitch"]
 
 
 def type_line(src, type_name):
@@ -48,6 +111,32 @@ def fx_cues(mix_path):
     return set()
 
 
+def call_head(item):
+    """The first identifier of the item's `call` string - the real exported
+    name when the catalog id is a data-level name (e.g. clip id
+    'idle_breathe' -> call head 'idleBreatheClip')."""
+    m = re.match(r"\s*([A-Za-z_]\w*)", item.get("call", ""))
+    return m.group(1) if m else ""
+
+
+def exported(src, name):
+    """Is `name` an exported function or const in this source?"""
+    return re.search(rf"export (function|const) {re.escape(name)}\b", src) is not None
+
+
+def record_key_in(src, i):
+    """Is `i` a key of ANY `export const <RECORD>` object literal in src?
+    (v6: held items live in PROPS, PROPS2, BUTTERFLY_PAINTERS, ... - the
+    v1 idiom searched only the PROPS block.)"""
+    for m in re.finditer(r"export const \w+[^=]*=\s*\{", src):
+        j = m.end()
+        k = src.find("\n}", j)
+        block = src[j:k if k >= 0 else len(src)]
+        if re.search(rf"^\s*{re.escape(i)}\s*:", block, re.M):
+            return True
+    return False
+
+
 def exists(item, cache):
     """Does item['id'] exist in item['file'], per its kind's idiom?"""
     kind, i, rel = item["kind"], item["id"], item.get("file", "")
@@ -59,8 +148,38 @@ def exists(item, cache):
     if rel not in cache:
         cache[rel] = path.read_text()
     src = cache[rel]
+    if kind in ("doc", "example"):
+        # the file IS the item (a reference doc / a worked example project)
+        return path.stat().st_size > 0
+    if kind == "character":
+        # a CharacterDef literal in the registry: id: '<id>'
+        return re.search(rf"id:\s*'{re.escape(i)}'", src) is not None
+    if kind in ("clip", "recipe"):
+        # a clip/recipe exists as: an exported function of its own name, a
+        # key in an exported record (CLIPS / RECIPES / pair-recipe table),
+        # a ClipDef/RecipeDef literal (id: '<id>'), or - when the catalog id
+        # is the data name - via its call head being an exported symbol.
+        if re.search(rf"export function {re.escape(i)}\s*\(", src):
+            return True
+        if record_key_in(src, i):
+            return True
+        if re.search(rf"['\"]{re.escape(i)}['\"]\s*:", src):
+            return True
+        if re.search(rf"id:\s*'{re.escape(i)}'", src):
+            return True
+        head = call_head(item)
+        return bool(head) and head != i and exported(src, head)
     if kind in ("set", "prop3d", "shot", "motion"):
-        return re.search(rf"export function {re.escape(i)}\s*\(", src) is not None
+        if re.search(rf"export function {re.escape(i)}\s*\(", src) is not None:
+            return True
+        if kind == "motion":
+            # motion helpers also ship as exported consts (spring/director
+            # factories) and under a call-head name (followPath & friends)
+            if re.search(rf"export const {re.escape(i)}\b", src):
+                return True
+            head = call_head(item)
+            return bool(head) and head != i and exported(src, head)
+        return False
     if kind == "atmosphere":
         return f"'{i}'" in type_line(src, "AtmosphereName")
     if kind in ("pose", "look"):
@@ -68,9 +187,7 @@ def exists(item, cache):
     if kind == "mood":
         return f"'{i}'" in type_line(src, "Mood")
     if kind == "held":
-        j = src.find("export const PROPS")
-        block = src[j:src.find("\n};", j)] if j >= 0 else ""
-        return re.search(rf"^  {re.escape(i)}:", block, re.M) is not None
+        return record_key_in(src, i)
     if kind == "sfx":
         if "fx" not in cache:
             cache["fx"] = fx_cues(path)
@@ -80,16 +197,251 @@ def exists(item, cache):
     return False
 
 
+# --------------------------------------------------------------------------
+# schema v2 helpers
+# --------------------------------------------------------------------------
+
+def since_tuple(s):
+    m = re.match(r"^(\d+)\.(\d+)$", str(s))
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def since_gte(s, want):
+    a, b = since_tuple(s), since_tuple(want)
+    return a is not None and b is not None and a >= b
+
+
+def signature_args(item, cache):
+    """The argument list text of `export function <id>(...)` in item['file'],
+    or '' when the id is not a plain exported function."""
+    rel = item.get("file", "")
+    path = SKILL / rel
+    if not path.is_file():
+        return ""
+    if rel not in cache:
+        cache[rel] = path.read_text()
+    src = cache[rel]
+    m = re.search(rf"export function {re.escape(item.get('id', ''))}\s*\(", src)
+    if not m:
+        return ""
+    depth, start = 1, m.end()
+    for j in range(start, len(src)):
+        if src[j] == "(":
+            depth += 1
+        elif src[j] == ")":
+            depth -= 1
+            if depth == 0:
+                return src[start:j]
+    return ""
+
+
+def type_block(src, type_name, _depth=0):
+    """The declaration block of `export interface|type <type_name>` in src,
+    plus (one level) the block of any interface it `extends` - fields of a
+    Params interface routinely live in its base (FallParams & friends)."""
+    m = re.search(rf"export (interface|type) {re.escape(type_name)}\b", src) or \
+        re.search(rf"^(interface|type) {re.escape(type_name)}\b", src, re.M)
+    if not m:
+        return ""
+    j = src.find("{", m.end())
+    if j < 0:
+        return src[m.start():m.start() + 400]
+    depth = 0
+    block = src[m.start():]
+    for k in range(j, len(src)):
+        if src[k] == "{":
+            depth += 1
+        elif src[k] == "}":
+            depth -= 1
+            if depth == 0:
+                block = src[m.start():k + 1]
+                break
+    if _depth == 0:
+        em = re.search(r"extends\s+([A-Z]\w*)", src[m.start():j])
+        if em:
+            block += " " + type_block(src, em.group(1), 1)
+    return block
+
+
+def param_haystack(item, cache):
+    """Everything a param name may legitimately be declared in: the item's
+    call string, the signature of `id`, the signature of the call head
+    (when the id is a data name), any Params-interface those signatures
+    reference, and the item's own def literal (ClipDef `params: {...}`
+    sits right after `id: '<id>'`). A name absent from ALL of these is an
+    invented parameter."""
+    rel = item.get("file", "")
+    path = SKILL / rel
+    if not path.is_file():
+        return item.get("call", "")
+    if rel not in cache:
+        cache[rel] = path.read_text()
+    src = cache[rel]
+    parts = [item.get("call", ""), signature_args(item, cache)]
+    head = call_head(item)
+    if head and head != item.get("id"):
+        fake = dict(item, id=head)
+        parts.append(signature_args(fake, cache))
+    sig_text = " ".join(parts)
+    for tname in set(re.findall(r"\b([A-Z]\w*(?:Params|Options|Opts))\b", sig_text)):
+        parts.append(type_block(src, tname))
+    j = src.find(f"id: '{item.get('id', '')}'")
+    if j >= 0:
+        parts.append(src[j:j + 1200])
+    # shared def builders (posePulseDef & friends) declare the params of
+    # every def they build in `params: {...}` records; a name declared in
+    # ANY such record in the item's own module is a real module param.
+    parts.extend(re.findall(r"params:\s*\{([^}]*)\}", src))
+    return " ".join(parts)
+
+
+def call_has_params(call):
+    """Does the item's `call` shape declare parameters (beyond a leading
+    engine handle `E`, which every world builder takes)?"""
+    m = re.search(r"\((.*)\)", call or "", re.S)
+    if not m:
+        return False
+    inner = re.sub(r"^\s*E\b\s*,?", "", m.group(1))
+    return bool(re.search(r"[A-Za-z_]", inner))
+
+
+def cap_token_ok(tok):
+    return isinstance(tok, str) and tok.split(":", 1)[0] in CAPABILITY_VOCAB
+
+
+def find_cycles(graph):
+    """graph: node -> [node]. Returns a list of cycles, each a node list."""
+    WHITE, GRAY, BLACK = 0, 1, 2
+    color = {n: WHITE for n in graph}
+    cycles, stack = [], []
+
+    def dfs(u):
+        color[u] = GRAY
+        stack.append(u)
+        for v in graph.get(u, []):
+            if v not in color:
+                continue
+            if color[v] == GRAY:
+                cycles.append(stack[stack.index(v):] + [v])
+            elif color[v] == WHITE:
+                dfs(v)
+        stack.pop()
+        color[u] = BLACK
+
+    for n in list(graph):
+        if color[n] == WHITE:
+            dfs(n)
+    return cycles
+
+
+def incode_families(cache):
+    """Parse the in-code *_LIBRARY families (template/src/core/library.ts
+    format): {family: set-of-bare-ids} or {family: None} when unparseable."""
+    def read(rel):
+        if rel not in cache:
+            p = SKILL / rel
+            cache[rel] = p.read_text() if p.is_file() else ""
+        return cache[rel]
+
+    def block(src, marker, end="];"):
+        j = src.find(marker)
+        if j < 0:
+            return ""
+        k = src.find(end, j)
+        return src[j:k] if k >= 0 else ""
+
+    def quoted(block_text):
+        return set(re.findall(r"'([^']+)'", block_text))
+
+    fams = {}
+    poses = read("template/src/core/poses.ts")
+    fams["pose"] = set(re.findall(r"poseMeta\('([^']+)'",
+                                  block(poses, "POSES_LIBRARY"))) or None
+    toon = read("template/src/core/toon.ts")
+    fams["mood"] = set(re.findall(r"moodMeta\('([^']+)'",
+                                  block(toon, "MOODS_LIBRARY"))) or None
+    m = re.search(r"export const HATS:\s*readonly HatKind\[\] = \[([^\]]*)\]", toon)
+    fams["hat"] = quoted(m.group(1)) if m else None
+    m = re.search(r"export const NECKS:\s*readonly NeckKind\[\] = \[([^\]]*)\]", toon)
+    fams["neck"] = quoted(m.group(1)) if m else None
+    m = re.search(r"export const EXTRAS:\s*readonly string\[\] = \[([^\]]*)\]", toon)
+    fams["extra"] = quoted(m.group(1)) if m else None
+    looks = read("template/src/core/looks.ts")
+    lp = block(looks, "LOOK_PRESETS", "\n}")
+    fams["look"] = set(re.findall(r"^  ([A-Za-z]\w*):", lp, re.M)) or None
+    return fams
+
+
+def divergence_report(items, cache):
+    """WARNINGS only (never failures): index.json vs the in-code
+    LibraryItemMeta families. Phase 2 owns reconciling the two systems."""
+    warns = []
+    fams = incode_families(cache)
+    by_kind = {}
+    for it in items:
+        by_kind.setdefault(it.get("kind"), set()).add(it.get("id"))
+    for fam in ("pose", "mood", "look"):
+        code_ids = fams.get(fam)
+        if code_ids is None:
+            warns.append(f"{fam}: could not parse the in-code *_LIBRARY family "
+                         f"(divergence unmeasured)")
+            continue
+        idx_ids = by_kind.get(fam, set())
+        only_code = sorted(code_ids - idx_ids)
+        only_idx = sorted(idx_ids - code_ids)
+        if only_code:
+            warns.append(f"{fam}: {len(only_code)} id(s) in code meta but not in "
+                         f"index: {', '.join(only_code)}")
+        if only_idx:
+            warns.append(f"{fam}: {len(only_idx)} id(s) in index but not in code "
+                         f"meta: {', '.join(only_idx)}")
+        if not only_code and not only_idx:
+            warns.append(f"{fam}: code meta and index agree ({len(idx_ids)} ids)")
+    for fam in ("hat", "neck", "extra"):
+        code_ids = fams.get(fam)
+        if code_ids is None:
+            warns.append(f"{fam}: could not parse the in-code family "
+                         f"(divergence unmeasured)")
+        else:
+            warns.append(f"{fam}: {len(code_ids)} in-code meta rows "
+                         f"({', '.join(sorted(code_ids))}) have NO index kind - "
+                         f"undiscoverable through the catalog")
+    warns.append("format: in-code meta uses dotted ids ('pose.react') + string "
+                 "optIn; index uses bare ids + boolean optIn (v2 adds optInSwitch "
+                 "to carry the string form)")
+    warns.append("format: in-code kind vocabulary (pose|mood|hat|neck|extra|look|"
+                 "world|prop|shot|sound|caption) != index kinds (12)")
+    return warns
+
+
+# --------------------------------------------------------------------------
+
 def main():
     verbose = "--verbose" in sys.argv
+    strict_previews = "--strict-previews" in sys.argv
     try:
         data = json.loads(INDEX.read_text())
         items = data["items"]
     except Exception as e:
         print(f"LIBRARY FAIL: cannot read {INDEX}: {e}")
         return 1
+    # --- schema version gate (check 1) ---
+    version = data.get("version")
+    if version not in (1, 2):
+        print(f"LIBRARY FAIL: unsupported index version {version!r} (want 1 or 2)")
+        return 1
+    print(f"SCHEMA: index version {version} "
+          f"({'v1 rules only' if version == 1 else 'v2 rules; v1 items valid unchanged'})")
+
     fails, pending, seen, cache = [], [], set(), {}
     rendered = exempt = 0
+    by_kind = {}
+    for it in items:
+        by_kind.setdefault(it.get("kind"), set()).add(it.get("id"))
+    refset = {f"{k}:{i}" for k, ids in by_kind.items() for i in ids}
+    dep_graph = {}
+    area_texts = {}
+
     for n, item in enumerate(items):
         tag = item.get("id", f"<entry {n}>")
         for f in REQUIRED + ["file", "call"]:
@@ -126,13 +478,201 @@ def main():
                              f"{item['preview']}")
         else:
             pending.append(item["preview"])
+
+        # ================= schema v2 checks (fire when present) ==========
+        kind, since = item["kind"], item.get("since", "")
+        new_item = since_gte(since, "6.0")
+        # --- category enum + phase-in (check 2) ---
+        if "category" in item and item["category"] not in CATEGORIES:
+            fails.append(f"{tag}: category '{item['category']}' not in the v6 "
+                         f"taxonomy (see LIBRARY.md)")
+        if new_item and "category" not in item:
+            fails.append(f"{tag}: since >= 6.0 items must carry 'category'")
+        # --- tags (free-form in v2; vocabulary is Agent 04's Phase 5) ---
+        if "tags" in item and (not isinstance(item["tags"], list) or
+                               not all(isinstance(t, str) for t in item["tags"])):
+            fails.append(f"{tag}: 'tags' must be a list of strings")
+        # --- timing object (check 3) ---
+        if "timing" in item:
+            tm = item["timing"]
+            if not isinstance(tm, dict) or tm.get("mode") not in TIMING_MODES:
+                fails.append(f"{tag}: timing.mode must be one of "
+                             f"{sorted(TIMING_MODES)}")
+            else:
+                sec = tm.get("seconds")
+                if sec is not None and (isinstance(sec, bool) or
+                                        not isinstance(sec, (int, float)) or sec <= 0):
+                    fails.append(f"{tag}: timing.seconds must be a number > 0 or null")
+                if tm.get("loop") is True and tm["mode"] not in ("loop", "track"):
+                    fails.append(f"{tag}: timing.loop=true requires mode 'loop' "
+                                 f"or 'track' (got '{tm['mode']}')")
+        if new_item and "timing" not in item:
+            fails.append(f"{tag}: since >= 6.0 items must carry 'timing'")
+        # --- params: shape + reality (check 4) ---
+        if "params" in item:
+            ps = item["params"]
+            if not isinstance(ps, list):
+                fails.append(f"{tag}: 'params' must be a list")
+                ps = []
+            names = set()
+            hay = None
+            for p in ps:
+                if not isinstance(p, dict) or not isinstance(p.get("name"), str) \
+                        or not p.get("name"):
+                    fails.append(f"{tag}: every param needs a non-empty 'name'")
+                    continue
+                nm = p["name"]
+                if nm in names:
+                    fails.append(f"{tag}: duplicate param name '{nm}'")
+                names.add(nm)
+                if p.get("type") not in PARAM_TYPES:
+                    fails.append(f"{tag}: param '{nm}' type must be one of "
+                                 f"{sorted(PARAM_TYPES)}")
+                if "default" not in p:
+                    fails.append(f"{tag}: param '{nm}' has no 'default'")
+                rng = p.get("range")
+                if rng is not None and (not isinstance(rng, list) or len(rng) != 2
+                                        or not all(isinstance(x, (int, float))
+                                                   and not isinstance(x, bool)
+                                                   for x in rng)
+                                        or rng[0] > rng[1]):
+                    fails.append(f"{tag}: param '{nm}' range must be [min, max] "
+                                 f"numbers with min <= max")
+                if kind in PARAM_KINDS:
+                    if hay is None:
+                        hay = param_haystack(item, cache)
+                    # dotted names ('opts.dur') name a field of an options
+                    # object: the leaf must be declared and the root present
+                    probe = nm.rsplit(".", 1)[-1] if "." in nm else nm
+                    if not re.search(rf"\b{re.escape(probe)}\b", hay) or \
+                            ("." in nm and not re.search(
+                                rf"\b{re.escape(nm.split('.')[0])}\b", hay)):
+                        fails.append(f"{tag}: param '{nm}' not found in the "
+                                     f"item's call string or signature in "
+                                     f"{item['file']} (invented parameter)")
+        if new_item and kind in PARAM_KINDS and call_has_params(item.get("call", "")) \
+                and not item.get("params"):
+            fails.append(f"{tag}: since >= 6.0 and the signature has parameters "
+                         f"but 'params' is missing/empty")
+        # --- capability + rig vocabularies (checks 6, 7) ---
+        for field in ("requires", "provides"):
+            if field in item:
+                if not isinstance(item[field], list):
+                    fails.append(f"{tag}: '{field}' must be a list of tokens")
+                else:
+                    for tok in item[field]:
+                        if not cap_token_ok(tok):
+                            fails.append(f"{tag}: {field} token '{tok}' not in "
+                                         f"the capability vocabulary (LIBRARY.md)")
+        if "rigs" in item:
+            if not isinstance(item["rigs"], list):
+                fails.append(f"{tag}: 'rigs' must be a list of registry tokens")
+            else:
+                for tok in item["rigs"]:
+                    if tok not in RIG_REGISTRY:
+                        fails.append(f"{tag}: rig '{tok}' not in the rig registry "
+                                     f"(LIBRARY.md)")
+        # --- dependency resolution (check 5; cycles after the loop) ---
+        for field in ("depends", "composesWith"):
+            if field in item:
+                if not isinstance(item[field], list):
+                    fails.append(f"{tag}: '{field}' must be a list of 'kind:id' refs")
+                    continue
+                for ref in item[field]:
+                    if not isinstance(ref, str) or ref not in refset:
+                        fails.append(f"{tag}: {field} ref '{ref}' does not "
+                                     f"resolve to a catalog item")
+                    elif field == "depends":
+                        if ref == f"{kind}:{tag}":
+                            fails.append(f"{tag}: item depends on itself")
+                        dep_graph.setdefault(f"{kind}:{tag}", []).append(ref)
+        # --- root-motion sanity (check 8) ---
+        if "rootMotion" in item:
+            if item["rootMotion"] not in ROOT_MOTIONS:
+                fails.append(f"{tag}: rootMotion must be one of "
+                             f"{sorted(ROOT_MOTIONS)}")
+            elif kind in NO_EXTERNAL_KINDS and item["rootMotion"] == "external":
+                fails.append(f"{tag}: kind '{kind}' is a static bundle and may "
+                             f"not claim rootMotion 'external'")
+        # --- transition consistency (check 9) ---
+        if "transitions" in item:
+            tr = item["transitions"]
+            if not isinstance(tr, list) or not set(tr) <= TRANSITION_KINDS:
+                fails.append(f"{tag}: transitions must be a subset of "
+                             f"{sorted(TRANSITION_KINDS)}")
+            elif kind == "pose" and "cut" not in tr:
+                fails.append(f"{tag}: poses must include 'cut' in transitions")
+        # --- test-reference integrity (check 10) ---
+        if "tests" in item:
+            if not isinstance(item["tests"], list):
+                fails.append(f"{tag}: 'tests' must be a list of paths")
+            else:
+                for tref in item["tests"]:
+                    if not isinstance(tref, str) or not (SKILL / tref).exists():
+                        fails.append(f"{tag}: tests ref '{tref}' does not exist "
+                                     f"in the skill (dangling test reference)")
+        # --- deprecation format (check 11) ---
+        if item.get("deprecated") is not None:
+            dep = item["deprecated"]
+            if not isinstance(dep, str) or not re.match(r"^\d+\.\d+", dep):
+                fails.append(f"{tag}: deprecated must start with a version "
+                             f"('6.0 - use kind:id')")
+            else:
+                m = re.search(r"use\s+([a-z]+:[^\s]+)", dep)
+                if m and m.group(1) not in refset:
+                    fails.append(f"{tag}: deprecated names replacement "
+                                 f"'{m.group(1)}' which is not in the catalog")
+        # --- optInSwitch (companion string form of optIn) ---
+        if "optInSwitch" in item and not isinstance(item["optInSwitch"], str):
+            fails.append(f"{tag}: 'optInSwitch' must be a string")
+        # --- area-doc cross-check (check 14) ---
+        doc_name = AREA_DOCS.get(kind)
+        if doc_name:
+            if doc_name not in area_texts:
+                p = SKILL / "library" / doc_name
+                area_texts[doc_name] = p.read_text() if p.is_file() else ""
+            if tag not in area_texts[doc_name]:
+                fails.append(f"{tag}: id not found in its area doc "
+                             f"library/{doc_name} (kind {kind})")
+
+    # --- dependency cycles (check 5b) ---
+    for cyc in find_cycles(dep_graph):
+        fails.append("dependency cycle: " + " -> ".join(cyc))
+
+    # --- strict previews (check 12b) ---
+    if strict_previews and pending:
+        fails.append(f"--strict-previews: {len(pending)} visual preview(s) "
+                     f"still pending")
+
     for f in fails:
         print("FAIL", f)
+    # --- divergence report (check 13 - warnings, never failures) ---
+    warns = divergence_report(items, cache)
+    print(f"DIVERGENCE (index vs in-code LibraryItemMeta - warnings only, "
+          f"{len(warns)} lines; Phase 2 reconciles):")
+    for w in warns:
+        print("  warn:", w)
+    # --- preview census (v1 line, kept) ---
     print(f"PREVIEWS: {rendered} rendered / {exempt} exempt (non-visual: "
-          f"sfx, music, tool) / {len(pending)} pending")
+          f"sfx, music, tool, doc, recipe, example) / {len(pending)} pending")
     if pending and verbose:
         for p in pending:
             print("  pending preview:", p)
+    # --- previewSheet census (check 12a - census only) ---
+    animated = [it for it in items
+                if isinstance(it.get("timing"), dict)
+                and it["timing"].get("mode") in ("track", "loop")]
+    with_sheet = [it for it in animated if it.get("previewSheet")]
+    print(f"PREVIEW SHEETS: {len(with_sheet)}/{len(animated)} animated-timing "
+          f"items carry previewSheet (census only)")
+    # --- v2 coverage report (check 15 - never a failure) ---
+    total = len(items)
+    cov = []
+    for f in V2_FIELDS:
+        c = sum(1 for it in items
+                if (it.get(f) is not None if f == "deprecated" else f in it))
+        cov.append(f"{f} {c}/{total} ({round(100 * c / total) if total else 0}%)")
+    print("COVERAGE (v2 fields - informational): " + " | ".join(cov))
     if fails:
         print(f"LIBRARY FAIL ({len(fails)} problems, {len(items)} items)")
         return 1

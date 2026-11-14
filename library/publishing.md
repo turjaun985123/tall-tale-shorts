@@ -66,9 +66,12 @@ No best-hour delay. Never delete-and-reupload a flop — read its numbers
    illegible at shelf size): the 3–4 burned-in words carry the topic.
 5. Same series template every episode (background treatment, font, band
    position) — compare against the previous episode's cover file.
-6. Text is composited by code only: the SKILL.md §6 ffmpeg `drawtext`
-   route (white, black border, inside y 420–1500), plus the 2160×3840
-   upload copy and 720×1280 thumb derivatives exactly as §6 specifies.
+6. Text is composited by code only — the spec lives here: burn the
+   3–4 cover words onto the chosen frame with ffmpeg `drawtext` (Inter
+   Black, white fill, black border, centred inside y 420–1500), then
+   derive the 2160×3840 upload copy and the 720×1280 thumb from the
+   finished 1080×1920 cover with an ffmpeg scale. No hand-lettered
+   text, no image-editor burns.
 7. **180×320 legibility test — a check step, not a hope.** The validator
    (§6) emits `renders/<Name>-cover-shelf.jpg`. A reviewer opens it and
    must, at first glance in ≤2 s: read every burned-in word AND identify

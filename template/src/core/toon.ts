@@ -36,14 +36,27 @@
 //          holdL / holdR: (g, x, y, angle) => draws a prop in that hand,  flip (mirror left/right) }
 import * as THREE from 'three';
 import type { LibraryItemMeta } from './library';
+import { DEFAULT_RIG, DEFAULT_RIG_GEOMETRY as GEO } from './rig';
+import { squashStretchFactors } from './mechanics';
 
 export const INK = '#1F1C33';
-const LW = 9;
+// v6 (Agent 07, rig consumption): the painter's proportions and draw geometry
+// are CONSUMED from core/rig.ts (DEFAULT_RIG / DEFAULT_RIG_GEOMETRY) — the
+// frozen contract whose values are cited to this file's pre-v6 constants, so
+// consumption is a lookup, not a retune (golden-proven byte-identical apart
+// from FIX-SIT's S17 delta; findings6/p7-07.md). If a constant below ever
+// needs to change, change rig.ts in the same commit or the contract lies.
+const LW = GEO.inkWidth;
 const R2D = Math.PI / 180;
+/** rig joints by id (shoulder/hip anchors + arm rest angles are consumed) */
+const RIG_JOINTS: Record<string, (typeof DEFAULT_RIG.joints)[number]> = {};
+for (const j of DEFAULT_RIG.joints) RIG_JOINTS[j.id] = j;
+/** drawToon's rest arm [shoulder°, elbow°] = the rig joints' restDeg pair */
+const REST_ARM: [number, number] = [RIG_JOINTS.shoulderL.restDeg, RIG_JOINTS.elbowL.restDeg];
 
 
 export type Mood = 'neutral' | 'smug' | 'happy' | 'laugh' | 'shock' | 'worried' | 'angry' | 'sad' | 'sly' | 'proud' | 'tired' | 'dizzy' | 'determined' | 'embarrassed' | 'awe' | 'suspicious' | 'relieved' | 'puzzled' | 'deadpan';
-export type LegPose = 'stand' | 'walk' | 'run' | 'sit' | 'jump';
+export type LegPose = 'stand' | 'walk' | 'run' | 'sit' | 'jump' | 'kneel';
 export type HatKind = 'none' | 'cap' | 'bowler' | 'boater' | 'beanie' | 'visor' | 'tophat' | 'bun' | 'flower' | 'bow' | 'mailcap';
 export type NeckKind = 'none' | 'bowtie' | 'tie' | 'scarf' | 'collar';
 // Runtime name lists mirroring the unions above (v5, D4 §1.1): sheets, docs and tests iterate
@@ -60,6 +73,22 @@ export interface ToonLook {
   name?: string; body?: string; shade?: string; pattern?: PatternKind; patCol?: string; patCol2?: string;
   hat?: HatKind; hatCol?: string; band?: string; neck?: NeckKind; neckCol?: string; dots?: number;
   extra?: string[]; head?: string; kid?: boolean; stamps?: number; mustacheCol?: string; hairCol?: string;
+  // ── appendages (v6, Agent 07 seam b — the Phase 1 spike painters, landed;
+  //    findings6/p1-GATE.md + p2-14.md §10.1). All opt-in: a look without
+  //    these fields renders exactly as before. characters.ts instantiate()
+  //    derives them from a CharacterDef's rig appendages. ──
+  /** fox ears drawn behind the head disc (drawHeadPart), tilted by state earA / earAL / earAR */
+  ears?: 'fox';
+  /** a segmented tail chain drawn behind the legs and body from the hip */
+  tail?: boolean; tailCol?: string;
+  /** per-segment tail lengths (stage units); default the spike's [54, 50, 44] pattern (extended −6/segment) */
+  tailLens?: number[];
+  /** a side wing drawn over the body, under the arms (the bird), rotating on state wingA */
+  wing?: boolean;
+  /** hair strands on the head, swayed per-strand by state hairSegs (Agent 14's channel) */
+  hair?: boolean;
+  /** a scarf streamer flowing from the neck, waved per-segment by state scarfSegs (pair with neck: 'scarf' for the wrap) */
+  scarf?: boolean; scarfCol?: string;
 }
 export interface ToonState {
   mood?: Mood; look?: [number, number]; blink?: number; talk?: number; sweat?: number; tears?: number | boolean;
@@ -75,6 +104,49 @@ export interface ToonState {
   sitOn?: number;
   /** seat height in STAGE units above the feet line, for direct drawToon callers */
   sitDrop?: number;
+  /** stride length in STAGE units for the walk/run leg painter (v6 Agent 07,
+   *  foot-lock): when set (> 0), the planted foot follows the stance-linear
+   *  profile (lib.ts gaitSweep) and its world velocity through contact is
+   *  ~0 at any stride; when absent, the painter keeps the pre-v6 sinusoidal
+   *  sweep (byte-identical legacy path — hand-staged phase without a stride
+   *  cannot lock, and old projects must not move). Emitted by
+   *  locomotion.ts's driver and gait ClipFns from the resolved stride. */
+  strideU?: number;
+  /** kneel (legs: 'kneel'): which leg kneels — −1 = the figure's left (default), +1 = right (figure space, pre-flip) */
+  kneelSide?: -1 | 1;
+  /** kneel depth 0..1 (default 1 = knee on the floor); below 1 the painter holds a partial dip */
+  kneelDepth?: number;
+  // ── appendage channels (v6, Agent 07 seam b): all closed-form functions
+  //    of t in shot code (Agent 14's secondary.ts evaluates them), so
+  //    seeking stays exact. Scalars are the spike's surface; the *Segs
+  //    arrays are the per-segment channels of p2-14 §10.1. ──
+  /** tail chain base-angle offset, radians (0 = the resting down-right curl); fallback when tailSegs is absent */
+  tailA?: number;
+  /** per-segment ABSOLUTE tail angles (0 = straight down, + toward +x), root first; wins over tailA when present */
+  tailSegs?: number[];
+  /** ear tilt offset, radians (+ = tips lean toward screen-right), both ears */
+  earA?: number;
+  /** per-ear tilt offsets; each wins over earA for its side when present */
+  earAL?: number; earAR?: number;
+  /** wing rotation offset, radians (0 = folded along the body) */
+  wingA?: number;
+  /** per-strand hair angles (0 = hanging straight down the head's frame), root first */
+  hairSegs?: number[];
+  /** per-segment ABSOLUTE scarf angles (0 = straight down, + toward +x), root first */
+  scarfSegs?: number[];
+  /** brow LIFT offset in stage units, added to BOTH brows' per-mood lift
+   *  (v6 Agent 07, seam c — Agent 16's filed spec, p2-16 note 2): + raises
+   *  the brows against whatever mood is drawn. Default 0 = the mood's own
+   *  brow, byte-identical. This is the channel face.ts's browEmphasis
+   *  always lacked (it could only dip + masked-swap moods); face.browTrack
+   *  keys it. */
+  browLift?: number;
+  /** brow TILT offset, added as tilt·s per side (the brow table's own sign
+   *  convention: + = inner ends lower, the anger direction, mirrored per
+   *  side). Applied AFTER the per-side mood overrides, so an asymmetric
+   *  mood brow (puzzled/suspicious/smug) keeps its asymmetry and gains
+   *  the offset. Default 0. */
+  browTilt?: number;
   // shots attach extra cache-busting keys (e.g. `v: 'open1'`) that only feed the repaint key in Toon#set
   [key: string]: unknown;
 }
@@ -83,7 +155,10 @@ export interface ResolvedState {
   mood: Mood; look: [number, number]; blink: number; talk: number; sweat?: number; tears?: number | boolean;
   armL: [number, number]; armR: [number, number]; legs: LegPose; phase: number; lean: number; bob: number;
   squash: number; holdL?: PropFn | null; holdR?: PropFn | null; flip?: boolean;
-  headTilt: number; headTurn: number; camPitch: number; sitDrop?: number;
+  headTilt: number; headTurn: number; camPitch: number; sitDrop?: number; strideU?: number; kneelSide?: -1 | 1; kneelDepth?: number;
+  tailA: number; earA: number; wingA: number;
+  tailSegs?: number[]; earAL?: number; earAR?: number; hairSegs?: number[]; scarfSegs?: number[];
+  browLift: number; browTilt: number;
 }
 export type Hands = { L?: [number, number]; R?: [number, number] };
 export interface OverflowCounts { top: number; right: number; bottom: number; left: number }
@@ -114,7 +189,7 @@ export function shadeOf(hex: string, k = 0.78) {
 // W x H = the drawToon stage (unchanged); CW x CH = the Toon canvas; (OX, OY) = where the stage's
 // top-left corner sits on the canvas: stage (0,0) -> canvas (384,256), stage feet y 1000 -> canvas
 // y 1256, stage bottom 1024 -> canvas y 1280 (128 units of margin below the feet, 384 to each side).
-export const STAGE = { W: 512, H: 1024, CW: 1280, CH: 1408, OX: 384, OY: 256 };
+export const STAGE = { W: GEO.stage.w, H: GEO.stage.h, CW: GEO.stage.canvasW, CH: GEO.stage.canvasH, OX: GEO.stage.ox, OY: GEO.stage.oy };
 
 /** every constructed Toon, in construction order (Toon#overflow / capture checks scan this list) */
 export const TOONS: Toon[] = [];
@@ -178,6 +253,71 @@ export function scanCanvasOverflow(canvas: HTMLCanvasElement | null, res = 1, st
   return counts;
 }
 
+// ---------- sitting: the seat-contact solver (v6 FIX-SIT) ----------
+// Replaces the pre-v6 sit geometry (hip pivot placed AT seat height, so the body bottom sank
+// 26 units into the seat; a constant 220.2-unit leg drop, so feet floated on any chair above
+// ~0.38 m and dangled stiff-flat on high seats; the kid standing offset stacked on the sit
+// drop, sinking a seated kid ~212 units into the chair — findings6/fix-SIT.md). Two pure
+// functions of the seat height; no state, seek-safe like everything else in this engine.
+export interface SitBody { by: number; hipY: number; botY: number; seatY: number; thigh: number; shin: number }
+export interface SitLegs { thighDeg: number; shinDeg: number; kneeDy: number; footDy: number; footY: number; planted: boolean; footTiltDeg: number }
+const SIT_THIGH = DEFAULT_RIG.proportions.thigh, SIT_SHIN = DEFAULT_RIG.proportions.shin;   // leg span 426 = feetY - hipY
+const KID_LEG_TOTAL = GEO.feetY - (GEO.hipY + 0.98 * GEO.kidDrop);    // 239.8 — the kid's standing leg span (the kidDrop body drop leaves this much leg)
+/** sitBodyDrop (the seated body-drop shared with moves.ts) is defined in lib.ts and
+ *  re-exported here — see its doc there. solveSitBody builds on it: bot = hipY + 26 =
+ *  1000 - sitDrop (the body bottom lands exactly ON the seat surface). */
+export { sitBodyDrop } from './lib';
+import { sitBodyDrop, gaitSweep, kneelBodyDrop } from './lib';
+export function solveSitBody(sitDrop: number, kid = false): SitBody {
+  const seatY = GEO.feetY - sitDrop;
+  const by = sitBodyDrop(sitDrop);
+  const hipY = GEO.hipY + 0.98 * by;                // == seatY - (bodyBot - hipY) by construction
+  const scale = kid ? KID_LEG_TOTAL / (SIT_THIGH + SIT_SHIN) : 1;
+  return { by, hipY, botY: hipY + 26, seatY, thigh: SIT_THIGH * scale, shin: SIT_SHIN * scale };
+}
+/** Two-bone sit solve for a hip pivot at stage y `hipY`: thigh angle below horizontal and
+ *  shin angle from vertical (side plane), chosen so the foot PLANTS exactly on the floor
+ *  whenever the leg can reach, and blends into a relaxed pointed dangle when it cannot.
+ *  Families meet continuously: hh >= shin -> thigh angles down, shin vertical;
+ *  hh < shin -> thigh horizontal, shin slants forward (very low seats: shin clamps at 58 deg
+ *  and the knees rise); hh past full reach -> dangle angles (54 deg / -8 deg / foot 62 deg)
+ *  interpolated over 40 units of hip height, so a bobbing sit can never pop at the boundary. */
+export function solveSitLegs(hipY: number, thigh: number, shin: number): SitLegs {
+  const hh = GEO.feetY - hipY;                      // hip height above the floor
+  const cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+  const sstep = (x: number) => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
+  let a: number, b: number;                         // thigh below horizontal / shin from vertical (+ = foot forward), radians
+  if (hh >= shin) { a = Math.asin(cl((hh - shin) / thigh, 0, 1)); b = 0; }
+  else {
+    b = Math.acos(cl(hh / shin, -1, 1));
+    if (b > 58 * R2D) { b = 58 * R2D; a = Math.asin(cl((hh - shin * Math.cos(b)) / thigh, -1, 1)); }
+    else a = 0;
+  }
+  const k = sstep((hh - (thigh + shin)) / 40);      // 0 = planted family, 1 = full dangle
+  let footTiltDeg = 0;
+  if (k > 0) { a += (54 * R2D - a) * k; b += (-8 * R2D - b) * k; footTiltDeg = 62 * k; }
+  const kneeDy = thigh * Math.sin(a);
+  const footDy = kneeDy + shin * Math.cos(b);
+  return { thighDeg: a / R2D, shinDeg: b / R2D, kneeDy, footDy, footY: hipY + footDy, planted: k === 0, footTiltDeg };
+}
+
+/** Kneel solve (v6 Agent 07, seam e — Agent 15's 'kneel' LegPose request,
+ *  granted; its 'crawl' twin is NOT painter-expressible — see p7-07).
+ *  The kneeling KNEE fixes the hip exactly as a seat does for sit: hip
+ *  pivot one thigh-length above the floor, thigh vertical — hipY =
+ *  feetY − thigh, by = (hipY − hipPivotY)/0.98 (adult: hipY 790,
+ *  by 220.41; the figure loses ~one thigh of height). The planted leg
+ *  reuses solveSitLegs from this hip (forward fold, foot flat). Unlike
+ *  sit, the drop IS proportion-dependent — the constraint runs through
+ *  the figure's own thigh — so kid lengths scale by the sit ratio. */
+export interface KneelBody { by: number; hipY: number; thigh: number; shin: number }
+export function solveKneelBody(kid = false): KneelBody {
+  const scale = kid ? KID_LEG_TOTAL / (SIT_THIGH + SIT_SHIN) : 1;
+  const thigh = SIT_THIGH * scale, shin = SIT_SHIN * scale;
+  const hipY = GEO.feetY - thigh;
+  return { by: kneelBodyDrop(kid), hipY, thigh, shin };
+}
+
 // ---------- the drawing ----------
 export function drawToon(g: CanvasRenderingContext2D, look: ToonLook = {}, st: ToonState = {}): Hands {
   return drawToonLayer(g, look, st, 'full');
@@ -189,41 +329,149 @@ export function drawToon(g: CanvasRenderingContext2D, look: ToonLook = {}, st: T
  */
 export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, st: ToonState = {}, layer: 'full' | 'nohead' | 'headonly'): Hands {
   const L: ResolvedLook = { body: '#E8734A', head: '#F7F7FA', hat: 'none', neck: 'none', pattern: 'plain', extra: [], ...look };
-  const S: ResolvedState = { mood: 'neutral', look: [0, 0], blink: 0, talk: 0, armL: [8, 6], armR: [8, 6], legs: 'stand', phase: 0, lean: 0, bob: 0, squash: 0, ...st, headTilt: st.headTilt ?? 0, headTurn: st.headTurn ?? 0, camPitch: st.camPitch ?? 0 };
+  const S: ResolvedState = { mood: 'neutral', look: [0, 0], blink: 0, talk: 0, armL: [...REST_ARM], armR: [...REST_ARM], legs: 'stand', phase: 0, lean: 0, bob: 0, squash: 0, ...st, headTilt: st.headTilt ?? 0, headTurn: st.headTurn ?? 0, camPitch: st.camPitch ?? 0, tailA: st.tailA ?? 0, earA: st.earA ?? 0, wingA: st.wingA ?? 0, browLift: st.browLift ?? 0, browTilt: st.browTilt ?? 0 };
   g.save();
   g.lineCap = 'round'; g.lineJoin = 'round';
-  if (S.flip) { g.translate(512, 0); g.scale(-1, 1); }
+  if (S.flip) { g.translate(GEO.stage.w, 0); g.scale(-1, 1); }
   // whole-body lean pivots at the feet
-  g.translate(256, 1000); g.rotate((S.lean || 0) * R2D); g.translate(-256, -1000);
+  g.translate(GEO.centreX, GEO.feetY); g.rotate((S.lean || 0) * R2D); g.translate(-GEO.centreX, -GEO.feetY);
   const sit = S.legs === 'sit', jump = S.legs === 'jump';
-  const sitS = S.sitDrop ?? 220.2;   // implied hip height at the default seat: hipY = 574 + 0.98*210 = 779.8, feet 1000 -> 220.2
-  const by = (sit ? (426 - sitS) / 0.98 : 0) + (L.kid ? 190 : 0) + (S.bob || 0) + (jump ? -60 : 0);       // how far the upper body drops (kids: short legs); (426 - 220.2)/0.98 = 210 exactly at the default seat
+  const sitS = S.sitDrop ?? GEO.defaultSitDrop;   // seat height in stage units above the feet line (rig.ts defaultSitDrop)
+  // v6 FIX-SIT: when seated, the body drop comes from the seat-contact solver (body bottom ON
+  // the seat surface) and the kid leg term is folded into it — a seated hip is at the seat
+  // whatever the leg length; the legs solve separately in the leg painter below. Standing
+  // (and every other legs mode) keeps the exact pre-v6 terms.
+  const sitBody = sit ? solveSitBody(sitS, !!L.kid) : null;
+  // kneel: the painter owns the settled drop the same way (solveKneelBody,
+  // scaled by kneelDepth) — clips carry only the descent + a settle ring.
+  const kneelBody = S.legs === 'kneel' ? solveKneelBody(!!L.kid) : null;
+  const by = (sitBody ? sitBody.by : kneelBody ? kneelBody.by * (S.kneelDepth ?? 1) : (L.kid ? GEO.kidDrop : 0)) + (S.bob || 0) + (jump ? -GEO.jumpLift : 0);
   // body box
-  const bx = 256, top = 330 + by, bot = 600 + by * 0.98, bw = 92;     // half width at the hips
-  const hipY = bot - 26;
+  const bx = GEO.centreX, top = GEO.bodyTop + by, bot = GEO.bodyBot + by * 0.98, bw = GEO.bodyHalfW;     // half width at the hips
+  const hipY = bot - (GEO.bodyBot - GEO.hipY);
   // head geometry (drawn later by drawHeadPart; the neck pivot drops with the body exactly like hy)
-  const hx = 256, hy = 178 + by * 0.99, r = 138, pivotY = 318 + by * 0.99;
+  const hx = GEO.centreX, hy = GEO.headCentreY + by * 0.99, r = GEO.headR, pivotY = GEO.headPivotY + by * 0.99;
   if (layer === 'headonly') { drawHeadPart(g, L, S, hx, hy, r, pivotY); g.restore(); return {}; }
 
+  // ---- appendage: tail (behind legs and body) — v6 seam b (Phase 1 spike
+  // painter, landed; Agent 14's channels). A chain of segments from the hip;
+  // angles are ABSOLUTE (0 = straight down, + toward +x). With state
+  // tailSegs the painter takes those angles directly (segment lengths from
+  // the look's tailLens, else the spike's [54, 50, 44] pattern); without
+  // them it falls back to the spike's scalar family — baseA = 0.85 + tailA,
+  // a_k = baseA + k·0.24 + tailA·0.45·k over [54, 50, 44] — so spike-era
+  // staging renders identically. Drawn before the legs: the tail passes
+  // BEHIND them (p1-GATE §4c).
+  if (L.tail) {
+    const segs = S.tailSegs;
+    const n = segs ? segs.length : 3;
+    const lens: number[] = [];
+    for (let k = 0; k < n; k++) lens.push(L.tailLens?.[k] ?? (k < 3 ? [54, 50, 44][k] : Math.max(16, 44 - 6 * (k - 2))));
+    let px = bx + 24, py = hipY - 4;
+    const pts: Array<[number, number]> = [[px, py]];
+    for (let k = 0; k < n; k++) {
+      const a = segs ? segs[k] : (0.85 + S.tailA) + k * 0.24 + S.tailA * 0.45 * k;
+      px += Math.sin(a) * lens[k]; py += Math.cos(a) * lens[k];
+      pts.push([px, py]);
+    }
+    for (let pass = 0; pass < 2; pass++) for (let k = 0; k < n; k++) {
+      const w = k < 3 ? [34, 28, 20][k] : Math.max(12, 20 - 6 * (k - 2));
+      g.strokeStyle = pass === 0 ? INK : (k === n - 1 ? '#F7F1E3' : (L.tailCol || L.body));
+      g.lineWidth = w + (pass === 0 ? 9 : 0);
+      g.beginPath(); g.moveTo(pts[k][0], pts[k][1]); g.lineTo(pts[k + 1][0], pts[k + 1][1]); g.stroke();
+    }
+  }
+
+  // ---- appendage: scarf streamer (behind the body) — v6 seam b. A chain
+  // from the neck flowing on state scarfSegs (scarfWave's absolute angles;
+  // rest 0.15 when the channel is absent). The neck WRAP itself is the
+  // neck: 'scarf' neckwear; this is the loose end that answers the wind.
+  if (L.scarf) {
+    const segs = S.scarfSegs;
+    const n = segs ? segs.length : 4;
+    let px = bx + 26, py = top + 34;
+    const pts: Array<[number, number]> = [[px, py]];
+    for (let k = 0; k < n; k++) {
+      const a = segs ? segs[k] : 0.15;
+      px += Math.sin(a) * 30; py += Math.cos(a) * 30;
+      pts.push([px, py]);
+    }
+    const col = L.scarfCol || L.neckCol || '#D8343F';
+    for (let pass = 0; pass < 2; pass++) for (let k = 0; k < n; k++) {
+      const w = Math.max(10, 24 - 4 * k);
+      g.strokeStyle = pass === 0 ? INK : col;
+      g.lineWidth = w + (pass === 0 ? 8 : 0);
+      g.beginPath(); g.moveTo(pts[k][0], pts[k][1]); g.lineTo(pts[k + 1][0], pts[k + 1][1]); g.stroke();
+    }
+  }
+
   // ---- legs (behind the body) ----
-  g.strokeStyle = INK; g.lineWidth = 15;
+  g.strokeStyle = INK; g.lineWidth = GEO.legWidth;
   const leg = (sx: number, side: number) => {
     let kx: number, ky: number, fx: number, fy: number;
-    if (sit) {                                           // thighs come toward us (short), shins hang down; feet dangle above the floor on a high seat, plant on a low one
-      const kx2 = sx + side * 30, ky2 = hipY + 44; fx = sx + side * 34; fy = Math.min(1000, hipY + 220.2);
+    if (sit && sitBody) {                                // seat-contact solve (v6 FIX-SIT): thigh angles so the foot plants whenever the floor is reachable; past reach the legs dangle with pointed feet
+      const sol = solveSitLegs(hipY, sitBody.thigh, sitBody.shin);
+      const kx2 = sx + side * (30 + 6 * Math.cos(sol.thighDeg * R2D)), ky2 = hipY + sol.kneeDy;
+      fx = sx + side * (34 + sitBody.shin * Math.sin(sol.shinDeg * R2D) * 0.22); fy = hipY + sol.footDy;
       g.beginPath(); g.moveTo(sx, hipY); g.lineTo(kx2, ky2); g.lineTo(fx, fy); g.stroke();
-      g.fillStyle = INK; g.beginPath(); g.ellipse(fx + side * 10, fy - 4, 20, 10, 0, 0, Math.PI * 2); g.fill(); return;
+      const k = sol.footTiltDeg / 62;                    // 0 = flat planted foot (the legacy ellipse, unchanged), 1 = pointed dangle
+      g.fillStyle = INK; g.beginPath();
+      if (k > 0) { g.save(); g.translate(fx + side * (10 - 6 * k), fy - 4 + 10 * k); g.rotate(side * sol.footTiltDeg * R2D); g.ellipse(0, 0, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+      else { g.ellipse(fx + side * 10, fy - 4, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); }
+      return;
+    }
+    else if (S.legs === 'kneel' && kneelBody) {
+      // v6 Agent 07 (seam e): one knee on the floor, the other leg planted.
+      // The body drop was applied via `by` above (solveKneelBody ×
+      // kneelDepth); hipY here is already the kneeling hip. The PLANTED leg
+      // is the sit branch's drawing verbatim with kneel lengths (the sit
+      // solver from this hip — foot plants, or dangles past reach). The
+      // KNEELING leg: knee straight down to the floor line, shin trailing
+      // back along the floor from the knee (frontal idiom: the tucked foot
+      // drawn as the flat legacy ellipse at the trail's end). At partial
+      // depth the knee hovers on the interpolated span — a dip, not a
+      // contact; exact at depth 1.
+      const kd = S.kneelDepth ?? 1, ks = S.kneelSide ?? -1;
+      if (side === ks) {
+        const kx2 = sx - ks * 20 * kd, ky2 = hipY + (GEO.feetY - hipY) * kd;
+        fx = kx2 - kneelBody.shin * 0.9 * kd; fy = ky2 - 4 * kd; // the tucked foot trails BACKWARD (−x) on either side
+        g.beginPath(); g.moveTo(sx, hipY); g.lineTo(kx2, ky2); g.lineTo(fx, fy); g.stroke();
+        g.fillStyle = INK; g.beginPath(); g.ellipse(fx - 6, fy, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill();
+        return;
+      }
+      const sol = solveSitLegs(hipY, kneelBody.thigh, kneelBody.shin);
+      const kx2 = sx + side * (30 + 6 * Math.cos(sol.thighDeg * R2D)), ky2 = hipY + sol.kneeDy;
+      fx = sx + side * (34 + kneelBody.shin * Math.sin(sol.shinDeg * R2D) * 0.22); fy = hipY + sol.footDy;
+      g.beginPath(); g.moveTo(sx, hipY); g.lineTo(kx2, ky2); g.lineTo(fx, fy); g.stroke();
+      const k = sol.footTiltDeg / 62;
+      g.fillStyle = INK; g.beginPath();
+      if (k > 0) { g.save(); g.translate(fx + side * (10 - 6 * k), fy - 4 + 10 * k); g.rotate(side * sol.footTiltDeg * R2D); g.ellipse(0, 0, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+      else { g.ellipse(fx + side * 10, fy - 4, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); }
+      return;
     }
     else if (S.legs === 'walk' || S.legs === 'run') {
-      const amp = S.legs === 'run' ? 1.0 : 0.55, a = Math.sin(S.phase + (side > 0 ? Math.PI : 0)) * amp;
-      const lift = Math.max(0, -Math.cos(S.phase + (side > 0 ? Math.PI : 0))) * (S.legs === 'run' ? 70 : 34);
-      kx = sx + a * 22 + side * 6; ky = hipY + 200 - lift * 0.6; fx = sx + a * 34 + side * 8; fy = 1000 - lift;
+      const ph = S.phase + (side > 0 ? Math.PI : 0);
+      const lift = Math.max(0, -Math.cos(ph)) * (S.legs === 'run' ? GEO.runLift : GEO.walkLift);
+      if (S.strideU != null && S.strideU > 0) {
+        // stance-linear profile (v6 Agent 07, seam a): with a stride known,
+        // the foot's sweep is gaitSweep's linear-through-contact profile —
+        // the planted foot's world velocity is ~0 through contact at ANY
+        // stride (pre-v6 sinusoid: 306 units of stance drift at production
+        // stride; Agent 11's filed fix, p2-11.md). The knee keeps the
+        // legacy 22:34 ratio to the foot. Lift is unchanged (cos-based,
+        // even under the FIX-WALK sign law, so contact timing is shared).
+        const sweep = gaitSweep(-ph) * (S.strideU / 2);
+        kx = sx + sweep * (22 / 34) + side * 6; ky = hipY + 200 - lift * 0.6; fx = sx + sweep + side * 8; fy = GEO.feetY - lift;
+      } else {
+        const amp = S.legs === 'run' ? GEO.runAmp : GEO.walkAmp, a = Math.sin(ph) * amp;
+        kx = sx + a * 22 + side * 6; ky = hipY + 200 - lift * 0.6; fx = sx + a * 34 + side * 8; fy = GEO.feetY - lift;
+      }
     } else if (jump) { kx = sx + side * 40; ky = hipY + 170; fx = sx + side * 18; fy = 940; }
-    else { kx = sx + side * 4; ky = hipY + 210; fx = sx + side * 10; fy = 1000; }
+    else { kx = sx + side * 4; ky = hipY + DEFAULT_RIG.proportions.thigh; fx = sx + side * 10; fy = GEO.feetY; }
     g.beginPath(); g.moveTo(sx, hipY); g.quadraticCurveTo(kx, ky, fx, fy); g.stroke();
-    g.fillStyle = INK; g.beginPath(); g.ellipse(fx + side * 10, fy - 4, 20, 10, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.ellipse(fx + side * 10, fy - 4, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill();
   };
-  leg(bx - 42, -1); leg(bx + 42, 1);
+  leg(bx + RIG_JOINTS.hipL.anchor!.dx, -1); leg(bx + RIG_JOINTS.hipR.anchor!.dx, 1);
 
   // ---- body (a bean) ----
   const body = new Path2D();
@@ -243,18 +491,36 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
   g.strokeStyle = INK; g.lineWidth = LW; g.stroke(body);
   drawNeckwear(g, L, bx, top);
 
+  // ---- appendage: wing (over the body, under the arms) — v6 seam b
+  // (Phase 1 spike painter, landed). Rotates on state wingA; 0 = folded.
+  if (L.wing) {
+    g.save(); g.translate(bx + 46, top + 96); g.rotate(0.5 + S.wingA);
+    g.fillStyle = L.body; g.strokeStyle = INK; g.lineWidth = 7;
+    g.beginPath(); g.ellipse(40, 14, 58, 23, 0.35, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = shadeOf(L.body, 0.75); g.lineWidth = 4;
+    [-8, 6, 20].forEach((dy) => { g.beginPath(); g.moveTo(6, dy); g.quadraticCurveTo(44, dy + 8, 82, dy + 16); g.stroke(); });
+    g.restore();
+  }
+
   // ---- arms (in front of the body) ----
   const hands: Hands = {};
   const arm = (side: number, [a, e]: [number, number], hold: PropFn | null | undefined) => {
-    const sx = bx + side * 66, sy = top + 46;
-    const u = 118, lo = 112;
+    // Shoulder x consumes the rig joint anchor dx (±66). Shoulder y stays the
+    // painter's own top + 46: rig.ts restates the same point as +58 from the
+    // neck pivot AT REST, but the painter anchors to the body box (by-rate 1.0)
+    // while the pivot drops at 0.99 — consuming the pivot form would move
+    // shoulders by 0.01·by on every non-rest frame. The basis is the painter's;
+    // the restated dy is a rest-frame identity, recorded here so nobody
+    // "fixes" it into a pixel change.
+    const sx = bx + (side < 0 ? RIG_JOINTS.shoulderL.anchor!.dx : RIG_JOINTS.shoulderR.anchor!.dx), sy = top + 46;
+    const u = DEFAULT_RIG.proportions.upperArm, lo = DEFAULT_RIG.proportions.foreArm;
     const a1 = a * R2D, a2 = (a + e) * R2D;
     const ex = sx + side * Math.sin(a1) * u, ey = sy + Math.cos(a1) * u;
     const hx = ex + side * Math.sin(a2) * lo, hy = ey + Math.cos(a2) * lo;
-    g.strokeStyle = INK; g.lineWidth = 14;
+    g.strokeStyle = INK; g.lineWidth = GEO.armWidth;
     g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(ex, ey, hx, hy); g.stroke();
     if (hold) { g.save(); hold(g, hx, hy, side * (a + e) * R2D, side); g.restore(); }
-    g.fillStyle = INK; g.beginPath(); g.ellipse(hx, hy, 15, 17, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.ellipse(hx, hy, GEO.handRx, GEO.handRy, 0, 0, Math.PI * 2); g.fill();
     hands[side < 0 ? 'L' : 'R'] = [hx, hy];
   };
   arm(-1, S.armL, S.holdL); arm(1, S.armR, S.holdR);
@@ -278,8 +544,50 @@ function drawHeadPart(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedS
   const turn = S.headTurn || 0;
   const rp = r * (1 + 0.04 * (S.camPitch || 0));
   const fx = hx + turn * 30;
-  g.save(); g.translate(256, pivotY); g.rotate((S.headTilt || 0) * R2D); g.translate(-256, -pivotY);
-  g.save(); g.translate(hx, hy); g.scale(1 + (S.squash || 0) * -0.3, 1 + (S.squash || 0)); g.translate(-hx, -hy);
+  g.save(); g.translate(GEO.centreX, pivotY); g.rotate((S.headTilt || 0) * R2D); g.translate(-GEO.centreX, -pivotY);
+  // Squash (v6 Agent 07, seam d): the head's scale pair is mechanics.ts's
+  // EXACT volume-preserving factors (scaleX · scaleY = 1) instead of the
+  // pre-v6 approximation scaleX = 1 − 0.3·squash, which leaked area on
+  // every squash beat (at squash −0.35: 1.105 vs the exact 1.538 — a
+  // landing that barely widened). squashStretchFactors also clamps the
+  // vertical scale to mechanics' sanctioned [0.55, 1.65] envelope; states
+  // beyond it were never mechanics-legal. At squash 0 the pair is (1, 1)
+  // — the identity — so unsquashed frames are untouched.
+  const sqF = squashStretchFactors(1 + (S.squash || 0));
+  g.save(); g.translate(hx, hy); g.scale(sqF.scaleX, sqF.scaleY); g.translate(-hx, -hy);
+  // ---- appendages on the head (behind the head disc, so the bases tuck
+  // under it) — v6 seam b. Fox ears: the Phase 1 spike painter, plus
+  // per-ear offsets (earAL/earAR win over earA per side, p2-14 §10.2).
+  if (L.ears === 'fox') {
+    [-1, 1].forEach((s) => {
+      const exx = hx + s * rp * 0.52, eyy = hy - rp * 0.74;
+      const ea = (s < 0 ? S.earAL : S.earAR) ?? S.earA;
+      g.save(); g.translate(exx, eyy); g.rotate(s * 0.16 + ea);
+      g.fillStyle = L.body; g.strokeStyle = INK; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(-28, 8); g.lineTo(0, -88); g.lineTo(28, 8); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#F7F1E3'; g.beginPath(); g.moveTo(-14, 2); g.lineTo(0, -52); g.lineTo(14, 2); g.closePath(); g.fill();
+      g.restore();
+    });
+  }
+  // Hair: strands rooted along the head's top arc, each hanging on its
+  // hairSegs angle (0 = straight down the head's frame — hairSway's
+  // convention); two-pass strokes (ink under, colour over) in the tail's
+  // idiom. Without the channel the strands hang at rest. The disc covers
+  // the roots; the falls frame the face at the sides.
+  if (L.hair) {
+    const segs = S.hairSegs;
+    const n = segs ? segs.length : 6;
+    const col = L.hairCol || '#6B4A3A';
+    for (let pass = 0; pass < 2; pass++) for (let k = 0; k < n; k++) {
+      const arcA = n > 1 ? -1.0 + (2.0 * k) / (n - 1) : 0;
+      const rx0 = hx + Math.sin(arcA) * rp * 0.98, ry0 = hy - Math.cos(arcA) * rp * 0.95;
+      const a = segs ? segs[k] : 0;
+      const tx = rx0 + Math.sin(a) * 74, ty = ry0 + Math.cos(a) * 74;
+      const cx = rx0 + Math.sin(a) * 36 + Math.cos(arcA) * 7, cy = ry0 + Math.cos(a) * 36;
+      g.strokeStyle = pass === 0 ? INK : col; g.lineWidth = pass === 0 ? 17 : 11;
+      g.beginPath(); g.moveTo(rx0, ry0); g.quadraticCurveTo(cx, cy, tx, ty); g.stroke();
+    }
+  }
   if (L.hat === 'bun') { g.fillStyle = L.hatCol || '#6B4A3A'; g.beginPath(); g.arc(hx + 10 + turn * 18, hy - rp - 8, 46, 0, Math.PI * 2); g.fill(); g.strokeStyle = INK; g.lineWidth = LW; g.stroke(); }
   const head = new Path2D(); head.ellipse(hx, hy, rp, rp * 0.97, 0, 0, Math.PI * 2);
   g.fillStyle = L.head; g.fill(head);
@@ -394,6 +702,10 @@ function drawFace(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedState
     if ((m === 'smug' || m === 'sly') && s > 0) { lift = 16; tilt = -4; }
     if (m === 'suspicious' && s < 0) { lift = 18; tilt = -6; }   // one brow cocked up
     if (m === 'puzzled') { if (s < 0) { lift = 16; tilt = -2; } else { lift = -2; tilt = 8; } }   // one brow up, one brow down — the whole read
+    // v6 brow channels (Agent 07 seam c): offsets ride AFTER the mood's own
+    // brow (incl. its per-side overrides), so asymmetry survives and the
+    // offset is mood-independent — at 0/0 this is the pre-v6 arithmetic.
+    lift += S.browLift; tilt += S.browTilt * s;
     const y = ey - 44 - lift;
     g.beginPath(); g.moveTo(fx + s * (ex - 26), y + tilt * 0.5); g.quadraticCurveTo(fx + s * ex, y - 7, fx + s * (ex + 26), y - tilt * 0.5);
     g.stroke();
@@ -555,7 +867,7 @@ export class Toon {
   private _attQ = new THREE.Quaternion(); private _attOff = new THREE.Vector3(); private _attW = new THREE.Vector3();
   private _envC = new THREE.Color(); private _envFog = new THREE.Color();
   /** height = metres from feet to the top of the head (≈1.75); res = canvas scale (2 = 2560x2816, canvas is 1280x1408 logical — see STAGE) */
-  constructor(look: ToonLook = {}, { height = 1.75, res = 2, castShadow = true, perspective = false, multiPlane = false, envMatch = false }: ToonOptions = {}) {
+  constructor(look: ToonLook = {}, { height = GEO.heightDefaultM, res = 2, castShadow = true, perspective = false, multiPlane = false, envMatch = false }: ToonOptions = {}) {
     this.look = look; this.res = res;
     this.perspective = perspective; this.multiPlane = multiPlane; this.envMatch = envMatch;
     this.headCanvas = null; this.headG = null; this.headTex = null; this.headMesh = null; this.headPivot = null;
@@ -566,7 +878,7 @@ export class Toon {
     OVERFLOW_CANVASES.push({ canvas: this.canvas, res, label: this.name, pose: () => this.poseSummary() });
     this.g = this.canvas.getContext('2d')!;
     this.tex = new THREE.CanvasTexture(this.canvas); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
-    const H = height / 0.96;                                   // the head top sits ~4% below the stage top
+    const H = height / GEO.heightDivisor;                      // the head top sits ~4% below the stage top
     // Plane: same unit scale as before (H/1024 m per logical unit, both axes) and the same feet anchor,
     // now spanning the full 1280x1408 canvas: width 1280 units = 1.25H, height 1408 units = 1.375H.
     // Centre derivation: canvas row 1256 (feet) must sit at world 0 and the plane centre is canvas

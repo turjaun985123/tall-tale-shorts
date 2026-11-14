@@ -70,3 +70,18 @@ Ten presets — `dawn, noon, golden, dusk, night, storm, fog` (v4) +
 **advisory** (the shot feeds it into its own `E.render` look), and a
 preset may carry optional scene `fills` (v5) that `applyAtmosphere`
 applies when present — v4-style rigs without `fills` render identically.
+
+## v6 sets, props and held items (integration roster)
+
+- **Sets** (`core/world2.ts`): `forest` (seeded tree line, brush and a
+  log seat), `pondBank` (bank, reeds and still water staging).
+- **3D props** (`core/world2.ts`): `treeLine`, `underbrush`, `fallenLog`,
+  `mushroomCluster`, `fern`, `ferns`, `steppingStones`, `pathStones`,
+  `reeds`, `windowShaft`, `bookshelfWall`, `rug`, `fireplace`,
+  `railFence`, `fenceRun`, `gate`, `trailMarker`.
+- **Held props** (`core/props2.ts`, all reaches measured ≤ 200 units):
+  `nest`, `bandage`, `dropper`, `splint`, `berrySprig` — the Finn/Pip
+  care kit.
+- **Held** (`core/butterfly.ts`): `butterfly` — the painted butterfly
+  (~110-unit disc at size 1), drawn by `drawButterfly` and registered as
+  a held painter so staging tools can measure it like any other prop.

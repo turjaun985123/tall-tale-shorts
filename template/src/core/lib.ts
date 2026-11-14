@@ -24,6 +24,39 @@ export const eio = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t
 export const eob = (t: number) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
 export const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 export const TAU = Math.PI * 2;
+/** the body-drop (`by`) contribution of sitting at seat height `sitDrop` (stage units above
+ *  the feet line), from toon.ts's seat-contact solver (v6 FIX-SIT): puts the seated body
+ *  bottom exactly ON the seat surface. Lives here (dependency-free) because BOTH toon.ts
+ *  (the painter) and moves.ts (sitDown/standUp's crouch) must use the identical value —
+ *  that identity is what makes the legs-cut frame pop-free. */
+export const sitBodyDrop = (sitDrop: number): number => (400 - sitDrop) / 0.98;
+/** the body-drop (`by`) contribution of a full kneel (v6 Agent 07, seam e):
+ *  the kneeling knee fixes the hip one thigh-length above the floor —
+ *  hipY = 1000 − thigh, and by = (hipY − 574)/0.98 = (426 − thigh)/0.98
+ *  (adult thigh 210 → 220.41; kid thigh scales by the FIX-SIT leg ratio
+ *  239.8/426 → 314.06). Lives here beside sitBodyDrop for the same reason:
+ *  toon.ts's solveKneelBody and moves.ts's kneelClip descent must use the
+ *  identical value or the legs-cut frame pops. */
+export const kneelBodyDrop = (kid = false): number => (426 - 210 * (kid ? 239.8 / 426 : 1)) / 0.98;
+/** gaitSweep(theta) — the stance-linear foot-sweep factor of the v6 foot-lock
+ *  profile (Agent 07, findings6/p7-07.md seam a), in units of HALF the stride:
+ *  +1 = foot planted a half-stride AHEAD of the hip, −1 = a half-stride
+ *  BEHIND at toe-off, 0 = under the hip. `theta` is the travel-increasing
+ *  cycle angle (theta = −phase under the FIX-WALK sign law: phase decreases
+ *  as distance grows). Contact is the half-cycle |wrap(theta)| ≤ π/2 — the
+ *  same half where the painter's lift is 0 — and there the factor is LINEAR
+ *  in theta, so a foot placed by it travels at exactly the body's speed in
+ *  the opposite direction: its world velocity through contact is 0 at ANY
+ *  stride (the pre-v6 sinusoidal profile could only cancel at one native
+ *  stride and still wobbled ±0.211·A there). The flight half returns the
+ *  foot on −sin(theta) (continuous at both boundaries, ±1 at the contact
+ *  edges, 0 at mid-flight). Lives here (dependency-free) because BOTH
+ *  toon.ts (the leg painter) and locomotion.ts (footOffsetX, the drift
+ *  measurement transcription) must evaluate the IDENTICAL profile. */
+export const gaitSweep = (theta: number): number => {
+  const tw = Math.atan2(Math.sin(theta), Math.cos(theta));
+  return Math.abs(tw) <= Math.PI / 2 ? -tw / (Math.PI / 2) : -Math.sin(theta);
+};
 
 // ---------- primitives ----------
 export function rr(x: number, y: number, w: number, h: number, r: number) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }

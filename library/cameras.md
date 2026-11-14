@@ -31,8 +31,9 @@ Helpers under the catalog: `anchored(t, wordAt, dur = 0.3, curve = snap)`
 figure's face height, for `cutIn`), and `ShotLook.roll` (degrees; the
 dutch mechanism — `shoot()` applies it to the camera).
 
-All twelve are also registered in `library/index.json` (kind `shot`) with
-copy-paste snippets.
+All twelve are registered in `library/index.json` (kind `shot`) with
+copy-paste snippets — the index holds a 13th `shot` entry, `anchored`,
+the helper the catalog shots are built on.
 
 ## The distance rule (learn this before blocking a single shot)
 
@@ -113,3 +114,17 @@ frame height, plus caption-zone / safe-area warnings and a thirds
 advisory — all summarised in the `COMPOSITION:` line. These are
 WARN/ADVISORY only, never part of the CHECK verdict; framing *judgement*
 remains a sheet review duty (qa-gates Gate 3).
+
+## v6 camera clips (`core/cinema.ts`, CamClipDef system)
+
+The registered shot-kind camera clips: `pushIn`, `pullOut`, `tiltReveal`,
+`arcMove`, `panFollow`, `handheld`, `whipPanMove`, `rackFocus` (the real
+BokehPass focus channel, not a blur fake), `focusPullScale`,
+`attentionCue`, `planMatchCut`. Each is data: a from/to pose pair, a
+duration and the house move curve — compose them per shot, never hand-roll
+a camera path. From `core/motion.ts`, the `trackAhead` rig leads a moving
+subject (camera holds the subject's frame position while the world
+streams past); its sibling rigs `crane`, `dollyZoom` and `orbit` are
+registered as shots too. The distance rule above is `distForHeight`'s
+derivation — at fov 36 a 10 m subject at 0.55 frame height sits 27.98 m
+out; when in doubt, compute, don't guess.

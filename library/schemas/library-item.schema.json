@@ -1,0 +1,331 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": true,
+  "definitions": {
+    "catalog": {
+      "additionalProperties": false,
+      "description": "The whole library/index.json file: a version marker plus the item list. The v1->v2 file conversion is exactly the version bump 1 -> 2 — no entry rewrites, no id changes, no preview renames. Per-item schemaVersion fields are deliberately NOT used; this top-level marker is the single version truth.",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#"
+          },
+          "type": "array"
+        },
+        "version": {
+          "enum": [
+            1,
+            2
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "items"
+      ],
+      "type": "object"
+    },
+    "param": {
+      "additionalProperties": false,
+      "description": "One documented parameter of the item's real signature. `name` must literally appear in the item's `call` string or in the signature of `id` in `file` (library_check enforces this — an invented parameter fails). In ClipDef/RecipeDef data the same surface is a record keyed by name with `def`; here `default` is the same fact in catalog form.",
+      "properties": {
+        "default": {
+          "description": "Default value (any JSON value; match the code default)."
+        },
+        "desc": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "range": {
+          "description": "[min, max] for numeric params.",
+          "items": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": {
+          "enum": [
+            "number",
+            "string",
+            "boolean",
+            "enum",
+            "vec3",
+            "object"
+          ],
+          "type": "string"
+        },
+        "unit": {
+          "description": "e.g. 'm', 's', 'deg'.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "default"
+      ],
+      "type": "object"
+    },
+    "ref": {
+      "description": "A catalog reference in 'kind:id' form; must resolve to a catalog item.",
+      "pattern": "^[a-z][a-z0-9]*:[^:\\s]+$",
+      "type": "string"
+    },
+    "timing": {
+      "additionalProperties": false,
+      "description": "The item's time semantics (replaces Agent 01's scalar duration/'loop' sketch: mode 'loop' + seconds null = an unbounded loop; mode 'track'/'oneshot' + seconds = a fixed-length behaviour; mode 'state' = a held state whose duration is the shot's choice).",
+      "properties": {
+        "loop": {
+          "description": "true requires mode 'loop' or 'track'.",
+          "type": "boolean"
+        },
+        "mode": {
+          "enum": [
+            "state",
+            "track",
+            "oneshot",
+            "loop"
+          ],
+          "type": "string"
+        },
+        "seconds": {
+          "description": "Fixed duration in seconds when the item has one, else null.",
+          "exclusiveMinimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    }
+  },
+  "description": "One entry of library/index.json, schema v2 (Agent 03 §2.1, reconciled with Agent 01 §4.8 and Agent 04 §2). All v1 fields are required and unchanged; every v2 field is optional on legacy items (since < 6.0) and phases in for new items: for since >= 6.0, `category` and `timing` are required, and `params` is required when the item's signature has parameters (enforced by scripts/library_check.py, not by this schema alone). A v2 catalog whose items carry zero v2 fields is valid.",
+  "properties": {
+    "call": {
+      "description": "The signature / invocation shape, e.g. 'walkPhase(distance, stride = 0.62)'.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "captionSafe": {
+      "description": "What this item means for the caption zone / legibility — the honest constraint.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "category": {
+      "description": "The v6 logical taxonomy (brief §4) as DATA — discovery's axis. `kind` stays the machine key the existence check greps by; the two are deliberately separate fields.",
+      "enum": [
+        "character",
+        "rig",
+        "pose",
+        "clip",
+        "locomotion",
+        "transition",
+        "gesture",
+        "acting",
+        "facial",
+        "secondary",
+        "env-animation",
+        "prop",
+        "interaction",
+        "camera",
+        "lighting",
+        "atmosphere",
+        "set",
+        "sfx",
+        "music",
+        "recipe",
+        "tool",
+        "body-mechanics",
+        "action",
+        "movement",
+        "physics",
+        "dialogue",
+        "audio",
+        "qa"
+      ],
+      "type": "string"
+    },
+    "composesWith": {
+      "description": "Catalog relations: items this item is designed to compose with (Agent 04). Every ref must resolve.",
+      "items": {
+        "$ref": "#/definitions/ref"
+      },
+      "type": "array"
+    },
+    "depends": {
+      "description": "Hard dependencies on other catalog items ('kind:id' refs). Every ref must resolve, self-dependency is an error, and the depends graph must be acyclic. (Named `depends`, Agent 03's term — Agent 01's draft called this `dependsOn`.)",
+      "items": {
+        "$ref": "#/definitions/ref"
+      },
+      "type": "array"
+    },
+    "deprecated": {
+      "description": "null, or '<version> — use <kind:id>' naming the replacement, e.g. '6.0 — use motion:walkCycle'.",
+      "pattern": "^\\d+\\.\\d+",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "file": {
+      "description": "Skill-relative path of the file the check greps for `id`.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "description": "The exact code name (export, record key, PROPS key, cue name or tool stem). Unique within a kind.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "kind": {
+      "description": "The machine key: selects the checker's existence idiom. New kinds are added here only when the owning agent's code lands — the checker grows an existence idiom in the same patch. v6 integration landed clip, character, doc, recipe, example (the Phase 2-4 seats' kinds); rig/transition/secondary/hat/neck/extra remain unadded — no catalog kind exists for them yet.",
+      "enum": [
+        "set",
+        "atmosphere",
+        "pose",
+        "mood",
+        "held",
+        "prop3d",
+        "sfx",
+        "music",
+        "tool",
+        "shot",
+        "look",
+        "motion",
+        "clip",
+        "character",
+        "doc",
+        "recipe",
+        "example"
+      ],
+      "type": "string"
+    },
+    "name": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "optIn": {
+      "description": "true = an extra you switch on deliberately; false = standard kit, used by name.",
+      "type": "boolean"
+    },
+    "optInSwitch": {
+      "description": "The exact enabling switch/field, verbatim — the informative string form the in-code LibraryItemMeta carries (e.g. \"mood: 'puzzled'\"). Optional companion to the boolean `optIn`.",
+      "type": "string"
+    },
+    "params": {
+      "items": {
+        "$ref": "#/definitions/param"
+      },
+      "type": "array"
+    },
+    "preview": {
+      "description": "Always the conventional path 'library/previews/<kind>-<id>.jpg'; a real file for visual kinds, a conventional name only for exempt kinds (sfx, music, tool, doc, recipe, example).",
+      "minLength": 1,
+      "type": "string"
+    },
+    "previewClip": {
+      "description": "Path to an animated preview — a real video-mode render of the item (never placeholder art). Recorded only when the file exists.",
+      "type": "string"
+    },
+    "previewSheet": {
+      "description": "Path to a keyframe contact-sheet preview for animated items (start / anticipation / action / contact / follow-through / final).",
+      "type": "string"
+    },
+    "provides": {
+      "description": "Capability tokens this item gives its user (a character provides its appendages; a set provides its staging). Same vocabulary as `requires`.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "requires": {
+      "description": "Capability tokens the item needs (e.g. 'grip', 'ground-plane', 'words-timing'). A token is a vocabulary base, optionally with a ':variant' suffix ('ears:fox'); bases are validated against the capability vocabulary in LIBRARY.md.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "rigs": {
+      "description": "Rig registry tokens this item works on. Registry (LIBRARY.md): 'toon' plus the look variants 'toon:kid', 'toon:adult', 'toon:tall', 'toon:elder', 'toon:stocky'; Agents 06/07 extend it as real rigs land.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "rootMotion": {
+      "description": "Who supplies root displacement: 'none' (no root motion concept), 'inplace' (cyclic/in-place; shot code moves the root), 'external' (the item itself generates root motion). Poses/moods/looks may not claim 'external'.",
+      "enum": [
+        "none",
+        "inplace",
+        "external"
+      ],
+      "type": "string"
+    },
+    "since": {
+      "description": "Skill version that first shipped the item ('4.0' / '5.0' / '6.0'...).",
+      "minLength": 1,
+      "type": "string"
+    },
+    "snippet": {
+      "description": "A copy-pasteable usage line in the template's own idiom.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "tags": {
+      "description": "Semantic tags / synonyms for discovery (Agent 04): e.g. 'forest' on a meadow+trees answer. Free-form in v2; a controlled vocabulary is Agent 04's Phase 5 work.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "tests": {
+      "description": "Test references covering this item — each must resolve to an existing file/directory in the skill (library_check verifies). Never backfill plausible-looking refs: an item gains a ref only when a test really covers it.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "timing": {
+      "$ref": "#/definitions/timing"
+    },
+    "transitions": {
+      "description": "How other animation may join this item: subset of {cut, blend}. Poses must include 'cut' when the field is present.",
+      "items": {
+        "enum": [
+          "cut",
+          "blend"
+        ],
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "name",
+    "snippet",
+    "captionSafe",
+    "preview",
+    "optIn",
+    "since",
+    "file",
+    "call"
+  ],
+  "title": "LibraryItem v2",
+  "type": "object"
+}

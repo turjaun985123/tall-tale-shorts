@@ -102,9 +102,10 @@ Rules:
   danger, absurdity) vs the previous beat — monotonic.
 - **Word budget**, computed before drafting:
   `words ≈ (target_s − lead − outro − sentence_gaps) × wps(voice) × speed`.
-  Calibrated anchors: am_michael @1.05 ≈ 2.8 wps → 60 s ≈ 165–180 words,
-  45 s ≈ 125–135, 30 s ≈ 82–90 · bm_george @1.05 ≈ 2.42 wps → 60 s ≈
-  140–150 words, 45 s ≈ 105–115. Tolerance **±10 % or ±3 s, whichever is
+  Calibrated anchors (as printed by `estimate.py --plan`): am_michael
+  @1.05 → 60 s ≈ 160–176 words, 45 s ≈ 120–132, 30 s ≈ 80–88 ·
+  bm_george @1.05 → 60 s ≈ 138–152 words, 45 s ≈ 104–114, 30 s ≈ 68–76.
+  Tolerance **±10 % or ±3 s, whichever is
   larger**. Or ask the tool: `scripts/py scripts/estimate.py <project>
   --plan 45 --voice bm_george`.
 
@@ -192,6 +193,8 @@ hold rule, the two floors) lives in `captions.md`; the chunking procedure:
 scripts/py tools/chunk_caps.py <project>            # propose, print only
 scripts/py tools/chunk_caps.py <project> --write    # fill ONLY missing caps
 scripts/py tools/chunk_caps.py <project> --check    # verify caps against text
+scripts/py tools/chunk_caps.py <project> --line N   # only line N (1-based)
+scripts/py tools/chunk_caps.py <project> --write --force  # also REPLACE authored caps (diff printed per line)
 ```
 
 The tool proposes; authored caps stay the default path. Measured against
