@@ -1,1 +1,4 @@
 node_modules/
+# Rendered previews/photos: delivered to the user as zips, never pushed (user rule 2026-11-15)
+library/previews/
+style-sheet.png
