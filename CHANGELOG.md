@@ -1,5 +1,343 @@
 # CHANGELOG — Tall Tale Shorts skill
 
+## v7.0 — the native renderer (Chrome removed)
+
+> **Release verification — remediation wave (filled by R2-06 from
+> wave evidence; flip-time slots stay open until the lead flips).**
+>
+> **Why there was no v7.0 in the parent wave:** the Chrome-replacement
+> wave (talerender HEAD `9743850`) proved the Onoda film Chrome-free
+> (CI proof run 43750140530 PASS; 1,811/1,811 frames byte-identical;
+> `CHROME-EXEC-LOG: EMPTY`) but its acceptance FAILED for new films —
+> the film driver and telemetry were hardcoded to Onoda and a new
+> short died at check (`film.rs:3726` panic, `no entry found for
+> key`). No flip, no bump, no sync. The remediation wave (user
+> approval 2026-11-16, contracts `REMEDIATION-CONTRACTS.md`) closed
+> that blocker; this entry is its record.
+>
+> **Batch 1 evidence (landed, talerender commits):**
+> - `093f40d` — generic scene-sequence film driver (`src/filmseq.rs`,
+>   R1-01) + generic telemetry (`src/filmtelemetry.rs`, R1-02) +
+>   loader decoupling (R1-03: `calendarYears`/`calendarDark`/`sign`
+>   optional, never invented) + camera roll R-A7 (R1-04) + the §1.4
+>   legacy-entry guard (a mis-bridged film now gets a NAMED error,
+>   exit 3 — never the old exit-101 panic) + colour flat-quad loader
+>   fix. Local gates at landing: build green; module tests 28/28;
+>   Onoda `--film-telemetry` CHECK OK on the legacy path.
+> - `5bc1b30` — bridge/validator tools (R1-03 + R1-10):
+>   `build_bridge.py` stamps `"driver": "scene-sequence"` and writes
+>   MEASURED caption fit (Pillow; LC: 1 of 43 fits changes, 0.9233;
+>   Onoda control 73/73), never assumed 1.0 and never invented
+>   calendar/sign; validator no longer mislabels a fresh bridge
+>   STALE (self-test 9/9).
+> - `9469b04` — seat notes CR-R1-01/02/03/04/10 (+ measurement report).
+> - `67fd9ef` — R-W5 texture painters ported (R1-05): siding, brick,
+>   dirt, sand, facade — all five, no substitutions; scene+scenefile
+>   tests 73/73 incl. painter pins; golden verify 17 OK / 0 STALE.
+> - `01a941a` — repo hygiene (Cargo.lock gitignored; repo law).
+> - CI at `67fd9ef`: CI 43804026408 — Build/Test/Smoke SUCCESS at
+>   step level (run conclusion failure = ONLY the quota-red
+>   "Upload frame artifact" step, standing pattern); Tools CI
+>   43804026272 SUCCESS (also 43803393927 SUCCESS at `9469b04`).
+> - Skill-side Batch 1 landings (in the shipped v6.0 tree, pre-flip):
+>   R1-09 checker exemptions — `library/preview-exemptions.json`
+>   (53 T4 items, 53 distinct reasons, R-A6); post-landing census
+>   114 rendered / 74 kind-exempt / 53 exempt-with-reason / 238
+>   pending, `LIBRARY OK` (479). R1-06 `template/tools/text_plates.py`
+>   + 6 specs (7 plates deterministic, R-W6). R1-07
+>   `scripts/world_stage.py` + `validate_stage.py` (R-W1..W4;
+>   35/35 valid, 0 f32 violations; GENERATED 21 / SHELL-ONLY 14 /
+>   BLOCKED 40 at install). R1-08 `template/tools/poster_stage.py` +
+>   `validate_posters.py` + probe fixtures (R-A1..A5; GENERATED 2 /
+>   RECORD-ONLY 164 / BLOCKED 77 at install). `LIBRARY OK` (479)
+>   after all landings.
+>
+> **Batch 2 evidence (landed):** talerender commits `e6ace6b`
+> (filmtelemetry: pass the real scene path to `load_root` — R2-03
+> finding), `b8541c4` (LC proof fixture: re-bridged Lighthouse Cat
+> + proof-lc workflow, R2-05/R2-03), `661956a` (validator requires
+> numeric startS/endS per segment, R2-10 D3), `47d9ca2` (seat notes
+> CR-R2-01..10 + bridge README correction). Lead fixes at
+> integration, each proven at landing: doctor D1/D3 (fresh-bridge
+> STALE mislabel removed; R2-10 repro fixture DOCTOR OK exit 0),
+> selftest D4 (leg-6 `--force` + refusal branch), qa_visual F-B1
+> (sheet-md5 freshness guard), era_check taxonomy (exit 101 →
+> named engine-defect FAIL). Skill-side: SKILL.md §0 symptom patch
+> (R2-02) + §5 step-4 bridge procedure (R2-01); `era_hint.mjs`
+> replaced (self-test PASS in place); CAPTURE-NATIVE.md B1–B3
+> spliced, STAGED banner retired; `world_stage.py` +
+> `validate_stage.py` replaced (35/35 world scenes valid);
+> v6-legacy scripts moved into `legacy/chrome-capture/`. R2-03
+> re-bridge: driver field in, invented calendar/sign data gone,
+> plates declared (s03 lens-cloth, s08 oil-can), captions
+> re-chunked 43→46 measured (max 809 px), validator RESULT OK;
+> canonical `--film-telemetry` on the re-bridge: CHECK OK. R2-07
+> failure modes: 28 PASS / 2 minor FAIL / 1 env-blocked; all six
+> B3-04 FAILs verified FIXED; zero Chrome launches (shim log
+> empty). R2-08 grep audit: production-surface Chrome references
+> = 0 in both repos (2,011 hits, all quarantine/guard/historical).
+> Post-integration: `LIBRARY OK` (479 items).
+>
+> **Acceptance gate (contracts §5 — BOTH legs, no partial credit):**
+> (a) Onoda census: post-remediation census run **43808791603**
+> at talerender HEAD `47d9ca2` (conclusion success) — hashes
+> harvested from the run log and diffed against the pre-wave
+> census (run 43797684898 at `9743850`): **IDENTICAL: 1811/1811,
+> DIFFERING: 0, CENSUS DIFF: PASS** (`diff_census.py` exit 0; the
+> post-census file is byte-identical to the pre-census file). The
+> census run's own telemetry: `FILM TELEMETRY: CHECK OK`.
+> (b) Lighthouse Cat proof: CI proof run **43808795644** at HEAD
+> `47d9ca2` (conclusion success) — the run's own §5(b) summary:
+> onoda_check success; lc_check / lc_frames / lc_sheet / lc_video
+> success (adapter exits all 0); lc_castsheet success
+> (informational); `FILM TELEMETRY: CHECK OK` from the GENERIC
+> telemetry (header carries the film's own title, "The Lighthouse
+> Cat's Last Shift"); `CHROME-EXEC-LOG: EMPTY`; draft MP4
+> produced (h264 + aac, 39.040 s vs 39.05 s authored, ±0.60 s).
+> Both legs verified first-hand from the runs' logs by the flip
+> lead before this commit.
+>
+> **B-1 port + post-port gates (flip-time HEAD):** the v7
+> programme's P2 audit found the TS painter's D4 canvas-anchor
+> (`solveCanvasAnchor`) missing from the Rust painter — high-lean
+> held states painted off-canvas natively (examples item ex07,
+> held lie: `CANVAS OVERFLOW: Finn … right=681`,
+> `FILM TELEMETRY: CHECK FAILED`; reproduced first-hand by the
+> flip lead on the CI-built `47d9ca2` binary, exit 1). The flip
+> was sequenced AFTER the port so the shipped binary contains
+> the fix. Port: `c6db762` (envelope rebuilt from the Rust
+> painter's own geometry; minimal in-canvas translation; card
+> counter-offset at both placement sites; no paint-cache key
+> change) + `2ef6f28` (the port's own unit-test premise
+> corrected — the pose engages the anchor in both axes, as in
+> TS; test-only). Post-port gates at the flip-time HEAD: CI run
+> 43867324835 at `2ef6f28` SUCCESS (Build/Test/artifact uploads,
+> zero failed steps); ex07 telemetry on the post-port binary —
+> `CANVAS OVERFLOW: none`, `FILM TELEMETRY: CHECK OK`, exit 0,
+> with ZERO example-side changes; Onoda census run 43867793062
+> at `2ef6f28` — **IDENTICAL: 1811/1811, DIFFERING: 0,
+> CENSUS DIFF: PASS** against the post-remediation census (run
+> 43808791603), the census run's own telemetry CHECK OK;
+> determinism run 43869944100 at `bc12a5c` —
+> `DETERMINISM: PASS` (the pack's labeller first had to be
+> repaired in `bc12a5c`: since V2 WP3 the film render prints
+> the canonical `adapter:` line and the pack only accepted the
+> legacy `renderer:` prefix — it had refused every run since
+> V2, proven identical at `47d9ca2`; harness-only repair,
+> mirroring bench_lab); golden verify 17 OK / 0 STALE /
+> 0 MISSING (local).
+>
+> **Flip-time binary:** talerender HEAD `bc12a5c` — CI run
+> 43869916066, `talerender-binary` artifact, sha256
+> `244397864cb0f96e8d7d669bce851281fbb9f8eead70d3acdf2948a14467697f`,
+> provisioned into `~/talerender-bin/talerender`. The `bc12a5c`
+> CI binary is byte-identical to the `2ef6f28` CI binary (same
+> sha256; `bc12a5c` is a tools-only harness commit), so the
+> census and ex07 evidence above measures exactly this binary.
+> Era checks re-run against it at the flip: `--version` runs;
+> legacy-path `--film-telemetry` on the Onoda film →
+> `FILM TELEMETRY: CHECK OK` (exit 0); generic-path telemetry
+> on the re-bridged Lighthouse Cat → `FILM TELEMETRY: CHECK OK`;
+> adapter currency probe → `OK — the film-telemetry mode is
+> recognised`. NO earlier staged binary was used.
+> **Default-flip commit:** this CHANGELOG lands in the single
+> v7.0 flip commit on `turjaun985123/tall-tale-shorts` main,
+> carrying exactly SKILL.md, CHANGELOG.md, README.md and
+> template/tools/castsheet_native.py; its sha is recorded in
+> the wave record (chrome-replacement/remediation/WAVE-STATE.md)
+> and replaces this note in the completion commit that follows
+> the flip.
+> **GitHub sync** (standing per-version script; `gh api user` =
+> `turjaun985123` verified BEFORE the sync): the sync run that
+> carries the flip commit; its result line and the remote
+> verification (SKILL.md reads 7.0; previews exclusion intact)
+> are recorded in the wave record and in the completion commit
+> that follows the flip.
+>
+> All render proof in this wave is lavapipe/CI; the first RADV
+> confirmation of the Chrome-free skill rides the user's PC
+> session — stated here, not smoothed over.
+
+v7 replaces the renderer. Tall Tale films are now captured by
+**TaleRender** (native Rust + wgpu) through
+`tools/capture_native.mjs` — the default and only production
+renderer. **No step of making a film launches Chrome.** This is a
+breaking release: the capture tool, the project layout, and the
+binary-provisioning contract all change under existing projects.
+
+### What the remediation wave added (the v7.0 blocker fix)
+
+- **Generic film driver (`filmseq`).** `--film` / `--film-telemetry`
+  fork on the project manifest BEFORE any film data loads: a
+  manifest carrying `"driver": "scene-sequence"` takes the generic
+  path — segments staged from the film's own scene files, captions
+  overlaid by the film path's exact rule, the manifest's own title
+  in the banner. A manifest with no driver field takes the legacy
+  path, unchanged — Onoda's established references are protected by
+  construction and still proven by census.
+- **Generic telemetry (`filmtelemetry`).** The same verdict line
+  (`FILM TELEMETRY: CHECK OK` / `CHECK FAILED`) and report shape
+  from the film's own data: shot table from manifest segments,
+  caption audit from the film's captions (width ≤ 850 px, fit ≥ 0.68
+  floors), overflow/continuity from scene cutouts sampled at 0.25 s.
+  No anchor names, no hardcoded shot ids.
+- **Loader decoupling.** `calendarYears` / `calendarDark` / `sign`
+  are optional and data-driven: absent means no calendar / no sign,
+  never invented data; present-but-wrong-type still fails by name.
+  `build_bridge.py` emits those keys only when a film actually
+  declares them.
+- **Legacy-entry guard.** Legacy staging meeting non-Onoda data
+  returns a named error naming the scene-sequence bridge remedy —
+  the parent wave's exit-101 panic class is closed.
+- **Camera roll (R-A7).** Optional `roll` on camera + keys
+  (Z-rotation after look-at); absent roll is byte-identical to the
+  pre-amendment format (probe-gated).
+- **Texture painters (R-W5).** siding, brick, dirt, sand, facade
+  ported to the native texture registry — all five, no
+  substitutions.
+- **Caption fit is measured**, at bridge time, with the real font
+  measurer — never assumed 1.0.
+- **Preview rulings landed (R-W1..W6, R-A1..A7).** World staging
+  generator, poster generator + one canonical probe-fixture set,
+  generalised text-plate path, and the checker's per-item
+  `previewExempt` mechanism (53 T4 items exempt WITH reasons).
+  Generatable is not generated: the strict-previews census is
+  reported as built, not rounded up.
+
+### The capture pipeline, mode by mode
+
+- **`check` — REPLACE-NATIVE, parity-verified (CR-B1-04).**
+  `tools/native_modes/check_mode.mjs` runs
+  `talerender --film-telemetry --tables` and prints the full
+  report the gate has always printed (duration, provenance, shot
+  list, captions, CAST, audit lines, corrected caption audit,
+  `CHECK OK`/`CHECK FAILED`). Caption WIDTH/FIT count toward the
+  verdict only under `CAP_CHECK=strict`. Exits 0/1, or 3 when
+  telemetry could not run. Disclosed substitution: a shot line's
+  trailing field is the tables' set/atmosphere — the authored
+  free-text note is not in film data.
+- **`frames` / `video` — native, finishing unchanged.** Both gate
+  on the telemetry verdict first (no flag renders past a failed
+  gate). Frames are clean PNG end to end (contract decision (B):
+  no q0.93 JPEG generation). Finishing is the standing contract,
+  argument for argument: x264 slow CRF 18, BT.709 tags +
+  `x264-params` triple, AAC 256k (draft: veryfast CRF 23, AAC
+  192k), `data/mix.wav` muxed unchanged, `.part.mp4` renamed on
+  success. `video` also writes a `<out>.render.json` provenance
+  sidecar (`talerender-render-meta` v1, CR-B1-10) after the
+  rename — binary path/via/version, manifest sha256, frame
+  range, encode settings, gate verdict; unsupplied fields are
+  `null`, never invented.
+- **`sheet` — REPLACE-NATIVE (CR-B1-04).** Native frames tiled
+  with the retired mode's exact tile filter and `--guides`
+  variant, fixed 250×86 label box, sans-first label font; the
+  telemetry audit prints after tiling, report-only; an audit
+  that cannot run fails the sheet (exit 1). The golden-sheet
+  procedure is **retired**: the native reference set is the
+  native golden pack (clean-PNG references, hashes as text),
+  never a sheet.
+- **`castsheet` — REPLACE-NATIVE (CR-B1-03).** Staging as
+  scene-format data (`tools/castsheet_native.py`), rendered per
+  item by the binary (`tools/native_modes/castsheet_mode.mjs`):
+  `<kind>-<id>.jpg` per pose/mood/look/held prop (77 catalog
+  items) or per project-cast character (kind `cast`), plus the
+  labelled `castsheet.jpg`. Doubles as the library-preview
+  generator. Named gaps at release: held props render only as
+  pre-rendered plates (36 catalog held items plate-bound; skips
+  are named, never faked — B2-10), and look fields the native
+  character node does not consume are recorded per item as
+  dropped (B2-10 assessment). **Moods `puzzled`/`deadpan` are NOT
+  a gap any more:** they render natively since talerender
+  `caf18c0` (CR-B2-09, gap G2 closed), and this release's flip
+  clears their stale `nativeMoodFallback` manifest flag
+  (era-gated: valid only against a binary of era ≥ `caf18c0` —
+  see the flip checklist; the flip provisions the flip-time
+  binary FIRST).
+- **`cues` — NOT-CHROME, routed (CR-B1-05).** Cues are authored
+  data. The adapter's `cues` mode prints the route + the
+  freshness of any existing `data/cues.json` and exits 1; the
+  emitter is `tools/cues_native.py`, reading the project's
+  bridge/scene data and writing `data/cues.json` in the exact
+  shape `mix.py`/`build_cues` consume (byte-identical to the
+  retired page-produced file on the Onoda parity fixture, 9/9
+  cues). Clip events are never merged into `cues.json` — they go
+  to a `clip-events.json` sidecar in `build_cues`' input shape.
+- **`preview` — retired.** It only ever served the project page;
+  it was never a production step. The review deliverables are
+  `sheet` / `frames` / `video`.
+
+### The bridge — new project layout (breaking)
+
+- A project captures only with a **native bridge** under
+  `<project>/native/`: `film.json` (manifest `talerender-film`
+  v1, carrying `"driver": "scene-sequence"` for generically
+  bridged films) + `scenes/film/*.scene.json` + the film data
+  file + `film/assets/`. The adapter validates the whole bridge
+  before anything runs; the required-asset list is **derived
+  from the data** (P4, CR-B1-06 —
+  `tools/native_modes/filmdata_validate.mjs`), no film's asset
+  names are hardcoded.
+- **Building** a bridge from a project's own data:
+  `tools/bridge/build_bridge.py` (TaleRender repo) — timing data
+  + transcribed segment scenes in, verified bridge out
+  (three-leg self-verification incl. the binary's telemetry
+  verdict). **Packaging** film data the repo already holds:
+  `tools/bridge/package_bridge.py`. The honest manual remainder
+  (transcription, rasterisation, measured caption fit, clip
+  events) is named in `docs/NATIVE-BACKEND.md` and in SKILL.md
+  §5 step 4.
+- **Retrofit** for pre-v7 projects (old tool copies, stale
+  packaged bridges): the Batch 2 retrofit tooling (B2-08) —
+  re-bridge, swap tools, report. An unbridged project fails
+  loudly naming the bridge step; no error anywhere in the skill
+  offers another renderer as the remedy.
+- **Era pairing is mandatory.** The binary and a project's
+  bridge data must come from compatible repo states. A stale
+  binary fails closed (no verdict line → failed gate) and the
+  failure now prints the symptom + the `TALERENDER_BIN`
+  provisioning remedy inline (CR-B1-10,
+  `tools/native_modes/era_hint.mjs`).
+
+### Removed / retired
+
+- `template/tools/capture.mjs` and `template/tools/capture.ts`
+  (the Chrome capture and its Bun port) leave the template
+  (contracts §1 rows 8; Batch 2, B2-01). They survive only in
+  the wave's historical record.
+- `template/tools/perf_probe.mjs` + its test retire with them;
+  the native equivalent is the TaleRender repo's bench/perf
+  tooling (row 9).
+- `tools/selftest_native.sh` + its doc are absorbed into the
+  native selftest (row 16; B2-03): the separate opt-in smoke is
+  redundant once native is the only path. `scripts/setup.sh`
+  requires the talerender binary + a Vulkan ICD + ffmpeg — no
+  browser is required or checked (B2-04). `scripts/selftest.sh`
+  tests the native path end to end (B2-03).
+- The `RENDERER` selection story is gone: invoking
+  `capture_native.mjs` is the selection; an explicit non-native
+  `RENDERER` value refuses (exit 2). The retired renderer's env
+  (`CHROME`, `CHROME_FLAGS`, `SOFTWARE_GL`, `QS`,
+  `FRAME_TRANSPORT`) has no effect anywhere in the skill.
+
+### Unchanged (never involved a renderer)
+
+Project build (`bun run build`), `voice.py` / `words.py` /
+`mix.py` / metadata, the library catalog (`LIBRARY OK`, 479
+items at the v6 baseline), the loudness contract (−14 LUFS),
+and the master encode contract (x264 CRF 18) are exactly as in
+v6. No quality setting was reduced anywhere in this release.
+
+### Migration note — v6 → v7 (for project authors)
+
+1. Provision a current `talerender` binary and set
+   `TALERENDER_BIN` (era pairing — see above).
+2. Bridge the project (build or package; retrofit tooling for
+   pre-adoption projects) and verify `node tools/capture_native.mjs
+   check` prints `CHECK OK` before any render mode.
+3. Replace `capture.mjs` invocations with `capture_native.mjs`;
+   replace `capture.mjs cues` with `python3 tools/cues_native.py`;
+   drop `preview` (use `sheet`/`frames`/`video` for review).
+
 ## v6.0 — the animation-intelligence layer
 
 > **Release verification (2026-11-14).** Independent release audit

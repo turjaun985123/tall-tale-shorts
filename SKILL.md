@@ -1,12 +1,12 @@
 ---
 name: tall-tale-shorts
-version: 6.0
+version: 7.0
 description: Tall Tale Shorts — make a finished faceless vertical short (1080×1920, 30 fps, ~30–60 s): real recorded-style AI narration (Kokoro), word-level timing (Whisper), expressive 2D cartoon characters inside real-time 3D scenes, aimed 3D cameras, word-captions, procedural sound — rendered locally by the native TaleRender renderer (Rust + wgpu, no browser), free, no API keys. Use for any request to make a narrated vertical story video, a "faceless short", a Tall Tale episode, or to continue/extend one.
 ---
 
 # Tall Tale Shorts
 
-**Version 6.0** — `CHANGELOG.md` has what changed; `README.md` keeps the
+**Version 7.0** — `CHANGELOG.md` has what changed; `README.md` keeps the
 pre-v5 history.
 
 A complete, local, free pipeline for faceless vertical shorts. You write a

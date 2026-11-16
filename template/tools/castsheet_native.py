@@ -101,9 +101,12 @@ POSES = {
 POSE_NAMES = list(POSES.keys())
 
 # Source: template/src/core/toon.ts — MOODS (union order). NOTE: the native
-# painter (talerender/src/toonfull.rs Mood::from_str) has 17 variants;
-# 'puzzled' and 'deadpan' are NOT among them and fall back to neutral there —
-# a named gap (CR-B1-03 §gaps), not something this generator hides.
+# painter (talerender/src/toonfull.rs Mood::from_str) has all 19 variants:
+# 'puzzled' and 'deadpan' were ported in talerender caf18c0 (CR-B2-09,
+# gap G2 closed), so no mood falls back to neutral. ERA GATE: this file is
+# only valid against a talerender binary of era >= caf18c0; against an
+# older binary the two moods render neutral SILENTLY (no manifest flag
+# warns any more) — provision the current-era binary (see FLIP-CHECKLIST).
 MOODS = ["neutral", "smug", "happy", "laugh", "shock", "worried", "angry",
          "sad", "sly", "proud", "tired", "dizzy", "determined", "embarrassed",
          "awe", "suspicious", "relieved", "puzzled", "deadpan"]
@@ -268,11 +271,8 @@ def catalog_items(plates_dir):
         it = {"kind": "mood", "id": mid, "name": "mood " + mid,
               "look": dict(BASE_LOOK), "state": {"mood": mid},
               "height": 1.75}
-        if mid in ("puzzled", "deadpan"):
-            # toonfull.rs Mood::from_str has no such variants: the scene
-            # renders NEUTRAL. Flagged so no consumer mistakes the frame
-            # for the named mood (CR-B1-03 gap G2).
-            it["nativeMoodFallback"] = "neutral"
+        # 'puzzled'/'deadpan' render natively since talerender caf18c0
+        # (CR-B2-09): no nativeMoodFallback flag is emitted for them.
         items.append(it)
     for lid, preset in LOOK_PRESETS.items():
         look = dict(BASE_LOOK)
