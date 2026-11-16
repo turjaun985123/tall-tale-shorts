@@ -1,6 +1,6 @@
 # Tall Tale Shorts: a standalone skill
 
-**Current version: 5.0** (see `CHANGELOG.md`; the pre-v5 history is in the CHANGELOG section below).
+**Current version: 7.0** (see `CHANGELOG.md`; the pre-v5 history is in the CHANGELOG section below).
 
 One style from the faceless-shorts family, packaged on its own: funny (or amazing) **true stories** told with flat 2D
 cartoon people acting in a sunny 3D world — script, local AI voice, chunked word-synced captions, procedural music

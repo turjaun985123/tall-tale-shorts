@@ -140,19 +140,28 @@
 > on the re-bridged Lighthouse Cat → `FILM TELEMETRY: CHECK OK`;
 > adapter currency probe → `OK — the film-telemetry mode is
 > recognised`. NO earlier staged binary was used.
-> **Default-flip commit:** this CHANGELOG lands in the single
-> v7.0 flip commit on `turjaun985123/tall-tale-shorts` main,
-> carrying exactly SKILL.md, CHANGELOG.md, README.md and
-> template/tools/castsheet_native.py; its sha is recorded in
-> the wave record (chrome-replacement/remediation/WAVE-STATE.md)
-> and replaces this note in the completion commit that follows
-> the flip.
+> **Default-flip commit:** `f4f26ec` on
+> `turjaun985123/tall-tale-shorts` main ("Tall Tale Shorts
+> skill v7.0") — one separate commit, landed LAST, carrying
+> SKILL.md, CHANGELOG.md and
+> template/tools/castsheet_native.py. The pre-flip landings
+> (the native adoption layer + remediation Batch 1/2
+> skill-side changes, 118 files) ride their own commit
+> `7ba851b` ("Tall Tale Shorts skill v6.0") immediately
+> before it, never inside it. The README stamp rides this
+> completion commit instead of the flip commit: the shipped
+> README had never been stamped past 5.0 (the v6.0 stamp
+> existed only in the local tree and was never synced), so
+> its 5.0 → 7.0 correction is recorded here, not smoothed
+> over.
 > **GitHub sync** (standing per-version script; `gh api user` =
-> `turjaun985123` verified BEFORE the sync): the sync run that
-> carries the flip commit; its result line and the remote
-> verification (SKILL.md reads 7.0; previews exclusion intact)
-> are recorded in the wave record and in the completion commit
-> that follows the flip.
+> `turjaun985123` verified BEFORE the sync):
+> `Pushed skill v7.0 to turjaun985123/tall-tale-shorts (main).`
+> Remote verified after the push: SKILL.md reads
+> `version: 7.0`; the mirror `.gitignore` still excludes
+> `library/previews/` and `style-sheet.png`; the remote tree
+> carries 0 `library/previews/` entries and no root
+> `style-sheet.png`.
 >
 > All render proof in this wave is lavapipe/CI; the first RADV
 > confirmation of the Chrome-free skill rides the user's PC
