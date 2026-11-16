@@ -1,7 +1,7 @@
 // Unit tests for perf_probe.mjs's pure helpers (no Chrome, no captures).
 // Run: node tests/28/perf_probe.test.mjs   (from the v6 work root)
 import assert from 'node:assert';
-import { median, mean, summarize, stageBudgets } from '../../template/tools/perf_probe.mjs';
+import { median, mean, summarize, stageBudgets } from '../tools/perf_probe.mjs';
 
 let n = 0; const ok = (fn) => { fn(); n++; };
 

@@ -1,6 +1,8 @@
 // Boot: fonts → script + timing → 3D engine + sets → captions → shots. draw(t) renders film time t (pure function of t):
 // the shot renders its 3D frame into the hidden WebGL canvas, which is copied onto the 2D canvas, then the 2D layer
-// (labels, counters) and the captions go on top. window.OP is the API tools/capture.mjs drives.
+// (labels, counters) and the captions go on top. window.OP was the API the
+// Chrome-era tools/capture.mjs drove (legacy, quarantined); today this page
+// is the transcription source the bridge reads — the native binary renders.
 import { W, H, setCtx, ctx, clamp } from './core/lib';
 import { T, loadTiming } from './core/timing';
 import { buildCaptions, drawCaption, captionList } from './core/captions';
@@ -60,7 +62,7 @@ function draw(t: number) {
     OP.shots = () => shots.map((s, i) => ({ id: s.id, at: +s.at.toFixed(3), end: +(i < shots.length - 1 ? shots[i + 1].at : T.dur).toFixed(3), note: s.note || '' }));
     OP.captions = () => captionList().map((c) => ({ s: +c.s.toFixed(3), e: +c.e.toFixed(3), text: c.words.map((w) => (w.hi ? '*' : '') + w.txt).join(' '), line: c.line, auto: c.auto, rawW: c.rawW, fit: c.fit, renderedW: c.renderedW }));
     OP.cues = () => cues.slice().sort((a, b) => a.t - b.t);
-    // WP2: per-toon audit data for tools/capture.mjs — canvas overflow (painted
+    // WP2: per-toon audit data (originally for the Chrome-era tools/capture.mjs) — canvas overflow (painted
     // pixels in the texture border strips, from Seat A's toon.js contract) plus
     // the toon plane's screen-space box, projected with the last render camera.
     // The plane is wider/taller than the figure (safety margin), so `box` is the

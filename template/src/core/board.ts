@@ -1,5 +1,5 @@
 // Style-sheet board (1920x1080): the style's look on one page, drawn with the style's OWN kit, so the sheet always
-// matches what renders. Used by sheet.html -> node tools/capture.mjs stylesheet ../style-sheet.png
+// matches what renders. (Legacy route: sheet.html -> node tools/capture.mjs stylesheet — Chrome-era, quarantined in legacy/chrome-capture/; the native era renders style evidence through capture_native.mjs.)
 import { setCtx } from './lib';
 
 export const BW = 1920, BH = 1080;

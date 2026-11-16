@@ -47,7 +47,7 @@ import re
 import subprocess
 import sys
 
-FRAME_RE = re.compile(r"^t(\d+(?:\.\d+)?)\.jpg$")
+FRAME_RE = re.compile(r"^t(\d+(?:\.\d+)?)\.(?:jpg|png)$")
 
 
 # ---------------------------------------------------------------------------
@@ -180,14 +180,20 @@ def load_pack(path):
 
 # ---------------------------------------------------------------------------
 # Capture runners (the only impure parts — one capture at a time, always
-# through the project's OWN tools/capture.mjs, exactly as a human runs it)
+# through the project's OWN tools/capture_native.mjs, exactly as a human
+# runs it — Chrome-replacement wave: the native adapter is the only
+# capture backend; its frames/sheet modes take the same positional args)
 # ---------------------------------------------------------------------------
 
-def _run_capture(project, args, timeout=1800):
+def _run_capture(project, args, timeout=1800, env_extra=None):
+    env = os.environ.copy()
+    env["RENDERER"] = "native"
+    if env_extra:
+        env.update(env_extra)
     proc = subprocess.run(
-        ["node", "tools/capture.mjs", *args],
+        ["node", "tools/capture_native.mjs", *args],
         cwd=project, capture_output=True, text=True, timeout=timeout,
-        env=os.environ.copy(),
+        env=env,
     )
     if proc.returncode != 0:
         tail = (proc.stdout + proc.stderr).strip().splitlines()[-3:]
@@ -195,10 +201,19 @@ def _run_capture(project, args, timeout=1800):
     return proc.stdout
 
 
-def capture_frames(project, outdir, times):
+def capture_frames(project, outdir, times, frames_dir=None):
     os.makedirs(outdir, exist_ok=True)
+    # D3 (CR-B3-08): never let stale frames from an earlier capture pose
+    # as this run's output — clear prior t* frames (jpg and png) first.
+    for name in os.listdir(outdir):
+        if frame_time(name) is not None:
+            os.unlink(os.path.join(outdir, name))
     csv = ",".join(f"{t:.2f}" for t in times)
-    _run_capture(project, ["frames", outdir, csv])
+    # D2 (CR-B3-08): an explicit per-call frames cache keeps independent
+    # runs independent — the shared project cache would let run 2 copy
+    # run 1's frames and pass the determinism gate by construction.
+    extra = {"NATIVE_FRAMES_DIR": frames_dir} if frames_dir else None
+    _run_capture(project, ["frames", outdir, csv], env_extra=extra)
     out = {}
     for name in os.listdir(outdir):
         t = frame_time(name)
@@ -207,11 +222,36 @@ def capture_frames(project, outdir, times):
     return out
 
 
+def _sheet_stamp(path):
+    try:
+        st = os.stat(path)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
 def run_sheet_md5(project, sheet_cfg):
     out = sheet_cfg["out"]
     if not os.path.isabs(out):
         out = os.path.join(project, out)
-    _run_capture(project, ["sheet", out, str(sheet_cfg["step"]), str(sheet_cfg["cols"])])
+    # F-B1 (CR-R2-08): snapshot the target BEFORE capture. The D4
+    # handler below may only hash a sheet THIS capture (re)wrote —
+    # without the freshness check, a pre-existing sheet (e.g. a
+    # Chrome-era review/all.jpg in an unbridged project) was hashed
+    # as this run's evidence after the capture failed, and
+    # pack-verify reported a false PASS.
+    pre = _sheet_stamp(out)
+    try:
+        _run_capture(project, ["sheet", out, str(sheet_cfg["step"]), str(sheet_cfg["cols"])])
+    except RuntimeError:
+        # D4 (CR-B3-08): the native sheet mode exits 1 when its telemetry
+        # audit is unavailable although the sheet WAS written (the audit
+        # is report-only by design). The sheet bytes are this leg's
+        # evidence — a missing audit must not swallow the observed MD5.
+        now = _sheet_stamp(out)
+        if now is None or now == pre or now[1] == 0:
+            raise
+        print(f"sheet+: note — capture exited non-zero (audit unavailable) but the sheet was written by this capture at {out}; hashing it")
     if not os.path.exists(out):
         raise RuntimeError(f"sheet capture produced no file at {out}")
     return md5_file(out)
@@ -231,7 +271,7 @@ def cmd_sheet_plus(args):
         key=frame_time,
     )
     if not names:
-        print(f"sheet+: no t<time>.jpg frames in {args.frames}", file=sys.stderr)
+        print(f"sheet+: no t<time>.(jpg|png) frames in {args.frames}", file=sys.stderr)
         return 2
     try:
         font = ImageFont.truetype("DejaVuSans.ttf", 17)
@@ -277,7 +317,8 @@ def cmd_determinism(args):
     runs = []
     for i in range(args.runs):
         run_dir = os.path.join(out_root, f"run{i + 1}")
-        runs.append(capture_frames(project, run_dir, times))
+        runs.append(capture_frames(project, run_dir, times,
+                                   frames_dir=os.path.join(run_dir, ".frames-cache")))
         print(f"run {i + 1}: {len(runs[-1])} frames -> {run_dir}")
     ok, rows = compare_runs(runs)
     for t, md5s, match in rows:
@@ -318,7 +359,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sp = sub.add_parser("sheet+", help="annotated contact sheet from frames + a state trace")
-    sp.add_argument("--frames", required=True, help="dir of t<time>.jpg frames (capture frames mode)")
+    sp.add_argument("--frames", required=True, help="dir of t<time>.png frames (native capture frames mode)")
     sp.add_argument("--trace", required=True, help="state trace JSON from qaframes.ts (encodeTrace)")
     sp.add_argument("--out", required=True, help="output sheet JPEG")
     sp.add_argument("--cols", type=int, default=5)

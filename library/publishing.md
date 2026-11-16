@@ -55,8 +55,8 @@ No best-hour delay. Never delete-and-reupload a flop — read its numbers
 
 1. Candidates come from the episode's own `Wd()`-anchored reveal /
    reaction / punchline beats — pull those times from the shot list
-   first, then capture full-size: `capture.mjs frames review/cover "<t>"`
-   (GPU env per SKILL.md §1).
+   first, then capture full-size: `node tools/capture_native.mjs frames review/cover "<t>"`
+   (the native adapter; see SKILL.md §1).
 2. Hero head height ≥ **25 %** of frame height (the face is the click).
 3. Hero + the story's object both visible; face, object and the burned-in
    words all inside **y 420–1500** (the crop-surviving middle square).

@@ -32,7 +32,7 @@ ok(qa.frame_time("t6.50.jpg") == 6.5, "frame_time t6.50.jpg")
 ok(qa.frame_time("t2.00.jpg") == 2.0, "frame_time t2.00.jpg")
 ok(qa.frame_time("/x/y/t10.30.jpg") == 10.3, "frame_time with dir")
 ok(qa.frame_time("all.jpg") is None, "frame_time rejects all.jpg")
-ok(qa.frame_time("t6.5.png") is None, "frame_time rejects png")
+ok(qa.frame_time("t6.5.png") == 6.5, "frame_time accepts png (native frames are PNG)")
 
 # --- nearest_sample -----------------------------------------------------------
 TRACE = {"step": 0.25, "samples": [

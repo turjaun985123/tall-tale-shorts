@@ -1,0 +1,887 @@
+{
+ "canonicalSentence": {
+  "durationRule": "Probe duration D for word-driven items = the WORD span (last word end - first word start) = 3.10 - 0.30 = 2.80 s, because talkTrack/visemeTrack/speakingAt derive duration from the words themselves (clip-talk_loop index returns: 'duration derives from the words'). The line span 2.984 s (which includes the trailing pause to the line end) is recorded for provenance and is NOT used as D.",
+  "leadSeconds": 0.3,
+  "lineSpanSeconds": 2.984,
+  "posterCheck": "tau = D/2 = 1.40 s falls inside the word 'fox' (1.36-1.58 rebased): the canonical talk poster shows the figure mid-word, talk channel active \u2014 verified from the fixture data below, not assumed.",
+  "source": {
+   "film": "Finn the Fox and the Bird Who Couldn't Fly \u2014 Tall Tale Shorts v6.0 Definition-of-Done proof film (58.37 s, CHECK OK; report ~/workspace/your_files/finn-dod-report.md)",
+   "kind": "already-shipped film line (the Finn DoD line)",
+   "script": "~/faceless-shorts/finn-the-fox-dod/script.json, lines[0]",
+   "timings": "~/faceless-shorts/finn-the-fox-dod/data/lines.json lines[0] (start 0.3, end 3.284) and data/words.json line 0 (9 words) \u2014 REAL Kokoro bm_george x1.05 take aligned by Whisper; NOT an estimate (contrast the shipped ex06 miniature's data/lines.json, which is flagged estimated:true and was therefore NOT chosen)",
+   "whyThisLine": "Line 0 of the DoD film: the shortest self-contained shipped line (9 words), first line of the only v6.0 DoD-proof film, with measured (not estimated) word timings. Reused verbatim for every talk/viseme/listener/emphasis probe so all talk posters are mutually comparable (R-A5)."
+  },
+  "text": "One morning, Finn the fox heard a tiny cry.",
+  "wordAnchors": {
+   "Finn": 1.04,
+   "cry": 2.36,
+   "firstPause": {
+    "afterWord": "morning,",
+    "gapEnd": 1.04,
+    "gapSeconds": 0.46,
+    "gapStart": 0.58
+   },
+   "note": "Rebased start times of named words, used as key/hit anchors by the face/cue fixtures so every anchor is a measured word time, never a round number.",
+   "sentenceEnd": 2.8,
+   "tiny": 2.12
+  },
+  "wordSpanSeconds": 2.8,
+  "words": [
+   {
+    "e": 0.16,
+    "s": 0.0,
+    "sourceSE": [
+     0.3,
+     0.46
+    ],
+    "w": "One"
+   },
+   {
+    "e": 0.58,
+    "s": 0.2,
+    "sourceSE": [
+     0.5,
+     0.88
+    ],
+    "w": "morning,"
+   },
+   {
+    "e": 1.08,
+    "s": 1.04,
+    "sourceSE": [
+     1.34,
+     1.38
+    ],
+    "w": "Finn"
+   },
+   {
+    "e": 1.32,
+    "s": 1.12,
+    "sourceSE": [
+     1.42,
+     1.62
+    ],
+    "w": "the"
+   },
+   {
+    "e": 1.58,
+    "s": 1.36,
+    "sourceSE": [
+     1.66,
+     1.88
+    ],
+    "w": "fox"
+   },
+   {
+    "e": 1.84,
+    "s": 1.62,
+    "sourceSE": [
+     1.92,
+     2.14
+    ],
+    "w": "heard"
+   },
+   {
+    "e": 2.08,
+    "s": 1.88,
+    "sourceSE": [
+     2.18,
+     2.38
+    ],
+    "w": "a"
+   },
+   {
+    "e": 2.32,
+    "s": 2.12,
+    "sourceSE": [
+     2.42,
+     2.62
+    ],
+    "w": "tiny"
+   },
+   {
+    "e": 2.8,
+    "s": 2.36,
+    "sourceSE": [
+     2.66,
+     3.1
+    ],
+    "w": "cry."
+   }
+  ]
+ },
+ "coverage": "All 77 T2-PROBE items of B3-07 ACCOUNTING.json are assigned to exactly one group above (poster_stage.py asserts this against ACCOUNTING.json at run time and fails loudly on any gap or double-assignment).",
+ "format": "tall-tale-canonical-probe-fixtures",
+ "groups": {
+  "F-CHAIN": {
+   "appliesTo": [
+    "clip-chain_acting"
+   ],
+   "data": {
+    "segments": [
+     {
+      "clip": "relief_exhale",
+      "duration": 2.8
+     },
+     {
+      "clip": "determination_set",
+      "duration": 2.4
+     }
+    ]
+   },
+   "duration": {
+    "D": 5.2,
+    "source": "sum of the snippet's segment durations (2.8 + 2.4); chainActing returns { fn, duration } with duration = the segment sum"
+   },
+   "kind": "segments",
+   "source": "VERBATIM from clip-chain_acting's index snippet (chainActing([{ fn: reliefExhaleClip, duration: 2.8 }, { fn: determinationSetClip, duration: 2.4 }])). Cross-checked: 2.8 and 2.4 equal the two clips' own index timing.seconds (clip-relief_exhale, clip-determination_set) \u2014 the fixture introduces no new numbers."
+  },
+  "F-DIALOGUE": {
+   "appliesTo": [
+    "motion-emphasisTrack",
+    "motion-listenerTrack",
+    "motion-breathTrack"
+   ],
+   "data": {
+    "breath": {
+     "events": [
+      {
+       "kind": "pause-end-of-word",
+       "t": 0.58,
+       "word": "morning,"
+      }
+     ],
+     "reason": "breathTrack consumes pause events; the canonical sentence has exactly one inter-word pause >= 0.3 s (after 'morning,', 0.46 s \u2014 canonicalSentence.wordAnchors.firstPause). One event, derived from measured timings."
+    },
+    "emphasis": {
+     "reason": "the story beat of the sentence (the tiny cry); index into canonicalSentence.words",
+     "stressedIdx": 7,
+     "stressedWord": "tiny"
+    },
+    "listener": {
+     "dir": -1,
+     "reason": "dir/seed are listenerTrack's own snippet values (index snippet: listenerTrack(lineWords(7), { dir: -1 }); seed default 7 in the index params)",
+     "seed": 7
+    },
+    "wordsRef": "canonicalSentence.words"
+   },
+   "duration": {
+    "D": 2.8,
+    "source": "canonical word span"
+   },
+   "kind": "words-derived"
+  },
+  "F-DRIVER": {
+   "appliesTo": [
+    "motion-followThrough",
+    "motion-overlap",
+    "motion-drag"
+   ],
+   "data": {
+    "dragChannels": [
+     "headTurn"
+    ],
+    "driver": {
+     "clipDuration": 0.9,
+     "clipItem": "clip-nod"
+    },
+    "driverSource": "AUTHORED-CANONICAL driver: clip-nod (D = 0.9, index timing.seconds) is the shared body driver for overlap/drag, whose snippets take an unnamed bodyDriver. overlap lags and drag channels are the minimum authored sets that show the lag (drag's velocityField 'headTurn' is VERBATIM from its index snippet). D = the driver's duration 0.9.",
+    "followThrough": {
+     "at": 1.0,
+     "field": "squash",
+     "from": 0,
+     "to": 0.05,
+     "windowSeconds": 2.4
+    },
+    "followThroughSource": "field/from/to VERBATIM from motion-followThrough's index snippet (followThrough('squash', lt, { from: 0, to: 0.05, at: wLand })); at/window use the F-HIT clock (at = 1.0, D = 2.4, tau = 1.2 = 0.2 s into the follow-through ring). Remaining opts are index defaults (delay 0.06, freq 2.2, decay 3.5).",
+    "overlapLags": {
+     "headTurn": 0.08,
+     "lean": 0.05
+    }
+   },
+   "duration": {
+    "D": "followThrough 2.4; overlap/drag 0.9",
+    "source": "F-HIT window / canonical driver duration"
+   },
+   "kind": "driver-window"
+  },
+  "F-ENV": {
+   "appliesTo": [
+    "motion-windField",
+    "motion-treeSway",
+    "motion-waterShimmer",
+    "motion-waves",
+    "motion-rain",
+    "motion-snowFall",
+    "motion-cloudDrift",
+    "motion-fireFlicker",
+    "motion-dayCycle",
+    "motion-envStateAt",
+    "motion-evalEnvClip",
+    "motion-envClipState"
+   ],
+   "data": {
+    "dayCycle": {
+     "dayLength": 48,
+     "source": "dayLength 48 VERBATIM from motion-dayCycle's index snippet (dayCycle(lt, { dayLength: 48, startPhase: 0.05 }) uses 48; startPhase here is the INDEX DEFAULT 0.3, not the snippet's 0.05, per DESIGN \u00a73.1 step 1). At index default dayLength 0 the cycle is FROZEN (envanim.ts: 'dayLength 0 = FROZEN at startPhase: the still setting') \u2014 a frozen sampler has no poster time, so the fixture supplies the snippet's dayLength. D = 48, tau = 24 (phase 0.8: evening).",
+     "startPhase": 0.3
+    },
+    "envClip": {
+     "def": {
+      "duration": 4.0,
+      "id": "canonical-squall",
+      "keys": [
+       {
+        "channel": "wind",
+        "t": 0,
+        "value": 0.45
+       },
+       {
+        "channel": "wind",
+        "t": 4.0,
+        "value": 0.9
+       },
+       {
+        "channel": "rainAmt",
+        "t": 0,
+        "value": 0
+       },
+       {
+        "channel": "rainAmt",
+        "t": 4.0,
+        "value": 0.4
+       }
+      ]
+     },
+     "source": "AUTHORED-CANONICAL env clip in the shape of envanim.ts's SQUALL_CLIP references (evalEnvClip/envClipState snippets layer a squall that 'swells wind + rain over the base weather'): wind swells from the index default 0.45, rain rises to envStateAt's snippet value 0.4, over 4 s. evalEnvClip and envClipState share this one def. D = def duration 4.0."
+    },
+    "envStateAtParams": {
+     "fire": 0.8,
+     "rain": 0.4,
+     "source": "VERBATIM from motion-envStateAt's index snippet; all other params index defaults."
+    },
+    "seedRule": "Every seeded sampler is pinned to its index default seed (1) \u2014 DESIGN \u00a73.5: the fixture pins the seed so the sampling is deterministic; it does not key the law.",
+    "windPeriod": {
+     "periodSeconds": 7.142857142857143,
+     "source": "windField's sway phase is the shared env clock: period = 1/swayHz at the index default swayHz 0.14. treeSway reads the same wind field, so both items share D = 7.142857...; treeSway fixture index = 0, x = 0 (the REF-STAGE tree position class).",
+     "swayHz": 0.14
+    },
+    "windowRule": "Samplers with no closed period at index defaults (waterShimmer, waves, rain, snowFall, cloudDrift, fireFlicker, envStateAt) are probed over a shared 2.0 s window, tau = 1.0, on REF-STAGE (WORLD-STAGE probe per accounting.py MOTION_ENV). All params are index defaults.",
+    "windowSeconds": 2.0
+   },
+   "duration": {
+    "D": "per-item: windField/treeSway 7.142857..., dayCycle 48, env clips 4.0, others 2.0 window",
+    "source": "see data"
+   },
+   "kind": "sampler-phase"
+  },
+  "F-FACE": {
+   "appliesTo": [
+    "clip-gazeTrack",
+    "clip-gazePursuit",
+    "clip-blinkTrack",
+    "clip-blinkOnAnchors",
+    "clip-expressionTrack",
+    "clip-expressionBlend",
+    "clip-expressionDef",
+    "clip-browEmphasis",
+    "clip-browTrack",
+    "motion-moodCue",
+    "clip-with_mood_cue"
+   ],
+   "data": {
+    "blinkAnchors": [
+     2.12,
+     2.36
+    ],
+    "blinkAnchorsReason": "Start times of 'tiny' and 'cry.' \u2014 the blinkOnAnchors analogue of its snippet's two word anchors (Wd('no'), Wd('way')).",
+    "blinkSeed": 5,
+    "blinkSeedSource": "VERBATIM from clip-blinkTrack's index snippet (blinkTrack({ seed: 5, ... })) and clip-combineFace's snippet. DESIGN.md \u00a73.5 conscious decision: blink directors are seeded laws (\u00a715.8 negative half); the fixture PINS the seed so the sampling is deterministic and reviewable, it does not key the blink.",
+    "browEmphasis": {
+     "anchor": "Finn",
+     "at": 1.04,
+     "intensity": 0.9,
+     "mood": "determined"
+    },
+    "browEmphasisSource": "Mood and intensity VERBATIM from clip-browEmphasis's index snippet (browEmphasis('determined', Wd('look'), { intensity: 0.9 })); at = canonical 'Finn' start (the subject names himself \u2014 the emphasis beat).",
+    "browKeys": [
+     {
+      "browLift": 0,
+      "t": 0
+     },
+     {
+      "anchor": "tiny",
+      "browLift": 0.6,
+      "t": 2.12
+     },
+     {
+      "browLift": 0.6,
+      "t": 2.8
+     }
+    ],
+    "browKeysSource": "Lift value 0.6 VERBATIM from clip-browTrack's index snippet ([{ t: 0, browLift: 0.6 }] is its only key; the canonical set adds the neutral start and the hold so the track has a readable arc over the window).",
+    "expressionBlend": {
+     "anchor": "cry",
+     "at": 2.36,
+     "from": "neutral",
+     "to": "shock"
+    },
+    "expressionBlendSource": "Moods VERBATIM from clip-expressionBlend's index snippet (expressionBlend('neutral','shock', Wd('down'))); at = canonical 'cry.' start.",
+    "expressionDef": {
+     "duration": 2.8,
+     "id": "notice",
+     "keys": [
+      [
+       0,
+       "neutral"
+      ],
+      [
+       2.12,
+       "awe"
+      ]
+     ]
+    },
+    "expressionDefSource": "Shape, mood and id VERBATIM from clip-expressionDef's index snippet ([[0,'neutral'],[1.2,'awe']], { id: 'notice' }); second key re-anchored to 'tiny', duration = the canonical window (the factory's duration param default is null in the index, so the fixture supplies it).",
+    "expressionKeys": [
+     {
+      "mood": "neutral",
+      "t": 0
+     },
+     {
+      "anchor": "tiny",
+      "maskSecs": 0.18,
+      "mood": "awe",
+      "t": 2.12
+     }
+    ],
+    "expressionKeysSource": "Shape and mood VERBATIM from clip-expressionTrack's index snippet ([{t:0,mood:'neutral'},{t:Wd('butterfly'),'awe',maskSecs:0.18}]); the anchor time is the canonical 'tiny' start.",
+    "gazeKeys": [
+     {
+      "look": [
+       0,
+       0
+      ],
+      "t": 0
+     },
+     {
+      "anchor": "cry",
+      "look": [
+       0.8,
+       0
+      ],
+      "t": 2.36
+     }
+    ],
+    "gazeKeysReason": "AUTHORED-CANONICAL: centre gaze held, then a look right landing on the word 'cry.' (the heard sound). Two keys only \u2014 the minimum that shows the track moves.",
+    "gazePursuitSource": "VERBATIM from clip-gazePursuit's index snippet (template/src/core/face.ts consumer example); D = 3.4 = the snippet's own seg end.",
+    "gazePursuitTarget": "(t) => ({ look: [lerp(-0.8, 0.85, seg(t, 0.4, 3.4)), 0.25] })",
+    "moodKeys": [
+     [
+      0,
+      "smug"
+     ],
+     [
+      2.36,
+      "shock"
+     ]
+    ],
+    "moodKeysSource": "Moods VERBATIM from motion-moodCue's index snippet ([[0,'smug'],[Wd('down'),'shock']]); second key re-anchored to 'cry.'.",
+    "windowRule": "Every face-factory probe runs over the canonical sentence window (D = 2.80) so face posters share the talk posters' clock, except gazePursuit whose shipped snippet defines its own 0.4-3.4 s sweep (D = 3.4 there).",
+    "windowSeconds": 2.8,
+    "withMoodCue": {
+     "bodyDuration": 0.9,
+     "bodyItem": "clip-nod",
+     "moodKeys": [
+      [
+       0,
+       "worried"
+      ],
+      [
+       0.45,
+       "relieved"
+      ]
+     ]
+    },
+    "withMoodCueSource": "Mood pair VERBATIM from clip-with_mood_cue's index snippet ([[0,'worried'],[Wd('safe'),'relieved']]). The snippet's body is an unnamed bodyFn and its second anchor is a word this set does not speak; the canonical body is clip-nod (the simplest shipped gesture clip, D = 0.9 from its index timing.seconds) and the relief key sits at the body's own tau (0.45). D = body duration 0.9 \u2014 withMoodCue adds no duration of its own."
+   },
+   "duration": {
+    "D": 2.8,
+    "source": "canonical sentence window (gazePursuit: 3.4, with_mood_cue: 0.9 \u2014 see data)"
+   },
+   "kind": "keys"
+  },
+  "F-HANDHELD": {
+   "appliesTo": [
+    "shot-handheld"
+   ],
+   "data": {
+    "amp": 0.03,
+    "baseRef": "SET-CAM pose (eye [0,2.6,10.5], target [0,1.2,-1.5], fovY 44)",
+    "seed": 21,
+    "windowSeconds": 2.0
+   },
+   "duration": {
+    "D": 2.0,
+    "source": "probe window fixed by accounting.py SHOT_PROBE (dur=2.0)"
+   },
+   "kind": "seeded-window",
+   "source": "amp/seed VERBATIM from shot-handheld's index snippet (handheld(basePose, { amp: 0.03, seed: 21 })); base = SET-CAM (R-W2) as a CamPose. Duration: accounting.py's SHOT_PROBE note for handheld fixes the probe contract as 'dur=2.0 + the function's default seed' \u2014 the canonical set keeps the SNIPPET's seed (21, the only seed any shipped text pairs with this item) over the accounting note's 'default seed' wording, and says so here; D = 2.0 either way."
+  },
+  "F-HIT": {
+   "appliesTo": [
+    "motion-reactCue",
+    "motion-crowdReact",
+    "motion-recoil"
+   ],
+   "data": {
+    "crowdSeed": 1,
+    "reactDir": -1,
+    "recoilImpulse": 1.4,
+    "recoilMass": 0.8,
+    "tHit": 1.0,
+    "windowSeconds": 2.4
+   },
+   "duration": {
+    "D": 2.4,
+    "source": "canonical hit window (fixture-authored; the factories carry no duration of their own)"
+   },
+   "kind": "hit-window",
+   "source": "AUTHORED-CANONICAL clock: one shared hit time (tHit = 1.0) and one shared window (D = 2.4) put tau = 1.2 exactly 0.2 s after the hit for all three items \u2014 the reaction is rising at the poster, comparably. Per-item values from the items' own snippets: reactCue dir -1 (index snippet), recoil impulse 1.4 / mass 0.8 (index snippet recoil(lt, wHit, 1.4, 0.8)); crowdReact's snippet seeds per-extra (i + 1), canonical extra seed = 1. recoil's remaining opts are its index param defaults (freq 2.7, decay 5.5)."
+  },
+  "F-LOCO": {
+   "appliesTo": [
+    "clip-locomotionDriver",
+    "clip-carryClip"
+   ],
+   "data": {
+    "carryGait": {
+     "gaitItem": "clip-walkNormal",
+     "hold": "front",
+     "load": 0.5,
+     "sway": 0.6
+    },
+    "carryGaitSource": "carryClip wraps an injected gait ClipFn (moves.ts header); its index snippet wraps walkCycle('normal', { speed: 1.1 }). The canonical gait is the catalog's clip-walkNormal at ITS index defaults (speed 1.35), so D = walkNormal's index timing.seconds 0.907. hold/load/sway are carryClip's index param defaults verbatim.",
+    "driver": {
+     "heading": 1.5707963267948966,
+     "segments": [
+      {
+       "dur": 2,
+       "kind": "steady",
+       "style": "sneak"
+      },
+      {
+       "dur": 0.7,
+       "fromSpeed": 0.55,
+       "kind": "decel",
+       "style": "sneak"
+      }
+     ],
+     "start": [
+      -3,
+      0
+     ]
+    },
+    "driverSource": "VERBATIM from clip-locomotionDriver's index snippet (locomotion({ start: [-3, 0], heading: Math.PI/2, segments: [...] })). D = 2 + 0.7 = 2.7 (segment durations tile the driver's clock). Staged IN PLACE per R-A2: the poster shows the gait state at tau with the figure at the CHAR-STAGE origin; the path itself stays fixture data."
+   },
+   "duration": {
+    "D": "locomotionDriver 2.7; carryClip 0.907",
+    "source": "segment sum / wrapped gait's index timing.seconds"
+   },
+   "kind": "segments-path"
+  },
+  "F-LOOP": {
+   "appliesTo": [
+    "clip-crawlClip",
+    "clip-climbClip",
+    "clip-swimClip",
+    "clip-danceClip",
+    "clip-pushClip",
+    "clip-pullClip",
+    "motion-heavePulse"
+   ],
+   "data": {
+    "heavePulseNote": "At tau = D/2 = 1.0 the heave pulse is exactly 0 (sin(pi) trough between heaves) \u2014 an honest consequence of R-A1's fixed tau; the previewSheet frames at 0.5 s show the peak. Recorded so nobody 'fixes' tau per-item (R-A1 forbids it).",
+    "periodRule": "moves.ts cyclic factories are built from integer harmonics of the cycle phase (moves.ts header), so one period is the whole item. Periods at INDEX DEFAULT params, from moves.ts's own MOVE duration table (moveDuration): crawl 1/rate, climb 1/rate, swim 1/rate, dance 240/bpm (one 4-beat phrase), push/pull 1/rate (the PUSH_DEF nominal), heavePulse 1/rate (sin(TAU*rate*t) in heavePulse).",
+    "periods": {
+     "climbClip": 1.8181818181818183,
+     "crawlClip": 1.4285714285714286,
+     "danceClip": 2.142857142857143,
+     "heavePulse": 2.0,
+     "pullClip": 2.0,
+     "pushClip": 2.0,
+     "swimClip": 1.25
+    }
+   },
+   "duration": {
+    "D": "per-item period (see data.periods)",
+    "source": "moves.ts moveDuration at index default params"
+   },
+   "kind": "loop-period"
+  },
+  "F-PATH": {
+   "appliesTo": [
+    "shot-panFollow"
+   ],
+   "data": {
+    "opts": {
+     "lead": 0.25,
+     "lookLift": 0.8,
+     "offset": [
+      -1.2,
+      1.3,
+      3.4
+     ]
+    },
+    "path": {
+     "dur": 3,
+     "fn": "subjectPath(from, to, dur)",
+     "from": [
+      -2,
+      0,
+      0
+     ],
+     "to": [
+      2,
+      0,
+      0
+     ]
+    }
+   },
+   "duration": {
+    "D": 3.0,
+    "source": "subjectPath duration (snippet argument = source default)"
+   },
+   "kind": "subject-path",
+   "source": "opts VERBATIM from shot-panFollow's index snippet (panFollow(subjectPath(a, b, 3), { offset: [-1.2, 1.3, 3.4], lead: 0.25, lookLift: 0.8 })). dur 3 is both the snippet's argument and subjectPath's own default (cinema.ts: subjectPath(from, to, dur = 3)). Endpoints AUTHORED-CANONICAL: a straight 4 m crossing of the REF-STAGE acting area, symmetric about the origin, so at tau = D/2 the subject is at the origin in front of the base staging. Staged per R-A3 on REF-STAGE."
+  },
+  "F-PHASE": {
+   "appliesTo": [
+    "motion-weightShiftPhase",
+    "motion-gaitSweep"
+   ],
+   "data": {
+    "gaitSweep": {
+     "rule": "gaitSweep(theta) is a pure scalar function of phase angle (no time, no figure state of its own); fixture pins theta = pi/2, tau = 0 by the state rule. Its return is a sweep pair, not a staged frame \u2014 the record names this.",
+     "theta": 1.5707963267948966
+    },
+    "weightShiftPhase": {
+     "cycleRule": "weightShiftPhase(phase) is a pure function of gait phase; the poster samples phase = pi/2 (quarter cycle). Recorded cycle-normalised: D := 1 cycle, tau := 0.5 cycle \u2014 the same normalisation DESIGN \u00a73.1(d) gives k-normalised items, applied to a phase parameter.",
+     "phase": 1.5707963267948966
+    }
+   },
+   "duration": {
+    "D": "cycle-normalised / n/a (see data)",
+    "source": "phase fixture"
+   },
+   "kind": "phase"
+  },
+  "F-PHYS": {
+   "appliesTo": [
+    "motion-ballisticArc",
+    "motion-bounceSeq",
+    "motion-dropAndSettle",
+    "motion-rollCircle",
+    "motion-slideFriction",
+    "motion-pendulum",
+    "motion-propCarry",
+    "motion-throwRelease"
+   ],
+   "data": {
+    "ballisticArc": {
+     "apex": 160,
+     "from": {
+      "x": 300,
+      "y": 600
+     },
+     "source": "apex VERBATIM from motion-ballisticArc's index snippet (ballisticArc(grip, birdNest, { apex: 160 })); endpoints AUTHORED-CANONICAL stage placements (a hand-height release to a floor nest, symmetric about the stage centre 512). flightTime is builder-computed from from/to/apex/g.",
+     "to": {
+      "x": 724,
+      "y": 1000
+     }
+    },
+    "bounceSeq": {
+     "e": 0.5,
+     "floorY": 1000,
+     "source": "ALL values VERBATIM from motion-bounceSeq's index snippet (bounceSeq({ vImpact: 900, e: 0.5, floorY: 1000 })); remaining fields index defaults (g 2400, vx 0, x0 0). Duration = the train's computed restT.",
+     "vImpact": 900
+    },
+    "dropAndSettle": {
+     "e": 0.3,
+     "floorY": 1000,
+     "from": {
+      "x": 700,
+      "y": 300
+     },
+     "source": "ALL values VERBATIM from motion-dropAndSettle's index snippet (dropAndSettle({ x: 700, y: 300 }, { floorY: 1000, e: 0.3 })). Duration = computed restT."
+    },
+    "pendulum": {
+     "anchor": {
+      "x": 512,
+      "y": 300
+     },
+     "damping": 0.12,
+     "length": 150,
+     "source": "length/theta0/damping VERBATIM from motion-pendulum's index snippet (pendulum({ anchor: branch, length: 150, theta0: 0.28, damping: 0.12 })); anchor AUTHORED-CANONICAL (stage-centre branch point). Pendulum is an open-ended oscillator: probe window D = 2.4 (the F-HIT window length, reused as the shared oneshot window), tau = 1.2.",
+     "theta0": 0.28
+    },
+    "propCarry": {
+     "offset": {
+      "x": 0,
+      "y": 18
+     },
+     "pathRef": "F-TARGET hand target as the grip path endpoint",
+     "source": "offset VERBATIM from motion-propCarry's index snippet (propCarry(gripPos, { velFn: gripVel, offset: { x: 0, y: 18 } })). propCarry needs a position FUNCTION and its analytic velocity (vel() throws without velFn): the canonical path is the constant grip at the F-TARGET point (a held-still carry), velFn = zero velocity \u2014 stated plainly: this probes the carry OFFSET, not a walk. Window D = 2.0 (F-ENV window), tau = 1.0."
+    },
+    "rollCircle": {
+     "floorY": 1000,
+     "radius": 40,
+     "source": "ALL values VERBATIM from motion-rollCircle's index snippet; decel = index default 240. Duration = computed stopT.",
+     "v0": 320,
+     "x0": 300
+    },
+    "slideFriction": {
+     "decel": 300,
+     "from": {
+      "x": 256,
+      "y": 1000
+     },
+     "source": "v0/decel VERBATIM from motion-slideFriction's index snippet (slideFriction(cratePos, { v0: 420, decel: 300 })); from AUTHORED-CANONICAL (cratePos is unnamed in the snippet): left-of-centre on the floor line y = 1000 used by every other F-PHYS fixture. Duration = computed stopT.",
+     "v0": 420
+    },
+    "throwRelease": {
+     "e": 0.45,
+     "floorY": 1000,
+     "source": "t0/floorY/e VERBATIM from motion-throwRelease's index snippet (throwRelease(carry, 1.2, { floorY: 1000, e: 0.45 })); the carried path before t0 is F-PHYS.propCarry's canonical held grip. Duration = t0 + the settle's computed restT (builder-computed).",
+     "t0": 1.2
+    },
+    "units": "Stage units (1024-wide stage space), the space every physics.ts source works in (g default 2400). Props are staged on REF-STAGE per accounting.py (WORLD-STAGE probe, canonical ball/prop)."
+   },
+   "duration": {
+    "D": "builder-computed per item (restT / stopT / flightTime) except pendulum (2.4 window) and propCarry (2.0 window)",
+    "source": "physics builders compute their own durations from the fixture geometry (physics.ts return contracts); the generator does NOT re-derive them in Python \u2014 each record names the builder evaluation as the missing input for its numeric D/tau"
+   },
+   "kind": "physics-geometry"
+  },
+  "F-POSE": {
+   "appliesTo": [
+    "clip-poseToClip"
+   ],
+   "data": {
+    "holdSecs": 1.4,
+    "moveSecs": 0.35,
+    "poseName": "facepalm"
+   },
+   "duration": {
+    "D": 1.4,
+    "source": "poseToClip duration = max(holdSecs, moveSecs) = max(1.4, 0.35) = 1.4 (cliplib.ts, poseToClip)"
+   },
+   "kind": "pose-hold",
+   "source": "VERBATIM from clip-poseToClip's index snippet (poseToClip('facepalm', 1.4)). moveSecs 0.35 is poseToClip's own default (template/src/core/cliplib.ts: move = min(opts.moveSecs ?? 0.35, holdSecs))."
+  },
+  "F-SEED": {
+   "appliesTo": [
+    "clip-balanceClip",
+    "clip-combineFace",
+    "motion-blinkAt",
+    "motion-blinkDirector"
+   ],
+   "data": {
+    "balanceClip": {
+     "seed": 1,
+     "source": "Seed = index param default verbatim. Duration does NOT come from this fixture: D = 6 is the source's own nominal duration (moves.ts BALANCE_DEF / moveDuration), resolved at D-order step (c) before the fixture step. The fixture's job is the seed pin (the clip's correction impulses are seeded settle() rings \u2014 a \u00a715.8 law, pinned, not keyed)."
+    },
+    "blinkAt": {
+     "beats": [
+      2.12,
+      2.36
+     ],
+     "source": "blinkAt(t, beats?) \u2014 beats fixture = the F-FACE blink anchors (starts of 'tiny' and 'cry.'). Window = canonical sentence window."
+    },
+    "blinkDirector": {
+     "seed": 0,
+     "source": "Seed = the function's own default (blinkDirector(seed = 0); index param default 0). The index SNIPPET shows blinkDirector(7), but DESIGN \u00a73.1 step 1 stages index defaults, so the canonical pin is 0 \u2014 stated here because the two disagree. Window = canonical sentence window. DESIGN \u00a73.5: the seed is pinned so the sampling is deterministic; the director law itself is not keyed (\u00a715.8 negative half)."
+    },
+    "combineFace": {
+     "components": [
+      "clip-blinkTrack canonical fixture (seed 5)",
+      "clip-gazePursuit canonical fixture (snippet sweep)",
+      "clip-expressionTrack canonical fixture (canonical keys)"
+     ],
+     "source": "VERBATIM composition shape from clip-combineFace's index snippet (combineFace(blinkTrack({ seed: 5 }), gazePursuit(path), expressionTrack(beats))) with each component replaced by its canonical F-FACE fixture. D = canonical sentence window 2.80 (composed under the sentence window the face poster shares the talk clock; gazePursuit's isolated sweep ends at 3.4 but composed it is sampled mid-travel at tau, which is the honest composed state)."
+    },
+    "windowSeconds": 2.8
+   },
+   "duration": {
+    "D": 2.8,
+    "source": "canonical sentence window (balanceClip: source nominal 6 at step (c) \u2014 see data)"
+   },
+   "kind": "seeded-laws"
+  },
+  "F-STATE": {
+   "appliesTo": [
+    "motion-squashStretch",
+    "motion-exaggerate",
+    "motion-blendEnvStates",
+    "motion-locomotionController",
+    "motion-sitBodyDrop",
+    "motion-kneelBodyDrop",
+    "motion-solveKneelBody",
+    "motion-solveSitBody",
+    "motion-solveSitLegs"
+   ],
+   "data": {
+    "blendEnvStates": {
+     "aRef": "envStateAt(index defaults)",
+     "bRef": "envStateAt({ rain: 0.4, fire: 0.8 })",
+     "source": "b's params VERBATIM from motion-envStateAt's index snippet (envStateAt(lt, { rain: 0.4, fire: 0.8 })); w = 0.5 is the midpoint blend (the poster's subject is the blend itself).",
+     "w": 0.5
+    },
+    "exaggerate": {
+     "k": 1.25,
+     "partialRef": "POSES.celebrate",
+     "source": "k = index param default verbatim; the partial is POSES.celebrate \u2014 exaggerate's own index snippet is exaggerate(POSES.celebrate, 1.5); the canonical set stages the DEFAULT k (1.25), not the snippet's illustrative 1.5, per DESIGN \u00a73.1 step 1 (params = index defaults)."
+    },
+    "kneelBodyDrop": {
+     "kid": false,
+     "source": "index param default verbatim"
+    },
+    "locomotionController": {
+     "opts": {},
+     "source": "index param default verbatim (opts default {}); the item returns a ControllerDef \u2014 the record names that its poster needs a controller evaluation, not a state."
+    },
+    "sitBodyDrop": {
+     "sitDrop": 0,
+     "source": "index param default verbatim"
+    },
+    "solveKneelBody": {
+     "kid": false,
+     "source": "index param default verbatim (call default kid = false)"
+    },
+    "solveSitBody": {
+     "kid": false,
+     "sitDrop": 220.2,
+     "source": "index param defaults verbatim (sitDrop default 220.2 = the adult standing sitDrop)"
+    },
+    "solveSitLegs": {
+     "inputsRef": "F-STATE.solveSitBody outputs at defaults",
+     "source": "solveSitLegs(hipY, thigh, shin) consumes solveSitBody's outputs; the fixture chains the two canonical solvers instead of inventing joint lengths. The values themselves are solver outputs (evaluation), named as the missing input in the record."
+    },
+    "squashStretch": {
+     "source": "index param default verbatim (the function's own default is also 0.88, mechanics.ts)",
+     "verticalScale": 0.88
+    }
+   },
+   "duration": {
+    "D": null,
+    "source": "state items: tau = 0 by DESIGN \u00a73.1(e)"
+   },
+   "kind": "state-args"
+  },
+  "F-TALK": {
+   "appliesTo": [
+    "motion-talkTrack",
+    "motion-visemeTrack",
+    "motion-speakingAt",
+    "clip-talk_loop"
+   ],
+   "data": {
+    "line": 0,
+    "wordsRef": "canonicalSentence.words"
+   },
+   "duration": {
+    "D": 2.8,
+    "source": "canonical word span (see canonicalSentence.durationRule)"
+   },
+   "kind": "words"
+  },
+  "F-TARGET": {
+   "appliesTo": [
+    "motion-handTarget",
+    "motion-headLookAt",
+    "motion-gazeAt",
+    "motion-solveHand"
+   ],
+   "data": {
+    "gazeAt": {
+     "cam": {
+      "fov": 44,
+      "look": [
+       0,
+       1.2,
+       -1.5
+      ],
+      "pos": [
+       0,
+       2.6,
+       10.5
+      ]
+     },
+     "subject": {
+      "height": 1.75,
+      "pos": [
+       0,
+       0,
+       0
+      ]
+     },
+     "target": [
+      1.2,
+      1.4,
+      0
+     ]
+    },
+    "gazeAtSource": "Subject = the REF-STAGE base figure at the origin (R-A3 staging); cam = SET-CAM verbatim (R-W2: eye [0,2.6,10.5], target [0,1.2,-1.5], fovY 44). Target AUTHORED-CANONICAL: 1.2 m right, 1.4 m up \u2014 inside the frame, off-axis enough that look/headTurn are visibly non-zero. Remaining opts are index defaults.",
+    "handTarget": {
+     "side": "R",
+     "target": {
+      "x": 430,
+      "y": 470
+     }
+    },
+    "handTargetSource": "VERBATIM from motion-handTarget's index snippet (handTarget({ side: 'R', target: { x: 430, y: 470 } })). Remaining fields are index defaults (rig DEFAULT_RIG, poleDir {x:0,y:1}, by 0, lean 0).",
+    "headLookAt": {
+     "headPos": {
+      "x": 256,
+      "y": 178
+     },
+     "target": {
+      "x": 430,
+      "y": 470
+     }
+    },
+    "headLookAtSource": "headPos VERBATIM from motion-headLookAt's index snippet (headLookAt({ x: 256, y: 178 }, bird)); the snippet's 'bird' is unnamed there \u2014 the canonical target is the F-TARGET hand target point (430, 470), so the head looks at the same point the hand reaches for. maxTilt = index default 12.",
+    "solveHand": {
+     "pairTargetNote": "solveHand(place, side, pairTarget) needs a resolved Place; the canonical place is the F-TARGET hand target read as a pair-frame contact point, pole { x: 1, y: 0.35 } VERBATIM from motion-solveHand's index snippet.",
+     "side": "R"
+    },
+    "units": "Stage units (1024-wide stage space of the TS engine) for handTarget/headLookAt/solveHand, whose sources work in that space; world metres for gazeAt, whose source works in world space."
+   },
+   "duration": {
+    "D": null,
+    "source": "state items (timing.mode 'state' / pure solvers): tau = 0 by DESIGN \u00a73.1(e); the fixture supplies the arguments, not a duration"
+   },
+   "kind": "target-point"
+  },
+  "F-TURN": {
+   "appliesTo": [
+    "clip-turnStep"
+   ],
+   "data": {
+    "dir": 1,
+    "stepDur": 0.22,
+    "steps": 3,
+    "style": "normal"
+   },
+   "duration": {
+    "D": 0.66,
+    "source": "3 * 0.22 (source formula over index param defaults)"
+   },
+   "kind": "formula-duration",
+   "source": "Index param defaults verbatim. Duration formula VERBATIM from template/src/core/locomotion.ts turnClip: duration = steps * (stepDur ?? 0.22)."
+  }
+ },
+ "principle": "Comparability beats variety: every talk item speaks the same sentence, every hit-cue fires at the same local time, every path/target is the same stage geometry. Fixtures are staging data, reviewed like staging; a value taken verbatim from shipped source or a shipped film is cited as such, and a value authored for this set is labelled AUTHORED-CANONICAL with its reason.",
+ "ruling": "R-A5 \u2014 ONE canonical probe-fixture set, authored once, reused for every T2-PROBE item (DESIGN.md \u00a73.4/\u00a75 R-A5; REMEDIATION-CONTRACTS.md \u00a76)",
+ "seat": "R1-08 (remediation Batch 1)",
+ "version": 1
+}

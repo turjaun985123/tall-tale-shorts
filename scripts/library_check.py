@@ -14,6 +14,20 @@ owed and they are reported as exempt, never as pending. The check prints
 an honest census (rendered / exempt / pending, pending listed) and fails
 on convention drift or a zero-byte "render".
 
+Preview exemption by ruling (R-A6): a VISUAL item with no meaningful
+still frame (a validator, an easing curve, a scalar/solver substrate -
+an item that returns data, not a staged frame) may be exempted PER ITEM
+through library/preview-exemptions.json: {"version": 1, "exemptions":
+[{"kind": ..., "id": ..., "previewExempt": "<reason>"}, ...]}. The
+reason must be a non-empty string; an empty/missing reason, an entry
+naming a nonexistent item, a duplicate entry, or any kind-level /
+wildcard entry FAILS the check. Exempt-with-reason items are counted
+separately in the census and never as pending, so they do not fail
+--strict-previews. Exempting an item that HAS a rendered preview warns
+(the item is counted as rendered; the exemption is moot). This extends
+the kind-level EXEMPT_KINDS census below - it does not replace it, and
+it never applies by kind.
+
 SCHEMA v2 (v6 Phase 1, Agent 03's spec): the catalog file carries a
 top-level "version" (1 or 2; anything else fails). All v1 fields stay
 required and unchanged. v2 adds OPTIONAL fields (category, tags, params,
@@ -43,6 +57,7 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
 INDEX = SKILL / "library" / "index.json"
+EXEMPTIONS = SKILL / "library" / "preview-exemptions.json"   # R-A6 per-item previewExempt sidecar (optional; absent file = no per-item exemptions)
 REQUIRED = ["id", "kind", "name", "snippet", "captionSafe", "preview", "optIn", "since"]
 KINDS = {"set", "atmosphere", "pose", "mood", "held", "prop3d", "sfx", "music", "tool",
          "shot", "look", "motion",
@@ -435,12 +450,70 @@ def main():
 
     fails, pending, seen, cache = [], [], set(), {}
     rendered = exempt = 0
+    exempt_with_reason = 0
+    exempt_with_reason_items, exempt_warnings = [], []
     by_kind = {}
     for it in items:
         by_kind.setdefault(it.get("kind"), set()).add(it.get("id"))
     refset = {f"{k}:{i}" for k, ids in by_kind.items() for i in ids}
     dep_graph = {}
     area_texts = {}
+
+    # --- previewExempt sidecar (R-A6): per-item, reasoned exemptions ---
+    # Loaded exactly like the catalog (a JSON file under library/);
+    # an absent file means no per-item exemptions (pre-R-A6 behaviour).
+    exempt_reasons = {}
+    if EXEMPTIONS.is_file():
+        try:
+            edata = json.loads(EXEMPTIONS.read_text())
+            entries = edata["exemptions"]
+            if edata.get("version") != 1 or not isinstance(entries, list):
+                raise ValueError('want {"version": 1, "exemptions": [...]}')
+        except Exception as e:
+            fails.append(f"preview-exemptions: cannot read {EXEMPTIONS}: {e}")
+            entries = []
+        for entry in entries:
+            if not isinstance(entry, dict) or \
+                    not isinstance(entry.get("kind"), str) or \
+                    not isinstance(entry.get("id"), str) or \
+                    not entry.get("kind") or not entry.get("id"):
+                fails.append(f"preview-exemptions: entry {entry!r} is not a "
+                             f"per-item entry - every exemption must name "
+                             f"exactly one 'kind' and one 'id' (kind-level "
+                             f"exemptions are not accepted, R-A6)")
+                continue
+            ekind, eid = entry["kind"], entry["id"]
+            etag = f"{ekind}:{eid}"
+            if "*" in ekind or "?" in ekind or "*" in eid or "?" in eid:
+                fails.append(f"preview-exemptions: {etag}: wildcard "
+                             f"exemptions are not accepted - exemptions are "
+                             f"per-item only (R-A6)")
+                continue
+            reason = entry.get("previewExempt")
+            if not isinstance(reason, str) or not reason.strip():
+                fails.append(f"preview-exemptions: {etag}: 'previewExempt' "
+                             f"reason is empty or missing - an exemption "
+                             f"without a reason is not accepted (R-A6)")
+                continue
+            if set(entry) != {"kind", "id", "previewExempt"}:
+                fails.append(f"preview-exemptions: {etag}: entry keys must "
+                             f"be exactly 'kind', 'id', 'previewExempt' "
+                             f"(got {sorted(entry)})")
+                continue
+            if (ekind, eid) in exempt_reasons:
+                fails.append(f"preview-exemptions: {etag}: duplicate "
+                             f"exemption entry")
+                continue
+            if etag not in refset:
+                fails.append(f"preview-exemptions: {etag}: exempted item "
+                             f"does not exist in the catalog")
+                continue
+            if ekind in EXEMPT_KINDS:
+                fails.append(f"preview-exemptions: {etag}: kind '{ekind}' "
+                             f"is already exempt by kind (EXEMPT_KINDS); "
+                             f"previewExempt is for visual kinds only")
+                continue
+            exempt_reasons[(ekind, eid)] = reason
 
     for n, item in enumerate(items):
         tag = item.get("id", f"<entry {n}>")
@@ -470,6 +543,20 @@ def main():
         prev = SKILL / item.get("preview", "")
         if item["kind"] in EXEMPT_KINDS:
             exempt += 1
+        elif (item["kind"], tag) in exempt_reasons:
+            # R-A6: per-item previewExempt with a reason (validated above)
+            if prev.is_file() and prev.stat().st_size > 0:
+                rendered += 1
+                exempt_warnings.append(
+                    f"{item['kind']}:{tag}: previewExempt is set but a "
+                    f"rendered preview exists ({item['preview']}) - the "
+                    f"exemption is moot; counted as rendered")
+            elif prev.is_file():
+                fails.append(f"{tag}: preview file is zero bytes (claimed render): "
+                             f"{item['preview']}")
+            else:
+                exempt_with_reason += 1
+                exempt_with_reason_items.append(f"{item['kind']}:{tag}")
         elif prev.is_file():
             if prev.stat().st_size > 0:
                 rendered += 1
@@ -646,6 +733,10 @@ def main():
 
     for f in fails:
         print("FAIL", f)
+    if exempt_warnings:
+        print(f"PREVIEW-EXEMPT WARNINGS ({len(exempt_warnings)} - warnings only):")
+        for w in exempt_warnings:
+            print("  warn:", w)
     # --- divergence report (check 13 - warnings, never failures) ---
     warns = divergence_report(items, cache)
     print(f"DIVERGENCE (index vs in-code LibraryItemMeta - warnings only, "
@@ -654,7 +745,12 @@ def main():
         print("  warn:", w)
     # --- preview census (v1 line, kept) ---
     print(f"PREVIEWS: {rendered} rendered / {exempt} exempt (non-visual: "
-          f"sfx, music, tool, doc, recipe, example) / {len(pending)} pending")
+          f"sfx, music, tool, doc, recipe, example) / {exempt_with_reason} "
+          f"exempt-with-reason (previewExempt, per-item) / {len(pending)} pending")
+    if exempt_with_reason_items and verbose:
+        for e in exempt_with_reason_items:
+            ek, ei = e.split(":", 1)
+            print("  exempt-with-reason preview:", e, "-", exempt_reasons[(ek, ei)])
     if pending and verbose:
         for p in pending:
             print("  pending preview:", p)

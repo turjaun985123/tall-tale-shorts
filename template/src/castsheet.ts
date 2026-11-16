@@ -1,7 +1,9 @@
 // Cast sheet page (v5 Phase 3): stages ONE library item per CAST.draw(i) call on a
 // plain set — poses, moods, looks and held props, all drawn with core/toon's
-// drawToon — so `tools/capture.mjs castsheet` can render every library preview
-// from code alone (canvas items on a plain backdrop; no three.js scene, no film).
+// drawToon — in the Chrome era `tools/capture.mjs castsheet` rendered every
+// library preview from this page (legacy, quarantined); the native era
+// renders previews with castsheet_native.py from the same staging data
+// (canvas items on a plain backdrop; no three.js scene, no film).
 // Preview files are named <kind>-<id>.jpg after the library/index.json convention.
 import { drawToon, MOODS, PROPS, type Mood, type PropFn, type ToonLook, type ToonState } from './core/toon';
 import { POSES, POSE_NAMES } from './core/poses';
