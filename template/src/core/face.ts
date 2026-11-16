@@ -47,7 +47,7 @@
 import { clamp, lerp, rnd } from './lib';
 import { EASINGS, evalTrack, type ClipDef, type ClipFn, type EaseName, type ScalarKey } from './clips';
 import { smootherstep, snap, type MoodKey, type Vec3Like } from './motion';
-import { type Mood, type ToonState } from './toon';
+import { FACE_TABLE, MOODS, type Mood, type ToonState } from './toon';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // shared internals
@@ -555,38 +555,30 @@ export function expressionDef(keys: ExpressionKey[], opts: ExpressionOpts & { id
 // other job: making the brow CHANGE read — dip to a relaxed mood, then
 // blink-mask back into the strong-brow mood with a louder accent. A held
 // offset and a visible change are different beats; use the one the story
-// means. BROW_TABLE is the ground truth both work from, copied from
-// drawFace so authors can see what a mood's brow actually does before
-// reaching for either — including the moods whose brows are ASYMMETRIC
-// per side (a code override in drawFace): both tools preserve the
+// means. BROW_TABLE (below) is the brow view both work from — since the
+// v7 P3 FACE_TABLE migration it is DERIVED from the painter's own
+// FACE_TABLE in toon.ts, so authors see exactly what a mood's brow
+// actually does and the view cannot drift from the painter — including
+// the moods whose brows are ASYMMETRIC
+// per side (a per-side row in FACE_TABLE): both tools preserve the
 // asymmetry, because the asymmetry IS the read (a puzzled one-brow raise
 // can't be made "both brows, but more").
 
 export interface BrowRow { lift: number; tilt: number; note?: string }
 
-/** [lift, tilt] per mood, copied from toon.ts drawFace (tilt > 0 = the inner
- *  end lower). Per-side overrides in the renderer are noted, not flattened. */
-export const BROW_TABLE: Record<Mood, BrowRow> = {
-  neutral: { lift: 4, tilt: 0 },
-  smug: { lift: -8, tilt: 10, note: 'asymmetric in the renderer: one brow lifts to 16/−4' },
-  happy: { lift: 8, tilt: 0 },
-  laugh: { lift: 10, tilt: 0 },
-  shock: { lift: 24, tilt: 0 },
-  worried: { lift: 10, tilt: -16 },
-  angry: { lift: -10, tilt: 22 },
-  sad: { lift: 8, tilt: -18 },
-  sly: { lift: -6, tilt: 12, note: 'asymmetric in the renderer: one brow lifts to 16/−4' },
-  proud: { lift: 6, tilt: 4 },
-  tired: { lift: -2, tilt: 0 },
-  dizzy: { lift: 14, tilt: 0, note: 'the spiral eyes are the read — the brow barely registers' },
-  determined: { lift: -4, tilt: 16 },
-  embarrassed: { lift: 12, tilt: -10 },
-  awe: { lift: 26, tilt: 0 },
-  suspicious: { lift: -2, tilt: 6, note: 'asymmetric in the renderer: one brow lifts to 18/−6, and one eye is drawn as a slit' },
-  relieved: { lift: 14, tilt: -4 },
-  puzzled: { lift: 6, tilt: 4, note: 'fully asymmetric in the renderer: brows at 16/−2 and −2/8 per side' },
-  deadpan: { lift: 2, tilt: 0, note: 'near-flat by design — emphasis reads through the accent, not the brow' },
-};
+/** [lift, tilt] per mood (tilt > 0 = the inner end lower) — a PROJECTION
+ *  of toon.ts's FACE_TABLE, the ONE face table in the tree (v7 P3 Seat 11):
+ *  every row below is built from the painter's own row at module load, so
+ *  this view holds no brow data of its own and cannot drift from what is
+ *  painted (tests/face-table §D's drift check is structural now).
+ *  Per-side overrides in the renderer are noted, not flattened. */
+export const BROW_TABLE: Record<Mood, BrowRow> = Object.fromEntries(
+  MOODS.map((m) => {
+    const r = FACE_TABLE[m];
+    const row: BrowRow = { lift: r.brow[0], tilt: r.brow[1], ...(r.browNote ? { note: r.browNote } : {}) };
+    return [m, row];
+  }),
+) as Record<Mood, BrowRow>;
 
 export interface BrowEmphasisOpts {
   /** 0..1. Scales the re-assertion: the swap accent (0.35×–1.6× moodCue's

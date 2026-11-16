@@ -10,7 +10,10 @@ against those files.
 
 Scope B: the remaining backticked identifiers in §5 (pipeline steps) must
 exist somewhere in the shipped corpus (template/src/**/*.ts,
-template/tools/*, scripts/*.py).
+template/tools/*, scripts/*.py) — EXCEPT the EXTERNAL_IDENTS allowlist
+below: names of fields belonging to artefacts produced outside this
+skill, which cannot grep-exist in the shipped corpus by construction.
+Allowlisted names are printed, never silently dropped.
 
 Also checked: the p4-24 honest-approximation blockquote appears VERBATIM
 in SKILL.md; all 7 operating modes appear in SKILL.md §3 and in
@@ -96,8 +99,23 @@ for p in list((SKILL / "template/src").rglob("*.ts")) + list((SKILL / "template/
     if p.is_file():
         corpus_b += p.read_text(errors="ignore")
 idents_b = sorted({i for i in (reduce_ident(s) for s in SPAN.findall(rest)) if i})
-missing_b = [i for i in idents_b if not word_in(i, corpus_b)]
-print(f"== Scope B: remaining §5 identifiers vs shipped corpus ==\n  checked={len(idents_b)} missing={missing_b}")
+# External-artefact identifiers (P2 docs gate): bare names §5 prose uses
+# for fields of artefacts produced OUTSIDE this skill. Each entry names
+# its owner artefact; an entry is legitimate only if the artefact is real
+# and the name is its actual field. Allowlisted names are excluded from
+# the corpus lookup ENTIRELY and always reported as external — a name
+# declared external must not silently start "passing" because some
+# shipped script happens to mention it. This list is printed on every
+# run and reviewed at wave close; it is not a general escape hatch: any
+# OTHER missing identifier still fails Scope B.
+#   owes — field of the `talerender-skeleton/1` report emitted by the
+#          TaleRender repo's tools/export/export_project_v2.mjs (its
+#          report object carries `owes,`; verified in that repo). SKILL.md
+#          §5 step 4 names "its `owes` list (the named manual remainder…)".
+EXTERNAL_IDENTS = {"owes"}
+external_b = [i for i in idents_b if i in EXTERNAL_IDENTS]
+missing_b = [i for i in idents_b if i not in EXTERNAL_IDENTS and not word_in(i, corpus_b)]
+print(f"== Scope B: remaining §5 identifiers vs shipped corpus ==\n  checked={len(idents_b)} missing={missing_b} external_allowlisted={external_b}")
 if missing_b:
     failures.append(f"scope B: {missing_b}")
 

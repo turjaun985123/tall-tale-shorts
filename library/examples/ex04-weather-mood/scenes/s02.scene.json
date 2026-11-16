@@ -1,0 +1,527 @@
+{
+ "format": "talerender-scene",
+ "version": 2,
+ "name": "ex04 S02 — the squall arrives",
+ "time": 4.192,
+ "duration": 5.466,
+ "shot": {
+  "id": "S02",
+  "at": 4.192,
+  "duration": 5.466,
+  "line": 1,
+  "atmosphere": "golden",
+  "cues": [
+   {
+    "t": 4.652,
+    "type": "whoosh",
+    "gain": 0.7
+   }
+  ],
+  "events": []
+ },
+ "camera": {
+  "eye": [
+   0.1,
+   1.6,
+   7.4
+  ],
+  "target": [
+   0.2,
+   1.1,
+   0.3
+  ],
+  "fovY": 36,
+  "keys": [
+   {
+    "t": 0.0,
+    "eye": [
+     0.1,
+     1.6,
+     7.4
+    ],
+    "target": [
+     0.2,
+     1.1,
+     0.3
+    ],
+    "fovY": 36
+   },
+   {
+    "t": 5.466,
+    "eye": [
+     0.2,
+     1.55,
+     6.8
+    ],
+    "target": [
+     0.2,
+     1.1,
+     0.3
+    ],
+    "fovY": 36
+   }
+  ]
+ },
+ "lights": {
+  "key": {
+   "color": "#FFD9A8",
+   "intensity": 2.4,
+   "position": [
+    -6.0,
+    7.0,
+    4.0
+   ],
+   "target": [
+    0.0,
+    0.0,
+    -2.0
+   ],
+   "shadow": true,
+   "shadowBox": 17.0,
+   "far": 80.0,
+   "bias": -0.0006,
+   "normalBias": 0.02
+  },
+  "rim": {
+   "color": "#FFE8C8",
+   "intensity": 0.35,
+   "position": [
+    3.0,
+    2.5,
+    -3.0
+   ]
+  },
+  "hemisphere": {
+   "sky": "#FFE3B3",
+   "ground": "#8A7A4A",
+   "intensity": 1.1
+  }
+ },
+ "post": {
+  "bokeh": {
+   "aperture": 0.001,
+   "focus": 7.0,
+   "maxblur": 0.007
+  },
+  "bloom": {
+   "threshold": 0.85,
+   "strength": 0.3,
+   "radius": 0.6
+  },
+  "grade": {
+   "vignette": 0.24,
+   "grain": 0.012,
+   "warm": 0.0,
+   "sat": 1.0,
+   "exposure": 1.0,
+   "time": 0.0
+  }
+ },
+ "resolution": {
+  "width": 1080,
+  "height": 1920
+ },
+ "textures": [
+  {
+   "id": "sky",
+   "generator": "sky-gradient",
+   "top": "#6B7FB8",
+   "horizon": "#F2C98A"
+  },
+  {
+   "id": "grass",
+   "generator": "grass",
+   "base": "#6B9A44"
+  }
+ ],
+ "nodes": [
+  {
+   "type": "mesh",
+   "name": "sky dome",
+   "texture": "sky",
+   "geometry": {
+    "kind": "sky-sphere",
+    "radius": 380.0,
+    "widthSegments": 32,
+    "heightSegments": 16
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "meadow ground",
+   "texture": "grass",
+   "geometry": {
+    "kind": "ground-disc",
+    "radius": 80.0,
+    "segments": 40,
+    "uvRepeat": 48.0
+   }
+  },
+  {
+   "type": "group",
+   "name": "tree 1",
+   "transform": [
+    {
+     "translate": [
+      -4.5,
+      0,
+      -2.6
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "trunk",
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.09,
+      "radiusBottom": 0.13,
+      "height": 1.6,
+      "segments": 8
+     },
+     "material": {
+      "color": "#5A4632",
+      "roughness": 0.9
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.8,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "canopy",
+     "geometry": {
+      "kind": "sphere",
+      "radius": 1.5,
+      "widthSegments": 12,
+      "heightSegments": 10
+     },
+     "material": {
+      "color": "#4E9A3C",
+      "roughness": 0.9
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        2.6,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "tree 2",
+   "transform": [
+    {
+     "translate": [
+      3.8,
+      0,
+      -4
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "trunk",
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.09,
+      "radiusBottom": 0.13,
+      "height": 1.6,
+      "segments": 8
+     },
+     "material": {
+      "color": "#5A4632",
+      "roughness": 0.9
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.8,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "canopy",
+     "geometry": {
+      "kind": "cone",
+      "radius": 1.15,
+      "height": 3.4,
+      "segments": 10
+     },
+     "material": {
+      "color": "#3E7A34",
+      "roughness": 0.9
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        2.8,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "tree 3",
+   "transform": [
+    {
+     "translate": [
+      6.5,
+      0,
+      -2.6
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "trunk",
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.09,
+      "radiusBottom": 0.13,
+      "height": 1.6,
+      "segments": 8
+     },
+     "material": {
+      "color": "#5A4632",
+      "roughness": 0.9
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.8,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "canopy",
+     "geometry": {
+      "kind": "sphere",
+      "radius": 1.5,
+      "widthSegments": 12,
+      "heightSegments": 10
+     },
+     "material": {
+      "color": "#4E9A3C",
+      "roughness": 0.9
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        2.6,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "cloud 1",
+   "geometry": {
+    "kind": "sphere",
+    "radius": 8,
+    "widthSegments": 12,
+    "heightSegments": 8
+   },
+   "material": {
+    "color": "#FFFFFF",
+    "roughness": 1.0
+   },
+   "transform": [
+    {
+     "translate": [
+      -30,
+      27,
+      -70
+     ]
+    },
+    {
+     "scale": [
+      1.8,
+      0.45,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "cloud 2",
+   "geometry": {
+    "kind": "sphere",
+    "radius": 10,
+    "widthSegments": 12,
+    "heightSegments": 8
+   },
+   "material": {
+    "color": "#FFFFFF",
+    "roughness": 1.0
+   },
+   "transform": [
+    {
+     "translate": [
+      18,
+      31,
+      -85
+     ]
+    },
+    {
+     "scale": [
+      1.8,
+      0.45,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "cloud 3",
+   "geometry": {
+    "kind": "sphere",
+    "radius": 6,
+    "widthSegments": 12,
+    "heightSegments": 8
+   },
+   "material": {
+    "color": "#FFFFFF",
+    "roughness": 1.0
+   },
+   "transform": [
+    {
+     "translate": [
+      -4,
+      23,
+      -55
+     ]
+    },
+    {
+     "scale": [
+      1.8,
+      0.45,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "character",
+   "name": "Finn",
+   "position": [
+    -0.8,
+    0,
+    0.6
+   ],
+   "height": 1.75,
+   "look": {
+    "body": "#DE7A35",
+    "head": "#FBF3E4",
+    "ears": "fox",
+    "tail": true
+   },
+   "state": {
+    "bob": -0.7,
+    "squash": 0,
+    "headTilt": 0,
+    "mood": "neutral",
+    "lean": -5.34,
+    "blink": 0
+   }
+  },
+  {
+   "type": "character",
+   "name": "Pip",
+   "position": [
+    1.5,
+    0,
+    0
+   ],
+   "height": 0.5,
+   "look": {
+    "body": "#7FB6D9",
+    "head": "#FDF6E3",
+    "kid": true,
+    "wing": true
+   },
+   "state": {
+    "bob": -0.35,
+    "squash": 0.02,
+    "headTilt": 0,
+    "mood": "neutral",
+    "lean": 2.385,
+    "blink": 0
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "cap_004",
+   "line": 1,
+   "s": 4.222,
+   "e": 5.205,
+   "text": "Then the wind",
+   "file": "../assets/cap_004.png"
+  },
+  {
+   "id": "cap_005",
+   "line": 1,
+   "s": 5.205,
+   "e": 6.533,
+   "text": "stood up, the trees",
+   "file": "../assets/cap_005.png"
+  },
+  {
+   "id": "cap_006",
+   "line": 1,
+   "s": 6.533,
+   "e": 7.675,
+   "text": "began to whisper,",
+   "file": "../assets/cap_006.png"
+  },
+  {
+   "id": "cap_007",
+   "line": 1,
+   "s": 7.675,
+   "e": 8.658,
+   "text": "and the first",
+   "file": "../assets/cap_007.png"
+  },
+  {
+   "id": "cap_008",
+   "line": 1,
+   "s": 8.658,
+   "e": 9.688,
+   "text": "rain arrived.",
+   "file": "../assets/cap_008.png"
+  }
+ ]
+}

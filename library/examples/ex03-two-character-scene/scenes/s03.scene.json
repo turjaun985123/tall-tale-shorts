@@ -1,0 +1,265 @@
+{
+ "format": "talerender-scene",
+ "version": 2,
+ "name": "ex03 S03 — the promise",
+ "time": 8.542,
+ "duration": 4.381,
+ "shot": {
+  "id": "S03",
+  "at": 8.542,
+  "duration": 4.381,
+  "line": 2,
+  "atmosphere": "noon",
+  "cues": [
+   {
+    "t": 9.042,
+    "type": "pop",
+    "gain": 0.4
+   }
+  ],
+  "events": []
+ },
+ "camera": {
+  "eye": [
+   0,
+   1.45,
+   6.2
+  ],
+  "target": [
+   -0.1,
+   1.0,
+   0.4
+  ],
+  "fovY": 36,
+  "keys": [
+   {
+    "t": 0.0,
+    "eye": [
+     0,
+     1.45,
+     6.2
+    ],
+    "target": [
+     -0.1,
+     1.0,
+     0.4
+    ],
+    "fovY": 36
+   },
+   {
+    "t": 4.381,
+    "eye": [
+     0.05,
+     1.4,
+     5.8
+    ],
+    "target": [
+     -0.1,
+     1.0,
+     0.4
+    ],
+    "fovY": 36
+   }
+  ]
+ },
+ "lights": {
+  "key": {
+   "color": "#FFF0D6",
+   "intensity": 2.6,
+   "position": [
+    7.0,
+    12.0,
+    5.0
+   ],
+   "target": [
+    0.0,
+    0.0,
+    -2.0
+   ],
+   "shadow": true,
+   "shadowBox": 17.0,
+   "far": 80.0,
+   "bias": -0.0006,
+   "normalBias": 0.02
+  },
+  "rim": {
+   "color": "#FFFFFF",
+   "intensity": 0.4,
+   "position": [
+    -3.0,
+    3.0,
+    -3.0
+   ]
+  },
+  "hemisphere": {
+   "sky": "#CFE6FF",
+   "ground": "#7A9A52",
+   "intensity": 1.25
+  }
+ },
+ "post": {
+  "bokeh": {
+   "aperture": 0.001,
+   "focus": 7.0,
+   "maxblur": 0.007
+  },
+  "bloom": {
+   "threshold": 0.85,
+   "strength": 0.25,
+   "radius": 0.6
+  },
+  "grade": {
+   "vignette": 0.24,
+   "grain": 0.012,
+   "warm": 0.0,
+   "sat": 1.0,
+   "exposure": 1.0,
+   "time": 0.0
+  }
+ },
+ "resolution": {
+  "width": 1080,
+  "height": 1920
+ },
+ "textures": [
+  {
+   "id": "sky",
+   "generator": "sky-gradient",
+   "top": "#6E9CC0",
+   "horizon": "#D8E8DA"
+  },
+  {
+   "id": "grass",
+   "generator": "grass",
+   "base": "#5B9A48"
+  },
+  {
+   "id": "parcel",
+   "generator": "solid",
+   "color": "#C8935A"
+  }
+ ],
+ "nodes": [
+  {
+   "type": "mesh",
+   "name": "sky dome",
+   "texture": "sky",
+   "geometry": {
+    "kind": "sky-sphere",
+    "radius": 380.0,
+    "widthSegments": 32,
+    "heightSegments": 16
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "meadow ground",
+   "texture": "grass",
+   "geometry": {
+    "kind": "ground-disc",
+    "radius": 80.0,
+    "segments": 40,
+    "uvRepeat": 48.0
+   }
+  },
+  {
+   "type": "character",
+   "name": "Finn",
+   "position": [
+    -0.565,
+    0,
+    0.6
+   ],
+   "height": 1.75,
+   "look": {
+    "body": "#DE7A35",
+    "head": "#FBF3E4",
+    "ears": "fox",
+    "tail": true
+   },
+   "state": {
+    "armL": [
+     46,
+     -34
+    ],
+    "armR": [
+     46,
+     -34
+    ],
+    "mood": "happy",
+    "talk": 0,
+    "blink": 0,
+    "holdR": {
+     "plate": "parcel",
+     "x0": -115,
+     "y0": -224
+    }
+   }
+  },
+  {
+   "type": "character",
+   "name": "Pip",
+   "position": [
+    0.55,
+    0,
+    0.2
+   ],
+   "height": 0.5,
+   "look": {
+    "body": "#7FB6D9",
+    "head": "#FDF6E3",
+    "kid": true,
+    "wing": true
+   },
+   "state": {
+    "bob": 0,
+    "squash": -0.005,
+    "headTilt": 0,
+    "blink": 0.25,
+    "look": [
+     -0.552,
+     0.056
+    ],
+    "headTurn": -0.304,
+    "mood": "happy"
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "cap_009",
+   "line": 2,
+   "s": 8.572,
+   "e": 9.449,
+   "text": "And Pip, who",
+   "file": "../assets/cap_009.png"
+  },
+  {
+   "id": "cap_010",
+   "line": 2,
+   "s": 9.449,
+   "e": 10.458,
+   "text": "loved surprises,",
+   "file": "../assets/cap_010.png"
+  },
+  {
+   "id": "cap_011",
+   "line": 2,
+   "s": 10.458,
+   "e": 11.547,
+   "text": "promised not to",
+   "file": "../assets/cap_011.png"
+  },
+  {
+   "id": "cap_012",
+   "line": 2,
+   "s": 11.547,
+   "e": 12.923,
+   "text": "peek.",
+   "file": "../assets/cap_012.png"
+  }
+ ],
+ "assets": {
+  "parcel": "../assets/parcel.png"
+ }
+}

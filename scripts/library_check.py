@@ -38,8 +38,16 @@ them fire only when a field is present, EXCEPT the phase-in rule: items
 with since >= "6.0" must carry category + timing, and params when their
 signature has parameters. Legacy items (since < "6.0") with zero v2 fields
 are valid - a coverage census reports migration progress, never a failure.
-The index <-> in-code LibraryItemMeta divergence is reported as WARNINGS
-only (reconciling the two metadata systems is Phase 2 work, not a gate).
+METADATA SINGLE SOURCE OF TRUTH (v7 P2, Seat 8): library/index.json is
+the ONLY catalog metadata. The former in-code LibraryItemMeta system
+(the *_LIBRARY meta arrays in poses.ts / toon.ts / looks.ts) is RETIRED
+- removed, not mirrored - because no consumer ever read it (discovery,
+preview generation and this check all read the index) while it covered
+only 63 of 501 items. What the code still owns is EXISTENCE: the code
+registries (POSES keys, the Mood / HatKind / NeckKind unions, the
+EXTRAS list, LOOK_PRESETS keys). Check 13 below GATES index <-> registry
+agreement for those six families in both directions, and fails if the
+retired meta system reappears in template/src.
 
   scripts/py scripts/library_check.py [--verbose] [--strict-previews]
 
@@ -63,9 +71,15 @@ KINDS = {"set", "atmosphere", "pose", "mood", "held", "prop3d", "sfx", "music", 
          "shot", "look", "motion",
          # v6 integration (Agent 01 merge seat): the Phase 2-4 kinds land
          # with their existence idioms in exists() below.
-         "clip", "character", "doc", "recipe", "example"}
+         "clip", "character", "doc", "recipe", "example",
+         # v7 P2 (Seat 8): the hat/neck/extra kinds land with their
+         # existence idioms in exists() below (the HatKind / NeckKind
+         # unions and the EXTRAS list in toon.ts) - the 22 items the
+         # retired in-code meta rows carried were undiscoverable until
+         # they were indexed here.
+         "hat", "neck", "extra"}
 VISUAL_KINDS = {"set", "atmosphere", "pose", "mood", "look", "held", "prop3d",
-                "shot", "motion", "clip", "character"}
+                "shot", "motion", "clip", "character", "hat", "neck", "extra"}
 EXEMPT_KINDS = {"sfx", "music", "tool", "doc", "recipe", "example"}   # non-visual: no preview file owed
 
 # ---- schema v2 vocabularies (mirror library/schemas/library-item.schema.json;
@@ -107,7 +121,8 @@ TRANSITION_KINDS = {"cut", "blend"}
 # exempt from the area-doc check because no area doc owns them yet
 AREA_DOCS = {"set": "worlds.md", "prop3d": "worlds.md", "atmosphere": "worlds.md",
              "held": "worlds.md", "pose": "acting.md", "mood": "acting.md",
-             "look": "acting.md", "motion": "acting.md", "shot": "cameras.md"}
+             "look": "acting.md", "motion": "acting.md", "shot": "cameras.md",
+             "hat": "acting.md", "neck": "acting.md", "extra": "acting.md"}
 V2_FIELDS = ["category", "tags", "params", "rigs", "requires", "provides",
              "depends", "composesWith", "timing", "rootMotion", "transitions",
              "previewSheet", "previewClip", "tests", "deprecated", "optInSwitch"]
@@ -201,6 +216,13 @@ def exists(item, cache):
         return re.search(rf"^  {re.escape(i)}:", src, re.M) is not None
     if kind == "mood":
         return f"'{i}'" in type_line(src, "Mood")
+    if kind == "hat":
+        return f"'{i}'" in type_line(src, "HatKind")
+    if kind == "neck":
+        return f"'{i}'" in type_line(src, "NeckKind")
+    if kind == "extra":
+        m = re.search(r"export const EXTRAS:\s*readonly string\[\] = \[([^\]]*)\]", src)
+        return bool(m) and f"'{i}'" in m.group(1)
     if kind == "held":
         return record_key_in(src, i)
     if kind == "sfx":
@@ -349,84 +371,122 @@ def find_cycles(graph):
     return cycles
 
 
-def incode_families(cache):
-    """Parse the in-code *_LIBRARY families (template/src/core/library.ts
-    format): {family: set-of-bare-ids} or {family: None} when unparseable."""
+def code_registries(cache):
+    """Parse the CODE REGISTRIES that define existence for the six
+    look/acting families: {family: set-of-bare-ids} or {family: None}
+    when unparseable. These registries are runtime data (the POSES
+    record, the Mood / HatKind / NeckKind unions and their HATS /
+    NECKS / MOODS lists, the EXTRAS list, LOOK_PRESETS) - they are NOT
+    catalog metadata; the catalog lives only in library/index.json."""
     def read(rel):
         if rel not in cache:
             p = SKILL / rel
             cache[rel] = p.read_text() if p.is_file() else ""
         return cache[rel]
 
-    def block(src, marker, end="];"):
-        j = src.find(marker)
-        if j < 0:
-            return ""
-        k = src.find(end, j)
-        return src[j:k] if k >= 0 else ""
-
-    def quoted(block_text):
-        return set(re.findall(r"'([^']+)'", block_text))
+    def quoted(text):
+        return set(re.findall(r"'([^']+)'", text))
 
     fams = {}
     poses = read("template/src/core/poses.ts")
-    fams["pose"] = set(re.findall(r"poseMeta\('([^']+)'",
-                                  block(poses, "POSES_LIBRARY"))) or None
+    j = poses.find("export const POSES = {")
+    k = poses.find("\n}", j)
+    fams["pose"] = set(re.findall(r"^  ([A-Za-z]\w*):",
+                                  poses[j:k] if j >= 0 and k >= 0 else "",
+                                  re.M)) or None
     toon = read("template/src/core/toon.ts")
-    fams["mood"] = set(re.findall(r"moodMeta\('([^']+)'",
-                                  block(toon, "MOODS_LIBRARY"))) or None
-    m = re.search(r"export const HATS:\s*readonly HatKind\[\] = \[([^\]]*)\]", toon)
-    fams["hat"] = quoted(m.group(1)) if m else None
-    m = re.search(r"export const NECKS:\s*readonly NeckKind\[\] = \[([^\]]*)\]", toon)
-    fams["neck"] = quoted(m.group(1)) if m else None
+    fams["mood"] = quoted(type_line(toon, "Mood")) or None
+    fams["hat"] = quoted(type_line(toon, "HatKind")) or None
+    fams["neck"] = quoted(type_line(toon, "NeckKind")) or None
     m = re.search(r"export const EXTRAS:\s*readonly string\[\] = \[([^\]]*)\]", toon)
     fams["extra"] = quoted(m.group(1)) if m else None
     looks = read("template/src/core/looks.ts")
-    lp = block(looks, "LOOK_PRESETS", "\n}")
+    j = looks.find("LOOK_PRESETS")
+    k = looks.find("\n}", j)
+    lp = looks[j:k] if j >= 0 and k >= 0 else ""
     fams["look"] = set(re.findall(r"^  ([A-Za-z]\w*):", lp, re.M)) or None
     return fams
 
 
-def divergence_report(items, cache):
-    """WARNINGS only (never failures): index.json vs the in-code
-    LibraryItemMeta families. Phase 2 owns reconciling the two systems."""
-    warns = []
-    fams = incode_families(cache)
+# The retired dual-metadata system (v7 P2, Seat 8): catalog prose lived
+# in BOTH index.json and in-code meta arrays that no consumer read.
+# index.json is now the single source of truth; these tokens must never
+# reappear in template/src (CLIP_LIBRARY / ACTING_LIBRARY are unrelated
+# runtime ClipDef registries and are NOT part of this tripwire).
+RETIRED_META_TOKENS = ("LibraryItemMeta", "POSES_LIBRARY", "MOODS_LIBRARY",
+                       "HATS_LIBRARY", "NECKS_LIBRARY", "EXTRAS_LIBRARY",
+                       "LOOKS_LIBRARY")
+
+# RECONCILIATION EXEMPTION (v7 post-flip reconciliation, Seat 5, finding
+# rec-05 - DISCLOSED, not silent): template/src/core/library.ts is a
+# types-only base-tree file (the LibraryKind / LibraryItemMeta TYPE
+# definitions; it carries no registry, no runtime code, and - per the
+# whole-tree consumer grep recorded in rec-05 - zero importers on the
+# reconciled tree). It is retained because deleting base-tree files is a
+# promotion-time decision, not a port decision. Its header prose names
+# the retired arrays historically, so the token tripwire exempts this
+# ONE named file; the tripwire stays armed on every other file under
+# template/src, and check 13(a) above still gates all six registry
+# families against the index with zero divergence allowed. If/when
+# library.ts is deleted at promotion, this exemption must go with it.
+TRIPWIRE_EXEMPT_FILES = {"template/src/core/library.ts"}
+
+
+def metadata_gate(items, cache):
+    """Check 13 - a GATE (failures, not warnings): the single source of
+    truth holds. (a) For each of the six code-registry families, the
+    index id set must equal the code registry id set, both directions.
+    (b) The retired in-code meta system must not reappear in
+    template/src (one disclosed exemption: TRIPWIRE_EXEMPT_FILES,
+    rec-05). Returns (report_lines, failures)."""
+    lines, fails = [], []
+    fams = code_registries(cache)
     by_kind = {}
     for it in items:
         by_kind.setdefault(it.get("kind"), set()).add(it.get("id"))
-    for fam in ("pose", "mood", "look"):
+    total = 0
+    for fam in ("pose", "mood", "look", "hat", "neck", "extra"):
         code_ids = fams.get(fam)
         if code_ids is None:
-            warns.append(f"{fam}: could not parse the in-code *_LIBRARY family "
-                         f"(divergence unmeasured)")
+            fails.append(f"metadata: could not parse the '{fam}' code "
+                         f"registry (single-source reconciliation "
+                         f"unmeasured - failing closed)")
+            lines.append(f"  {fam}: UNPARSEABLE code registry")
             continue
         idx_ids = by_kind.get(fam, set())
+        total += len(idx_ids)
         only_code = sorted(code_ids - idx_ids)
         only_idx = sorted(idx_ids - code_ids)
         if only_code:
-            warns.append(f"{fam}: {len(only_code)} id(s) in code meta but not in "
-                         f"index: {', '.join(only_code)}")
+            fails.append(f"metadata: {fam}: {len(only_code)} id(s) exist "
+                         f"in the code registry but not in index.json "
+                         f"(undiscoverable): {', '.join(only_code)}")
         if only_idx:
-            warns.append(f"{fam}: {len(only_idx)} id(s) in index but not in code "
-                         f"meta: {', '.join(only_idx)}")
+            fails.append(f"metadata: {fam}: {len(only_idx)} id(s) in "
+                         f"index.json but not in the code registry "
+                         f"(phantom catalog entries): "
+                         f"{', '.join(only_idx)}")
         if not only_code and not only_idx:
-            warns.append(f"{fam}: code meta and index agree ({len(idx_ids)} ids)")
-    for fam in ("hat", "neck", "extra"):
-        code_ids = fams.get(fam)
-        if code_ids is None:
-            warns.append(f"{fam}: could not parse the in-code family "
-                         f"(divergence unmeasured)")
-        else:
-            warns.append(f"{fam}: {len(code_ids)} in-code meta rows "
-                         f"({', '.join(sorted(code_ids))}) have NO index kind - "
-                         f"undiscoverable through the catalog")
-    warns.append("format: in-code meta uses dotted ids ('pose.react') + string "
-                 "optIn; index uses bare ids + boolean optIn (v2 adds optInSwitch "
-                 "to carry the string form)")
-    warns.append("format: in-code kind vocabulary (pose|mood|hat|neck|extra|look|"
-                 "world|prop|shot|sound|caption) != index kinds (12)")
-    return warns
+            lines.append(f"  {fam}: index == code registry "
+                         f"({len(idx_ids)} ids)")
+    src_root = SKILL / "template" / "src"
+    for p in sorted(src_root.rglob("*.ts")):
+        if p.relative_to(SKILL).as_posix() in TRIPWIRE_EXEMPT_FILES:
+            continue   # rec-05 disclosed exemption (see above)
+        text = p.read_text()
+        for tok in RETIRED_META_TOKENS:
+            if tok in text:
+                fails.append(f"metadata: retired dual-metadata token "
+                             f"'{tok}' reappeared in "
+                             f"{p.relative_to(SKILL)} - library/index.json "
+                             f"is the single catalog source of truth "
+                             f"(v7 P2); register the item there instead")
+    lines.append(f"  retired in-code meta system: absent from template/src "
+                 f"(tripwire armed on {len(RETIRED_META_TOKENS)} tokens; "
+                 f"exempt: {', '.join(sorted(TRIPWIRE_EXEMPT_FILES))} - "
+                 f"types-only base file, rec-05 disposition)")
+    lines.append(f"  families reconciled: 6 ({total} ids, 0 divergence)")
+    return lines, fails
 
 
 # --------------------------------------------------------------------------
@@ -731,18 +791,21 @@ def main():
         fails.append(f"--strict-previews: {len(pending)} visual preview(s) "
                      f"still pending")
 
+    # --- metadata single-source gate (check 13 - FAILURES, v7 P2) ---
+    # Runs before the FAIL print so its failures are listed with the rest.
+    meta_lines, meta_fails = metadata_gate(items, cache)
+    fails.extend(meta_fails)
+
     for f in fails:
         print("FAIL", f)
     if exempt_warnings:
         print(f"PREVIEW-EXEMPT WARNINGS ({len(exempt_warnings)} - warnings only):")
         for w in exempt_warnings:
             print("  warn:", w)
-    # --- divergence report (check 13 - warnings, never failures) ---
-    warns = divergence_report(items, cache)
-    print(f"DIVERGENCE (index vs in-code LibraryItemMeta - warnings only, "
-          f"{len(warns)} lines; Phase 2 reconciles):")
-    for w in warns:
-        print("  warn:", w)
+    print("METADATA (single source of truth: library/index.json - "
+          "check 13, gated):")
+    for line in meta_lines:
+        print(line)
     # --- preview census (v1 line, kept) ---
     print(f"PREVIEWS: {rendered} rendered / {exempt} exempt (non-visual: "
           f"sfx, music, tool, doc, recipe, example) / {exempt_with_reason} "
@@ -754,13 +817,50 @@ def main():
     if pending and verbose:
         for p in pending:
             print("  pending preview:", p)
-    # --- previewSheet census (check 12a - census only) ---
-    animated = [it for it in items
-                if isinstance(it.get("timing"), dict)
-                and it["timing"].get("mode") in ("track", "loop")]
-    with_sheet = [it for it in animated if it.get("previewSheet")]
-    print(f"PREVIEW SHEETS: {len(with_sheet)}/{len(animated)} animated-timing "
-          f"items carry previewSheet (census only)")
+    # --- previewSheet census (check 12a - FROZEN denominator, v7 P2 Seat 9) ---
+    # The sheet denominator is FROZEN in library/preview-manifest.json
+    # (definition + convention: docs/PREVIEW-CONVENTION.md). It is NEVER
+    # recomputed from timing fields: the pre-freeze line counted items of
+    # any kind with timing.mode track|loop (166) while the pending
+    # animated kinds summed to 186, and the two sets differ by 60/40
+    # items class by class (reconciliation in the manifest). Frozen
+    # definition: an item is sheet-owed iff kind in {clip, motion, shot}
+    # and it is not previewExempt (exempt_reasons above, which now
+    # includes the p2-09 T4 audit's 7 reclassifications). The manifest
+    # must agree with the recomputed owed set or the check FAILS - a
+    # census that drifts from its manifest is exactly the failure this
+    # freeze exists to end.
+    sheet_owed = [it for it in items
+                  if it["kind"] in ("clip", "motion", "shot")
+                  and (it["kind"], it["id"]) not in exempt_reasons]
+    with_sheet = [it for it in sheet_owed if it.get("previewSheet")]
+    manifest_path = SKILL / "library" / "preview-manifest.json"
+    frozen_total = frozen_gen = frozen_blocked = None
+    try:
+        mdata = json.loads(manifest_path.read_text())
+        mden = mdata["denominator"]
+        frozen_total = mden["sheetOwedTotal"]
+        frozen_gen = mden["generatable"]
+        frozen_blocked = mden["blocked"]
+        m_owed = [e for e in mdata["items"] if e["sheet"]["owed"]]
+        if len(m_owed) != len(sheet_owed) or \
+                {f"{e['kind']}:{e['id']}" for e in m_owed} != \
+                {f"{it['kind']}:{it['id']}" for it in sheet_owed}:
+            raise ValueError("manifest per-item sheet-owed set disagrees "
+                             "with the frozen definition recomputed here")
+        if frozen_total != len(sheet_owed):
+            raise ValueError(f"manifest sheetOwedTotal {frozen_total} != "
+                             f"recomputed {len(sheet_owed)}")
+    except Exception as e:
+        msg = (f"preview-manifest: frozen sheet denominator unavailable "
+               f"or inconsistent ({e}) - see docs/PREVIEW-CONVENTION.md")
+        print("FAIL", msg)
+        fails.append(msg)
+    if frozen_total is not None:
+        print(f"PREVIEW SHEETS: {len(with_sheet)}/{frozen_total} sheet-owed "
+              f"items carry previewSheet (FROZEN denominator - "
+              f"library/preview-manifest.json; generatable {frozen_gen}, "
+              f"blocked {frozen_blocked})")
     # --- v2 coverage report (check 15 - never a failure) ---
     total = len(items)
     cov = []

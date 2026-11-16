@@ -68,6 +68,38 @@ eq(JSON.stringify(evaluateController(cdef, {}, cAnchors, 6)), '{}', 'missing cli
 eq(JSON.stringify(blendPartials({ lean: 3, mood: 'calm' }, { lean: 9, mood: 'shock' }, 0)), JSON.stringify({ lean: 3, mood: 'calm' }), 'blendPartials w=0 is pure from');
 eq(JSON.stringify(blendPartials({ lean: 3, mood: 'calm' }, { lean: 9, mood: 'shock' }, 1)), JSON.stringify({ lean: 9, mood: 'shock' }), 'blendPartials w=1 is pure to');
 
+// ── 1b. P3-14: phase blends along the SHORTEST ARC (b2-12 G4/P6) ────────
+// Wrap-boundary case: from phase 0.1 to phase 2PI-0.1 (the same drawn
+// phase as -0.1). A plain lerp sweeps 6.083 rad the long way round and
+// its midpoint is PI (feet exactly swapped, legs spun backwards through
+// the crossfade); the shortest arc is -0.2 rad and its midpoint is 0.
+{
+  const TAU = Math.PI * 2;
+  const from = { phase: 0.1 }, to = { phase: TAU - 0.1 };
+  near(blendPartials(from, to, 0).phase, 0.1, 'P3-14 blend phase w=0: pure from');
+  near(blendPartials(from, to, 0.5).phase, 0.0, 'P3-14 blend phase wrap midpoint = 0 (short arc), NOT PI (long-way lerp)');
+  const end = blendPartials(from, to, 1).phase;
+  near(Math.atan2(Math.sin(end - to.phase), Math.cos(end - to.phase)), 0, 'P3-14 blend phase w=1: equals to (mod 2PI, the drawn state)');
+  // total sweep across the blend is the short arc (0.2), never the long (6.083)
+  let sweep = 0, prev = blendPartials(from, to, 0).phase;
+  for (let i = 1; i <= 100; i++) { const v = blendPartials(from, to, i / 100).phase; sweep += Math.abs(v - prev); prev = v; }
+  near(sweep, 0.2, 'P3-14 blend phase total sweep across wrap = 0.2 rad (short arc)', 1e-9);
+  ok(sweep < Math.PI, 'P3-14 blend phase sweep is bounded by PI (never the long way round)');
+  // forward wrap crossing (the walk->run case): from 5.9 to 0.35.
+  // Shortest arc delta = -5.55 + 2PI = +0.73319 rad; midpoint =
+  // 5.9 + 0.36659 = 6.26659 (=-0.01659 mod 2PI). Plain lerp midpoint
+  // would be 3.125 — half a cycle away from both endpoints.
+  const f2 = { phase: 5.9 }, t2 = { phase: 0.35 };
+  const mid2 = blendPartials(f2, t2, 0.5).phase;
+  near(mid2, 6.26659, 'P3-14 blend phase forward-wrap midpoint = 6.26659 (short arc)', 1e-4);
+  near(Math.atan2(Math.sin(mid2 - -0.01659), Math.cos(mid2 - -0.01659)), 0, 'P3-14 blend phase forward-wrap midpoint = -0.01659 (mod 2PI)', 1e-4);
+  ok(Math.abs(mid2 - 3.125) > 3, 'P3-14 blend phase forward-wrap midpoint is NOT the long-way lerp (3.125)');
+  // non-phase numerics still lerp plainly, and one-sided phase steps as before
+  near(blendPartials({ phase: 0.1, lean: 0 }, { phase: TAU - 0.1, lean: 10 }, 0.5).lean, 5, 'P3-14 blend: lean still lerps linearly beside phase');
+  eq(blendPartials({ phase: 1 }, {}, 0.7).phase, undefined, 'P3-14 blend: one-sided phase follows the discrete switch (absent at w>=0.5)');
+  eq(blendPartials({ phase: 1 }, {}, 0.3).phase, 1, 'P3-14 blend: one-sided phase holds from-side below w=0.5');
+}
+
 // ── 2. Interrupt: a transition firing DURING an open blend ───────────────
 // A --word go@2.0, blend 1.0--> B --word stop@2.4, blend 0.4--> C
 // constant leans 0 / 100 / 200 make the composition arithmetic exact.

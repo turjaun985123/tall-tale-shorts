@@ -132,7 +132,7 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
   { const st = cut(0);
     add({ id: 'S01', at: st, note: 'Finn walks in carrying the parcel (base = walk gait); Pip waits, watching', draw(lt, d, t, blit) {
       stage(t);
-      shoot(MD.scene, [finn, pip], V3(-0.6, 1.9, 8.8), V3(-0.4, 1.85, 8.2), V3(-0.5, 1.25, 0.4), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
+      shoot(MD.scene, [finn, pip], V3(-0.6, 1.6, 8.8), V3(-0.4, 1.55, 8.2), V3(-0.5, 0.95, 0.4), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
       blit();
     } });
     cue(st + 0.05, 'whoosh', { gain: 0.4 }); }
@@ -141,7 +141,7 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
   { const st = cut(1);
     add({ id: 'S02', at: st, note: 'Finn delivers his line: arms rise into the carry on "parcel", the gasp preempts on "butterfly", the carry resumes; Pip listens throughout', draw(lt, d, t, blit) {
       stage(t);
-      shoot(MD.scene, [finn, pip], V3(-0.1, 1.8, 6.6), V3(0, 1.75, 6.1), V3(-0.1, 1.3, 0.4), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
+      shoot(MD.scene, [finn, pip], V3(-0.1, 1.5, 6.6), V3(0, 1.45, 6.1), V3(-0.1, 1.0, 0.4), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
       blit();
     } });
     cue(wButterfly, 'pop', { gain: 0.55 }); }
@@ -151,7 +151,7 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
     add({ id: 'S03', at: st, note: 'Pip promises not to peek — a nod on the line; Finn\'s rig has settled back to idle', draw(lt, d, t, blit) {
       stageFinn(t);
       stagePip(t, mergePartials(nodClip(lt - 0.5), { mood: 'happy' }));
-      shoot(MD.scene, [finn, pip], V3(0, 1.75, 6.2), V3(0.05, 1.7, 5.8), V3(-0.1, 1.3, 0.4), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
+      shoot(MD.scene, [finn, pip], V3(0, 1.45, 6.2), V3(0.05, 1.4, 5.8), V3(-0.1, 1.0, 0.4), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
       blit();
     } });
     cue(st + 0.5, 'pop', { gain: 0.4 }); }

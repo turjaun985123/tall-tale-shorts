@@ -71,7 +71,7 @@ near('kid 0.20 stool: foot plants', kidStool.footY, 1000, 0.6);
 
 // moves.ts continuity: the crouch just before the legs-cut must equal toon's seated body drop
 {
-  const seat = 0.5, heightM = 1.75, sitS = seat * 1024 / heightM;
+  const seat = 0.5, heightM = 1.75, sitS = seat * 1024 / (heightM / 0.96); // Toon#set's REAL conversion (H = heightM/0.96) — v7 P3 p3-12: this test previously transcribed the clip's own wrong divisor (1024/heightM) and so certified a ~10.9u step at the cut
   const fn = sitDownClip({ seat, heightM, dur: 1.15 });
   const stepT = 0.62 * 1.15;
   const before = fn(stepT - 1e-4);

@@ -26,7 +26,8 @@ what the skill already shipped).
 - `library/previews/` — preview images, always named **`<kind>-<id>.jpg`**
   (the exact name `capture castsheet` writes; there is no other convention).
   A preview is REQUIRED for every **visual** kind — `set`, `atmosphere`,
-  `pose`, `mood`, `look`, `held`, `prop3d`, `shot`, `motion` — and is always
+  `pose`, `mood`, `look`, `held`, `prop3d`, `shot`, `motion`, `hat`,
+  `neck`, `extra` — and is always
   an engine render (a castsheet frame, or a starring frame from a probe /
   test film), never generated art. **Non-visual kinds are EXEMPT:** `sfx`,
   `music` and `tool` items have no picture to show — their `preview` field
@@ -58,7 +59,7 @@ Required fields — **every entry carries all 8**, plus `file` and `call`:
 | field | meaning |
 |---|---|
 | `id` | the exact code name (export, record key, PROPS key, cue name or tool stem). The check greps for it — invent nothing. Ids are unique **within a kind** (the held prop `stamp` and the sfx cue `stamp` are different items in different files; the kind disambiguates). |
-| `kind` | `set` · `atmosphere` · `pose` · `mood` · `held` · `prop3d` · `sfx` · `music` · `tool` · `shot` · `look` · `motion` |
+| `kind` | `set` · `atmosphere` · `pose` · `mood` · `held` · `prop3d` · `sfx` · `music` · `tool` · `shot` · `look` · `motion` · `clip` · `character` · `recipe` · `doc` · `example` · `hat` · `neck` · `extra` |
 | `name` | human display name |
 | `snippet` | a copy-pasteable usage line, in the idiom the template itself uses |
 | `captionSafe` | what this item means for the caption zone (y 1340–1550) and caption legibility — the honest constraint, not marketing |
@@ -118,7 +119,7 @@ fields is valid. Requirements phase in by the item's own `since`:
 | `timing` | object | **yes** | `{mode, seconds, loop}` — `mode` ∈ `state` (a held state; duration is the shot's choice) · `track` (a function of t) · `oneshot` (fixed-length behaviour) · `loop` (repeats). `seconds` = the fixed duration when the item has one, else `null`. `loop: true` requires mode `loop` or `track` |
 | `rootMotion` | string (enum) | no | who supplies root displacement: `none` · `inplace` (cyclic in place; shot code moves the root) · `external` (the item generates root motion). Poses/moods/looks — static bundles — may not claim `external` |
 | `transitions` | string[] | no | how other animation may join this item: subset of `cut` · `blend`. Poses must include `cut` when the field is present |
-| `previewSheet` | path | no | keyframe contact-sheet preview for animated items (start / anticipation / action / contact / follow-through / final) — a real render, recorded only when the file exists |
+| `previewSheet` | path | no | keyframe contact-sheet preview for animated items (start / anticipation / action / contact / follow-through / final) — a real render, recorded only when the file exists. **Convention + FROZEN sheet denominator (183 sheet-owed items, v7 P2): `docs/PREVIEW-CONVENTION.md`; per-item state: `library/preview-manifest.json`** |
 | `previewClip` | path | no | animated preview — a real video-mode render of the item, never placeholder art; recorded only when the file exists |
 | `tests` | string[] | no | test references covering this item; each must resolve to an existing file/directory in the skill. **Never backfill plausible-looking refs** — an item gains a ref only when a test really covers it |
 | `deprecated` | string \| null | no | `"<version> — use <kind:id>"`, e.g. `"6.0 — use motion:walkCycle"`; the named replacement must exist in the catalog |
@@ -162,14 +163,24 @@ exported call head), `character` (a CharacterDef literal: `id: '<id>'` in
 `core/characters.ts`), `recipe` (the clip idioms, plus Python record keys
 in `RECIPES`), `doc` and `example` (the named file exists and is
 non-empty — the file IS the item). `doc`/`recipe`/`example` are non-visual
-and join the exempt preview set. Still unadded (no catalog kind yet):
-`rig`, `transition`, `secondary`, `hat`, `neck`, `extra`.
+and join the exempt preview set. At v7 P2 three more kinds landed the
+same way: `hat`, `neck`, `extra` (existence = the `HatKind` / `NeckKind`
+unions and the `EXTRAS` list in `core/toon.ts`; they are visual kinds —
+identity fields drawn on the figure — and owe previews). Still unadded
+(no catalog kind yet): `rig`, `transition`, `secondary`.
 
-**Two metadata systems:** the in-code `LibraryItemMeta` rows
-(`template/src/core/library.ts` — dotted ids, string `optIn`, its own kind
-vocabulary) still exist beside this index. The check prints their divergence
-as a **warning report**, not a failure; reconciling the two systems is
-scheduled Phase 2 work. Where they disagree today, the index + the code win.
+**One metadata system (v7 P2):** this index is the SINGLE source of
+truth for catalog metadata. The former in-code meta rows (a separate
+type with dotted ids, string `optIn` and its own kind vocabulary) are
+RETIRED — removed, because no consumer read them (discovery, preview
+generation and the check all read this index) and they covered only
+63 of the catalog's items. What code still owns is existence: the
+runtime registries (`POSES`, the `Mood` / `HatKind` / `NeckKind`
+unions, `EXTRAS`, `LOOK_PRESETS`). The check GATES the six families'
+id sets — index must equal registry, both directions — and fails if
+the retired meta system reappears in `template/src`. To register an
+item you edit this index (plus its area doc); there is no second
+registration to keep in sync.
 
 ## Adding an item (the same patch does all three)
 
@@ -181,7 +192,10 @@ scheduled Phase 2 work. Where they disagree today, the index + the code win.
    "Pairs with" facts, never invent them).
 3. A doc entry in the item's area doc, in the fixed shape below.
 Then run `scripts/py scripts/library_check.py` — it must print
-`LIBRARY OK` before the patch is done.
+`LIBRARY OK` before the patch is done. (For the six registry families
+— pose, mood, look, hat, neck, extra — the code registry entry IS
+step 1's code; the gate fails until the index entry in step 2 names
+the same id.)
 
 ## Area-doc entry shape (closed field set)
 
@@ -228,9 +242,10 @@ sanity (static bundles may not claim `external`) · transitions ⊆
 {cut, blend} (poses must include `cut`) · `tests` refs resolve to real
 files · `deprecated` carries a version and an existing replacement.
 
-Two reports print every run and are **never failures**: the
-index ↔ in-code-meta **divergence report** (warnings; Phase 2 reconciles),
-and the **v2 coverage census** (how many items carry each v2 field).
+One report prints every run and is **never a failure**: the **v2
+coverage census** (how many items carry each v2 field). The metadata
+reconciliation (index ↔ code registries, six families) is a **gate**,
+not a report — see "One metadata system" above.
 `--strict-previews` turns pending *visual* previews into failures — the
 release-gate form; default mode keeps them census-only so work in progress
 stays committable.

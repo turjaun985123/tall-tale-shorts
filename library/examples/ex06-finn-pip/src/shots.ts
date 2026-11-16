@@ -135,7 +135,7 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
       finn.set(mergePartials(idleBreatheClip(t), poseClipFn('listen', 3)(lt), { mood: 'worried', blink: blink(t) }));
       pip.at(FINN_W.x + 330 * PAIR_UNIT_M, 0, FINN_W.z);
       pip.set(mergePartials(careChain.fn(t - cut(2)), { blink: blink(t, 0.5) }));
-      shoot(MD.scene, [finn, pip], V3(0.85, 1.7, 6.4), V3(0.9, 1.65, 6.0), V3(0.85, 1.15, 0.3), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
+      shoot(MD.scene, [finn, pip], V3(0.85, 1.45, 6.4), V3(0.9, 1.4, 6.0), V3(0.85, 0.9, 0.3), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
       blit();
     } }); }
 
@@ -160,7 +160,7 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
         const s = DROP.at(pairT - fumbleT), w = pairToWorld(s.pos);
         berry.visible = true; berry.position.set(w.x, w.y, w.z);
       }
-      shoot(MD.scene, [finn, pip], V3(0.85, 1.65, 6.0), V3(0.9, 1.6, 5.7), V3(0.85, 1.1, 0.4), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
+      shoot(MD.scene, [finn, pip], V3(0.85, 1.4, 6.0), V3(0.9, 1.35, 5.7), V3(0.85, 0.85, 0.4), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
       blit();
     } }); }
 
@@ -190,7 +190,7 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
         pip.set({ mood: 'happy', lean: -12, bob: Math.sin(t * 20) * 3, blink: blink(t, 0.5) });
         if (u >= 1) pip.group.visible = false;
       }
-      const f = craneUp(V3(0.9, 1.7, 6.2), V3(1.6, 3.4, 8.6), V3(0.85, 1.1, 0.4), V3(1.8, 1.6, -0.6), camK(lt, d));
+      const f = craneUp(V3(0.9, 1.4, 6.2), V3(1.6, 2.85, 8.6), V3(0.85, 0.8, 0.4), V3(1.8, 1.05, -0.6), camK(lt, d));
       shoot(MD.scene, [finn, pip], V3(f.pos.x, f.pos.y, f.pos.z), V3(f.pos.x, f.pos.y, f.pos.z), V3(f.look.x, f.look.y, f.look.z), null, 1, FIELD);
       blit();
     } });

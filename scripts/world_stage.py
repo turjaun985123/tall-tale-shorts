@@ -75,9 +75,14 @@ Usage:
   python3 world_stage.py --out DIR [--skill SKILL_ROOT]
                          [--accounting ACCOUNTING.json] [--only kind-id]
   # full catalog run (this seat's delivered run):
-  python3 world_stage.py --skill ~/workspace/custom-skills/tall-tale-shorts \
-      --accounting ~/workspace/chrome-replacement/batch3/B3-07/ACCOUNTING.json \
+  python3 world_stage.py --skill <skill root> \
+      --accounting <ACCOUNTING.json> \
       --out run
+The skill root defaults to the ONE shared resolver
+(template/tools/skill_root.py: --skill flag, else $TALL_TALE_SKILL,
+else $SKILL, else marker walk-up, else scaffold stamp, else fail
+naming every location tried) — v7 P2 deleted the hard-coded
+home-directory DEFAULT_SKILL this file used to carry.
 Exit: 0 = run completed (blocked items are the report, not a
 failure); 2 = bad arguments / missing inputs.
 """
@@ -90,7 +95,15 @@ from collections import Counter
 from pathlib import Path
 
 CONVENTION = "R1-07 world staging v1 (APPROVED R-W1..R-W4, 2026-11-16) + R2-09 unblocking pass (R-W5 five painters resolved, talerender 67fd9ef)"
-DEFAULT_SKILL = Path.home() / "workspace/custom-skills/tall-tale-shorts"
+
+# The shared skill-root resolver lives in template/tools/ (it is the
+# one module every scaffold copies); scripts/ is its sibling in the
+# skill tree, so locating the MODULE relative to this file is stable.
+# This finds the resolver only — the skill root itself is resolved by
+# skill_root.resolve_skill_root, never derived here.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent
+                       / "template" / "tools"))
+from skill_root import SkillRootError, resolve_skill_root  # noqa: E402
 
 
 def f32(x):
@@ -983,8 +996,9 @@ def reconcile(acc_items, rows):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--skill", default=str(DEFAULT_SKILL),
-                    help="skill root holding library/index.json")
+    ap.add_argument("--skill", default=None,
+                    help="skill root holding library/index.json "
+                         "(default: shared resolver — see module docstring)")
     ap.add_argument("--out", required=True,
                     help="run dir: scenes under <out>/world, manifest at <out>/manifest.json")
     ap.add_argument("--accounting", default="",
@@ -993,7 +1007,11 @@ def main(argv=None):
                     help="emit a single item, '<kind>-<id>'")
     a = ap.parse_args(argv)
 
-    skill = Path(a.skill)
+    try:
+        skill = resolve_skill_root(explicit=a.skill, tool_file=__file__)
+    except SkillRootError as exc:
+        print("world_stage: %s" % exc, file=sys.stderr)
+        return 2
     index_path = skill / "library" / "index.json"
     if not index_path.is_file():
         print("world_stage: no library index at %s" % index_path,

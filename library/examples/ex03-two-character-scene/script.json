@@ -1,1 +1,26 @@
-{"gap":0.18,"lead":0.3,"lines":[{"text":"All morning, Finn had carried the parcel across the meadow."},{"text":"I brought the parcel, Pip — careful, a butterfly lives inside."},{"text":"And Pip, who loved surprises, promised not to peek."}],"music":"bed","outro":1.0,"sources":["Example production for the Tall Tale Shorts v6 library — no factual claims; the story is invented to teach control priorities and dialogue listener behaviour."],"speed":1.0,"title":"EX03 — The Parcel (control priorities + a listening partner)","voice":"am_michael"}
+{
+ "gap": 0.18,
+ "lead": 0.3,
+ "lines": [
+  {
+   "caps": "All morning, Finn | had carried the | parcel across the | meadow.",
+   "text": "All morning, Finn had carried the parcel across the meadow."
+  },
+  {
+   "caps": "I brought the | parcel, Pip — | careful, a | butterfly lives | inside.",
+   "text": "I brought the parcel, Pip — careful, a butterfly lives inside."
+  },
+  {
+   "caps": "And Pip, who | loved surprises, | promised not to | peek.",
+   "text": "And Pip, who loved surprises, promised not to peek."
+  }
+ ],
+ "music": "bed",
+ "outro": 1.0,
+ "sources": [
+  "Example production for the Tall Tale Shorts v6 library — no factual claims; the story is invented to teach control priorities and dialogue listener behaviour."
+ ],
+ "speed": 1.0,
+ "title": "EX03 — The Parcel (control priorities + a listening partner)",
+ "voice": "am_michael"
+}

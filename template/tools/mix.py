@@ -9,7 +9,16 @@ track, any format ffmpeg reads). The music ducks under the voice.
 
 Sound rules (STYLE.md): every effect is soft and rounded, nothing above ~5 kHz, no ticks / hats / glitches / beeps.
 Cue types: see FX table below (21). Each cue also accepts gain / dur / pan.
+A cue may also carry `dist` — RESERVED (v7.0 cue-schema reservation; b2-16 P9 /
+b3-22 §3.4): optional, number, metres, > 0, its semantics reserved for a future
+distance law (gain/filter adjustment, -14 * log10(d/d0) family; absent = today's
+behaviour exactly). mix.py EXPLICITLY IGNORES `dist` in v7.0: a cues.json with
+`dist` on every cue mixes to a byte-identical WAV vs the same file without it.
 script.json "loop": true (opt-in) makes the music loop-safe: no terminal fade, seamless join.
+v7 2a/2b: the music duck is WORD-keyed (word spans from measured-grade data/words.json; see _load_words for the
+exact grade rule) with the original audio follower kept verbatim as the fallback for absent / estimate-grade /
+stale words.json; effects render into their own SFX bus and are summed once (bit-identical split, p3-13); the
+printed per-section report is block-RMS, NOT BS.1770 LU — the true meter lands in P3b.
 Loudness gate: prints `loudness: PASS/FAIL` and exits 0 / 3 (2 = bad input) — tools/measure.py re-checks standalone.
 """
 import json, re, subprocess, sys
@@ -17,6 +26,11 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
+# v7 Slice 1 DSP substrate (tools/audio_dsp.py) — imported by mix.py ALONE;
+# the stdlib-only neighbours (audio_recipes / music_plan / cues_native) never
+# import it. ding/tock/thud below are modal() mode data; placement pan is
+# constant-power via pan_gains (exactly unity at pan 0).
+from audio_dsp import coloured_noise, modal, pan_gains
 
 P = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
 SR = 48000
@@ -80,16 +94,24 @@ def sparkle(d=1.2, **_):
         st = int(k * d / len(notes) * SR); n = int(0.4 * SR); t = tt(0.4)
         x[st:st + n] += (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(4 * np.pi * f * t)) * env(n, 0.004, 6) * 0.22
     return lp(x, 4500)
+# thud (v7 Slice 1 re-voice, mode data): a gliding fundamental mode
+# (110 -> 70 Hz, tau 55 ms) + a pink-noise body burst. The coloured_noise
+# draw is int(d*SR) normals, exactly the old noise(d) draw count, so the
+# shared RNG state seen by later cues in a mix is unchanged.
+THUD_MODES = [(110, 0.9, 0.055, 70)]
 def thud(**_):
-    d = 0.35; t = tt(d); x = np.sin(2 * np.pi * (70 + 40 * np.exp(-t * 30)) * t) * env(len(t), 0.002, 7)
-    return x * 0.9 + lp(noise(d), 220) * env(len(t), 0.001, 12) * 0.3
+    d = 0.35; n = int(d * SR)
+    return modal(d, THUD_MODES, attack=0.002) + lp(coloured_noise(d, 1.0, rng), 220) * env(n, 0.001, 12) * 0.3
 def slam(**_):
     d = 0.5; t = tt(d); x = np.sin(2 * np.pi * (60 + 60 * np.exp(-t * 25)) * t) * env(len(t), 0.002, 6)
     return np.tanh(1.6 * (x + lp(noise(d), 1200) * env(len(t), 0.001, 10) * 0.6)) * 0.9
 def sting(**_):
     d = 0.7; t = tt(d); x = sum(np.sin(2 * np.pi * f * t) for f in (110, 130.81, 164.81, 220 * 1.005))
     return lp(x * env(len(t), 0.004, 5), 2500) * 0.5
-def tock(**_): d = 0.09; t = tt(d); return (np.sin(2 * np.pi * 420 * t) + 0.3 * np.sin(2 * np.pi * 840 * t)) * env(len(t), 0.001, 9) * 0.35
+# tock (v7 Slice 1 re-voice, mode data): two decaying modes, no RNG draw
+# (the old hand-rolled partial sum drew none either — RNG parity kept).
+TOCK_MODES = [(420, 1.0, 0.012), (840, 0.3, 0.008)]
+def tock(**_): return modal(0.09, TOCK_MODES, attack=0.001) * 0.35
 def zip_(**_):
     d = 0.32; n = bp(noise(d), 400, 3000); k = np.linspace(0, 1, len(n))
     return (n / (np.abs(n).max() + 1e-9) * 0.35 + sweep(300, 1100, d) * 0.12) * np.sin(np.pi * k) ** 1.2
@@ -105,8 +127,11 @@ def heartbeat(**_):
     one = lambda d, f: np.sin(2 * np.pi * f * tt(d)) * env(int(d * SR), 0.004, 7)
     x = np.concatenate([one(0.16, 58), np.zeros(int(0.09 * SR)), one(0.2, 52) * 0.75]); return lp(x, 300) * 1.0
 
-def ding(**_):
-    t = tt(1.4); x = sum(np.sin(2 * np.pi * f * t) * g for f, g in [(1318, 1), (2637, 0.35), (3951, 0.12)]) * env(len(t), 0.002, 4); return x * 0.5
+# ding (v7 Slice 1 re-voice, mode data): same three partials as the old
+# hand-rolled sum, now declared as (freq, amp, tau) modes — higher partials
+# decay faster, as physical bells do. No RNG draw (old ding drew none).
+DING_MODES = [(1318, 1.0, 0.42), (2637, 0.35, 0.28), (3951, 0.12, 0.18)]
+def ding(**_): return modal(1.4, DING_MODES, attack=0.002) * 0.5
 def chirp(d=1.0, **_):
     x = np.zeros(int(d * SR))
     for k, st in enumerate(np.arange(0, d - 0.12, 0.17)):
@@ -281,6 +306,76 @@ def _gate_verdict(i, tp):
     return (not reasons), reasons
 
 
+def _load_words():
+    """(words, reason): the project's data/words.json when it is
+    MEASURED-grade and usable, else (None, reason). The word-keyed paths
+    (2a ducking; 2b section anchors + word-window margins) run only on
+    measured-grade timings; every other case falls back to the pre-v7
+    behaviour (the audio follower for ducking; a single whole-film
+    section for the report). Measured-grade means ALL of:
+      * data/words.json exists and parses to a non-empty list;
+      * data/words.fallback is absent (words.py's estimate-grade marker);
+      * the entries are not uniformly src='fallback' (the embedded
+        estimate-grade tag; legacy files carry no src at all and pass);
+      * every entry has finite numeric s <= e inside [0, DUR + 0.5] and,
+        when script.json has lines, a line index inside them (a words
+        file naming lines the script no longer has is stale).
+    words.json is read-only here; nothing is regenerated or repaired."""
+    wf = P / 'data/words.json'
+    if (P / 'data/words.fallback').exists():
+        return None, 'estimate-grade (data/words.fallback marker present)'
+    if not wf.exists():
+        return None, 'data/words.json absent'
+    try:
+        words = json.loads(wf.read_text())
+    except Exception as e:
+        return None, f'data/words.json unreadable ({type(e).__name__})'
+    if not isinstance(words, list) or not words:
+        return None, 'data/words.json empty'
+    if all(isinstance(w, dict) and w.get('src') == 'fallback' for w in words):
+        return None, "estimate-grade (every word src='fallback')"
+    nlines = len(script.get('lines') or [])
+    for w in words:
+        try:
+            s, e = float(w['s']), float(w['e'])
+            ok = bool(np.isfinite(s) and np.isfinite(e) and 0 <= s <= e <= DUR + 0.5)
+            if ok and nlines: ok = 0 <= int(w['line']) < nlines
+        except Exception:
+            ok = False
+        if not ok:
+            return None, 'data/words.json invalid or stale (an entry fails the span/line checks)'
+    return words, f'{len(words)} measured-grade words'
+
+
+DUCK_DEPTH = 0.55          # the follower's depth — 2a changes WHEN the duck
+                           # engages, not how deep it goes
+DUCK_PAD = (0.08, 0.12)    # seconds of duck held before / after each word span
+DUCK_TAU = (0.07, 0.45)    # one-pole attack / release time constants, seconds
+DUCK_RATE = 100            # envelope control rate, Hz
+
+
+def _word_duck_gain(words, n):
+    """Music gain curve (n,) in [1 - DUCK_DEPTH, 1], keyed to WORD spans
+    (v7 2a): the duck target is 1 inside every word span extended by
+    DUCK_PAD and 0 elsewhere; an asymmetric one-pole smoother (fast
+    attack, slow release, at DUCK_RATE) turns the target into the
+    envelope, which is linearly interpolated to sample rate. Intra-line
+    word gaps (typically shorter than the total pad) stay ducked;
+    inter-line pauses release partway. Pure function of (words, n)."""
+    nb = max(1, int(np.ceil(n / SR * DUCK_RATE)))
+    target = np.zeros(nb)
+    for w in words:
+        a = max(0, int((float(w['s']) - DUCK_PAD[0]) * DUCK_RATE))
+        b = min(nb, int(np.ceil((float(w['e']) + DUCK_PAD[1]) * DUCK_RATE)))
+        if b > a: target[a:b] = 1.0
+    env = np.zeros(nb); cur = 0.0
+    aa = 1 - np.exp(-(1 / DUCK_RATE) / DUCK_TAU[0]); ar = 1 - np.exp(-(1 / DUCK_RATE) / DUCK_TAU[1])
+    for k in range(nb):
+        t = target[k]; cur += (aa if t > cur else ar) * (t - cur); env[k] = cur
+    ctr = (np.arange(nb) + 0.5) / DUCK_RATE
+    return 1 - DUCK_DEPTH * np.interp(np.arange(n) / SR, ctr, env, left=env[0], right=env[-1])
+
+
 mix = np.zeros((N, 2))
 # voice
 vf = P / 'data/narration.wav'
@@ -289,6 +384,8 @@ if vf.exists():
     v = load_audio(vf)[:N]; voice = np.zeros((N, 2)); voice[:len(v)] = v
     rms = np.sqrt(np.mean(voice ** 2) + 1e-12); voice *= db(-19) / rms
     mix += voice
+_words, _words_why = _load_words()
+_music_stem = None
 # music — resolution order (D3 §1.5): explicit script.music → tone-table music
 # for script.tone → 'bed'. The last step is the v4 default, reached only by
 # pre-v5 projects with neither field, so their mixes stay byte-identical; the
@@ -319,8 +416,18 @@ if mus and mus != 'none':
         a = load_audio(P / mus)[:N]; m = np.zeros(N); m[:len(a)] = a.mean(1); m /= np.abs(m).max() + 1e-9
     m = np.stack([m, m], 1) * db(-24 if voice is not None else -20)
     if voice is not None:                                                        # duck under the voice
-        lev = np.abs(voice.mean(1)); lev = signal.lfilter([1 - 0.9995], [1, -0.9995], lev); lev /= lev.max() + 1e-9
-        m *= (1 - 0.55 * np.clip(lev * 3, 0, 1))[:, None]
+        if _words is not None:
+            # v7 2a: word-keyed duck — the envelope follows WORD spans
+            # from measured-grade words.json, not the voice's own level.
+            m *= _word_duck_gain(_words, N)[:, None]
+            print(f'ducking: word-keyed ({_words_why}; pad -{DUCK_PAD[0]:.2f}/+{DUCK_PAD[1]:.2f} s, attack {DUCK_TAU[0]:.2f} s, release {DUCK_TAU[1]:.2f} s, depth {DUCK_DEPTH})')
+        else:
+            # Fallback: the pre-v7 audio follower, verbatim — a project
+            # without measured-grade word timings mixes bit-identically
+            # to v6 (proven in p3-13 on the no-words fixture).
+            lev = np.abs(voice.mean(1)); lev = signal.lfilter([1 - 0.9995], [1, -0.9995], lev); lev /= lev.max() + 1e-9
+            m *= (1 - 0.55 * np.clip(lev * 3, 0, 1))[:, None]
+            print(f'ducking: follower fallback ({_words_why})')
         # D7-2 self-report: how far the ducked music actually sits under the
         # voice (50 ms blocks; voice-active = block RMS above -40 dBFS).
         _blk = int(0.05 * SR); _nb = N // _blk
@@ -330,21 +437,75 @@ if mus and mus != 'none':
             _depth = 20 * np.log10((np.sqrt((_mm[~_act] ** 2).mean()) + 1e-12) / (np.sqrt((_mm[_act] ** 2).mean()) + 1e-12))
             print(f'ducking: music {-_depth:.1f} dB under voice (voice-active vs voice-absent RMS; target >= 4 dB)')
     mix += m
-# effects
+    _music_stem = m
+# effects — v7 2b SFX-bus split: cues accumulate into their OWN bus `sfx`
+# (in cues.json order, from zero — the same per-sample addition sequence the
+# direct-to-mix loop performed), and the bus is summed into `mix` once,
+# after the loop. The split exists so the per-section report below can
+# measure the SFX stem; its acceptance proof is bit-identity (FX-solo
+# hashes + the fixture project's mix.wav unchanged — see p3-13).
+sfx = np.zeros((N, 2))
 _placed = _over_voice = 0
 for c in cj['cues']:
+    # NOTE: c.get('dist') is deliberately never read — `dist` is a RESERVED
+    # cue field in v7.0 (see header); accept-and-ignore is the contract.
     fn = FX.get(c['type'])
     if not fn: print('unknown cue type, skipped:', c['type']); continue
     x = fn(**({'d': c['dur']} if c.get('dur') else {}))
     x = lp(x, 5000) * db(LEVEL[c['type']]) * c.get('gain', 1.0) / (np.abs(x).max() + 1e-9) * 0.9
     i = int(c['t'] * SR); n = min(len(x), N - i)
     if n > 0 and i >= 0:
-        pan = c.get('pan', 0.0); mix[i:i + n, 0] += x[:n] * (1 - max(0, pan)); mix[i:i + n, 1] += x[:n] * (1 + min(0, pan))
+        pan = c.get('pan', 0.0); _gl, _gr = pan_gains(pan); sfx[i:i + n, 0] += x[:n] * _gl; sfx[i:i + n, 1] += x[:n] * _gr
         _placed += 1
         # D7-4: a cue counts as "over voice" when the voice stem's RMS inside
         # the cue's window is above -40 dBFS. Informational, not a gate.
         if voice is not None and np.sqrt(np.mean(voice[i:i + n] ** 2) + 1e-12) > db(-40): _over_voice += 1
 print(f'cues: {_placed} placed, {_over_voice} over voice')
+mix += sfx
+# per-section report (v7 2b) — ADVISORY, never a gate. Every level here is
+# block-RMS (plain RMS over the section's samples, in dBFS), NOT BS.1770
+# LU: the true meter lands in P3b and only then may per-section numbers
+# be relabelled. The master Gate 4 loudnorm verdict below is unchanged
+# and remains the only loudness gate. Sections come from
+# data/music-plan.json when present, else from music_plan.plan_music
+# over measured-grade words, else one whole-film 'full' section.
+if voice is not None:
+    _sections = None
+    _mp = P / 'data/music-plan.json'
+    if _mp.exists():
+        try:
+            _plan = json.loads(_mp.read_text())
+            _sections = [(str(s['name']), float(s['from']), float(s['to'])) for s in _plan['sections']]
+        except Exception:
+            _sections = None
+    if _sections is None and _words is not None:
+        try:
+            from music_plan import plan_music as _plan_music
+            _sections = [(s['name'], float(s['from']), float(s['to'])) for s in _plan_music(script, _words)['sections']]
+        except Exception:
+            _sections = None
+    if not _sections:
+        _sections = [('full', 0.0, DUR)]
+
+    def _rms_db(x):
+        return float(20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-12)) if len(x) else -240.0
+    _vm_r = voice.mean(1)
+    _mm_r = _music_stem.mean(1) if _music_stem is not None else np.zeros(N)
+    _sm_r = sfx.mean(1)
+    print('section report (block-RMS — not BS.1770 LU; the true meter lands in P3b):')
+    for _name, _a, _b in _sections:
+        _i0, _i1 = max(0, int(_a * SR)), min(N, int(_b * SR))
+        if _i1 <= _i0: continue
+        _v, _mu = _rms_db(_vm_r[_i0:_i1]), _rms_db(_mm_r[_i0:_i1])
+        print(f'  [block-RMS] {_name} {_a:.2f}-{_b:.2f} s · voice {_v:.1f} dBFS · music {_mu:.1f} dBFS · sfx {_rms_db(_sm_r[_i0:_i1]):.1f} dBFS · voice-music margin {_v - _mu:+.1f} dB')
+    if _words is not None:
+        _margins = []
+        for w in _words:
+            _i0 = int(float(w['s']) * SR); _i1 = min(N, max(int(float(w['e']) * SR), _i0 + 1))
+            if _i1 > _i0: _margins.append(_rms_db(_vm_r[_i0:_i1]) - _rms_db(_mm_r[_i0:_i1]))
+        if _margins:
+            _margins = np.array(_margins)
+            print(f'  [block-RMS] speech margin over word windows: median {np.median(_margins):+.1f} dB · p10 {np.percentile(_margins, 10):+.1f} dB (n={len(_margins)} words)')
 # master: gentle soft-clip, peak -1 dBFS
 mix = np.tanh(mix * 1.2) / 1.2
 mix *= db(-1) / (np.abs(mix).max() + 1e-9)

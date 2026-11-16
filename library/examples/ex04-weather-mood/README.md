@@ -18,4 +18,4 @@ Copy `script.json`, `src/shots.ts` and `data/` into a fresh template copy, then 
 
 ## Honest limits
 - The atmosphere grade itself does not animate (atmospheres are per-set, applied at build); the *mood* change is carried by wind/rain/acting. A grade crossfade would need two sets or an env.ts extension — noted for integration.
-- Finn's ear flick drives the drawn `headTilt` channel; the appendage PAINTER for ears lands with Agent 07's rig seam, so the flick reads as a head accent here, not a moving ear.
+- Finn's ear flick drives the drawn `headTilt` channel — that routing is ex04's own staging choice (`src/shots.ts` feeds `secondary.earFlick(...)` into `headTilt`). The ear appendage painter HAS landed: fox ears are drawn in `template/src/core/toon.ts` (head appendage block), tilted per ear by the `earA` / `earAL` / `earAR` state channels. So the flick reads as a head accent here because ex04 routes it to `headTilt`, not because a moving ear is unavailable — routing the same impulse into `earA` would move the ears.

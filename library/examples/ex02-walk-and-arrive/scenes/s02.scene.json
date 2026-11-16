@@ -1,0 +1,297 @@
+{
+ "format": "talerender-scene",
+ "version": 2,
+ "name": "ex02 S02 — the arrival — Finn reads the sign",
+ "time": 4.086,
+ "duration": 4.885,
+ "shot": {
+  "id": "S02",
+  "at": 4.086,
+  "duration": 4.885,
+  "line": 1,
+  "atmosphere": "noon",
+  "cues": [
+   {
+    "t": 4.086,
+    "type": "pop",
+    "gain": 0.45
+   }
+  ],
+  "events": []
+ },
+ "camera": {
+  "eye": [
+   -1.399,
+   1.8,
+   7.4
+  ],
+  "target": [
+   -0.499,
+   1.3,
+   1.0
+  ],
+  "fovY": 36,
+  "keys": [
+   {
+    "t": 0.0,
+    "eye": [
+     -1.399,
+     1.8,
+     7.4
+    ],
+    "target": [
+     -0.499,
+     1.3,
+     1.0
+    ],
+    "fovY": 36
+   },
+   {
+    "t": 4.885,
+    "eye": [
+     -0.999,
+     1.7,
+     6.2
+    ],
+    "target": [
+     -0.499,
+     1.3,
+     1.0
+    ],
+    "fovY": 36
+   }
+  ]
+ },
+ "lights": {
+  "key": {
+   "color": "#FFF0D6",
+   "intensity": 2.6,
+   "position": [
+    7.0,
+    12.0,
+    5.0
+   ],
+   "target": [
+    0.0,
+    0.0,
+    -2.0
+   ],
+   "shadow": true,
+   "shadowBox": 17.0,
+   "far": 80.0,
+   "bias": -0.0006,
+   "normalBias": 0.02
+  },
+  "rim": {
+   "color": "#FFFFFF",
+   "intensity": 0.4,
+   "position": [
+    -3.0,
+    3.0,
+    -3.0
+   ]
+  },
+  "hemisphere": {
+   "sky": "#CFE6FF",
+   "ground": "#7A9A52",
+   "intensity": 1.25
+  }
+ },
+ "post": {
+  "bokeh": {
+   "aperture": 0.001,
+   "focus": 7.0,
+   "maxblur": 0.007
+  },
+  "bloom": {
+   "threshold": 0.85,
+   "strength": 0.25,
+   "radius": 0.6
+  },
+  "grade": {
+   "vignette": 0.24,
+   "grain": 0.012,
+   "warm": 0.0,
+   "sat": 1.0,
+   "exposure": 1.0,
+   "time": 0.0
+  }
+ },
+ "resolution": {
+  "width": 1080,
+  "height": 1920
+ },
+ "textures": [
+  {
+   "id": "sky",
+   "generator": "sky-gradient",
+   "top": "#6E9CC0",
+   "horizon": "#D8E8DA"
+  },
+  {
+   "id": "grass",
+   "generator": "grass",
+   "base": "#5B9A48"
+  }
+ ],
+ "nodes": [
+  {
+   "type": "mesh",
+   "name": "sky dome",
+   "texture": "sky",
+   "geometry": {
+    "kind": "sky-sphere",
+    "radius": 380.0,
+    "widthSegments": 32,
+    "heightSegments": 16
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "meadow ground",
+   "texture": "grass",
+   "geometry": {
+    "kind": "ground-disc",
+    "radius": 80.0,
+    "segments": 40,
+    "uvRepeat": 48.0
+   }
+  },
+  {
+   "type": "group",
+   "name": "signpost",
+   "transform": [
+    {
+     "translate": [
+      0.201,
+      0,
+      0.7
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "post",
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.06,
+      "radiusBottom": 0.06,
+      "height": 1.6,
+      "segments": 8
+     },
+     "material": {
+      "color": "#6A5138",
+      "roughness": 0.9
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.8,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "board",
+     "geometry": {
+      "kind": "box",
+      "size": [
+       1.4,
+       0.5,
+       0.08
+      ]
+     },
+     "material": {
+      "color": "#8A6B42",
+      "roughness": 0.9
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        1.35,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "character",
+   "name": "Finn",
+   "position": [
+    -0.799,
+    0,
+    1.2
+   ],
+   "height": 1.75,
+   "look": {
+    "body": "#DE7A35",
+    "head": "#FBF3E4",
+    "ears": "fox",
+    "tail": true
+   },
+   "state": {
+    "bob": 0,
+    "squash": 0,
+    "headTilt": 0,
+    "mood": "puzzled",
+    "armL": [
+     8,
+     6
+    ],
+    "armR": [
+     8,
+     6
+    ],
+    "look": [
+     0,
+     0
+    ],
+    "blink": 0
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "cap_004",
+   "line": 1,
+   "s": 4.116,
+   "e": 5.125,
+   "text": "Lewiston, twelve",
+   "file": "../assets/cap_004.png"
+  },
+  {
+   "id": "cap_005",
+   "line": 1,
+   "s": 5.125,
+   "e": 6.161,
+   "text": "miles. Home, two.",
+   "file": "../assets/cap_005.png"
+  },
+  {
+   "id": "cap_006",
+   "line": 1,
+   "s": 6.161,
+   "e": 7.091,
+   "text": "He grinned —",
+   "file": "../assets/cap_006.png"
+  },
+  {
+   "id": "cap_007",
+   "line": 1,
+   "s": 7.091,
+   "e": 8.971,
+   "text": "nearly there.",
+   "file": "../assets/cap_007.png"
+  }
+ ],
+ "anchors": {
+  "home1": 5.553
+ }
+}

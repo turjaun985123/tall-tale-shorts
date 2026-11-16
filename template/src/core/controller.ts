@@ -1,7 +1,8 @@
 // controller.ts — v6 animation-controller CONTRACT (Phase 1, Agents 09+10
-// seat P1-C). This file ships the TYPES and one pure resolver. The runtime
-// that evaluates clips through a controller is Phase 2 (Agent 10) and MUST
-// implement the protocol below against these types, not redesign it.
+// seat P1-C). This file ships the TYPES and one pure resolver. Its runtime
+// is control.ts (evaluateController / evaluatePriorityRig /
+// locomotionController), which implements the protocol below against
+// these types — do not re-implement it here or elsewhere.
 //
 // CONTRACT — Phase 2 reliance: resolveState's signature, the anchor
 // semantics, and the blend protocol are frozen by this file. Changing them

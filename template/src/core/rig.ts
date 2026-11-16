@@ -229,3 +229,176 @@ export const DEFAULT_RIG: RigDef = {
   ],
   appendages: [],
 };
+
+// ---------- builds: segment-length ratio sets (v7 P3, charter R5) ----------
+//
+// A build is a body-proportion choice expressed SOLELY as three LENGTH
+// ratios along the body axis — head : torso : legs — each a multiplier on
+// the default figure's corresponding segment lengths (adult = 1 : 1 : 1).
+// There are exactly three fields; a build object carrying any other field
+// is rejected (buildProblems / resolveBuildRatios), because any further
+// field would describe the figure across its axis rather than along it,
+// and this engine's figures are stick lines: they have lengths, nothing
+// else to size. The named builds below are defined in length terms only
+// (see library/acting.md for the prose definitions).
+//
+// Resolution (resolveBuildRig): the ratios multiply DEFAULT_RIG's
+// proportions — head scales `neck` (the head's lever length, pivot ->
+// centre), torso scales `torso` + `upperArm` + `foreArm` (the arms hang
+// from the torso, so their lengths follow its length), legs scales
+// `thigh` + `shin` keeping their split. Joint `len` fields that mirror a
+// proportion are re-derived from the resolved proportions, and the neck
+// joint's span scales with the torso ratio. Joint ANCHORS are never
+// touched: they are painter placement offsets, not segment lengths.
+// Resolution is a pure function of (template rig, build) and is
+// idempotent — resolving an already-resolved rig returns the same rig —
+// because proportions always derive from DEFAULT_RIG, never from the
+// template's own proportions; the template supplies id, joints and
+// appendages only.
+
+/** The three length ratios of a build, each a multiplier on the default
+ *  figure's segment lengths along the body axis. No other field exists. */
+export interface BuildRatios {
+  /** head lever length multiplier (the `neck` proportion) */
+  head: number;
+  /** torso length multiplier (also scales the arm segment lengths) */
+  torso: number;
+  /** leg length multiplier (scales thigh + shin, keeping their split) */
+  legs: number;
+}
+
+export type BuildName = 'adult' | 'kid' | 'elder' | 'tall' | 'stout';
+
+/** A build as authored on a CharacterDef: a named build or a custom
+ *  ratio set. Custom sets obey the same envelope as the named ones. */
+export type BuildSpec = BuildName | BuildRatios;
+
+/** The complete field list of a build object — the schema lock. Any key
+ *  outside this list makes the build invalid. */
+export const BUILD_FIELDS: readonly ('head' | 'torso' | 'legs')[] = ['head', 'torso', 'legs'];
+
+/** The validated ratio envelope binding EVERY build, named or custom.
+ *  Bounds are length multipliers on the default figure. */
+export const BUILD_ENVELOPE: Readonly<Record<'head' | 'torso' | 'legs', { min: number; max: number }>> = {
+  head: { min: 0.8, max: 1.25 },
+  torso: { min: 0.75, max: 1.3 },
+  legs: { min: 0.45, max: 1.35 },
+};
+
+/** The kid leg ratio, derived — not tuned: it is exactly the leg scaling
+ *  the sit/kneel solvers have always applied to a `kid` figure
+ *  (toon.ts KID_LEG_TOTAL / (thigh + shin), with KID_LEG_TOTAL =
+ *  feetY − (hipY + 0.98·kidDrop) from DEFAULT_RIG_GEOMETRY). Defining the
+ *  kid build from it is what makes `kid` sugar exact: a kid character's
+ *  resolved rig carries the leg lengths the solvers already used. */
+const KID_LEG_RATIO =
+  (DEFAULT_RIG_GEOMETRY.feetY - (DEFAULT_RIG_GEOMETRY.hipY + 0.98 * DEFAULT_RIG_GEOMETRY.kidDrop)) /
+  (DEFAULT_RIG.proportions.thigh + DEFAULT_RIG.proportions.shin);
+
+/** The named builds, as length ratios only (adult = the default figure).
+ *  Total axis length (torso + legs, stage units at resolution): adult
+ *  696, kid 509.8 (legs carry the whole difference — today's kid figure
+ *  is the adult figure on shorter legs), elder 659.6, tall 768.7,
+ *  stout 680.4 — stout stands at a similar height to adult, reached by a
+ *  longer torso ratio against a shorter leg ratio. */
+export const BUILDS: Readonly<Record<BuildName, BuildRatios>> = {
+  adult: { head: 1, torso: 1, legs: 1 },
+  kid: { head: 1, torso: 1, legs: KID_LEG_RATIO },
+  elder: { head: 1, torso: 0.96, legs: 0.94 },
+  tall: { head: 1, torso: 1.08, legs: 1.12 },
+  stout: { head: 1, torso: 1.1, legs: 0.9 },
+};
+
+/** Rejection of an invalid build: an unknown name, a field outside the
+ *  length list, a missing ratio, or a ratio outside BUILD_ENVELOPE. */
+export class BuildError extends Error {
+  problems: string[];
+  constructor(problems: string[]) {
+    super(`BuildError: ${problems.join('; ')}`);
+    this.name = 'BuildError';
+    this.problems = problems;
+  }
+}
+
+/** The provenance label of a build: its name, or 'custom'. */
+export function buildLabel(spec: BuildSpec): string {
+  return typeof spec === 'string' ? spec : 'custom';
+}
+
+/**
+ * buildProblems(spec) → every problem with a build spec (empty = valid).
+ * This is the R5 lock in validator form: a build object may carry ONLY
+ * the three length fields, each present, finite, and inside the envelope.
+ */
+export function buildProblems(spec: unknown): string[] {
+  const p: string[] = [];
+  if (typeof spec === 'string') {
+    if (!(spec in BUILDS)) p.push(`build ${JSON.stringify(spec)} is not a named build (${Object.keys(BUILDS).join(', ')}) or a { head, torso, legs } ratio set`);
+    return p;
+  }
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+    p.push('build must be a named build or a { head, torso, legs } ratio set');
+    return p;
+  }
+  const obj = spec as Record<string, unknown>;
+  for (const k of Object.keys(obj)) {
+    if (!(BUILD_FIELDS as readonly string[]).includes(k)) {
+      p.push(`build.${k} is not a length ratio — a build carries only head, torso, legs (lengths along the body axis)`);
+    }
+  }
+  for (const f of BUILD_FIELDS) {
+    const v = obj[f];
+    if (v === undefined) { p.push(`build.${f} is missing — a custom build states all three length ratios`); continue; }
+    if (typeof v !== 'number' || !Number.isFinite(v)) { p.push(`build.${f} must be a finite number, got ${JSON.stringify(v)}`); continue; }
+    const env = BUILD_ENVELOPE[f];
+    if (v < env.min || v > env.max) p.push(`build.${f} ${v} is outside the validated ratio envelope [${env.min}, ${env.max}]`);
+  }
+  return p;
+}
+
+/** resolveBuildRatios(spec) → the validated ratios, or throws BuildError. */
+export function resolveBuildRatios(spec: BuildSpec): BuildRatios {
+  const problems = buildProblems(spec);
+  if (problems.length) throw new BuildError(problems);
+  if (typeof spec === 'string') return { ...BUILDS[spec] };
+  return { head: spec.head, torso: spec.torso, legs: spec.legs };
+}
+
+/**
+ * resolveBuildRig(template, spec) → a RigDef whose proportions are the
+ * build's ratios applied to DEFAULT_RIG's proportions (see the section
+ * header for the segment mapping). The template supplies the rig id,
+ * joint graph and appendages; its own proportions are NOT the base, so
+ * resolution is idempotent. The resolved id records its provenance:
+ * `<template id>+<build label>`. Throws BuildError on an invalid build.
+ */
+export function resolveBuildRig(template: RigDef, spec: BuildSpec): RigDef {
+  const r = resolveBuildRatios(spec);
+  const d = DEFAULT_RIG.proportions;
+  const proportions = {
+    upperArm: d.upperArm * r.torso,
+    foreArm: d.foreArm * r.torso,
+    thigh: d.thigh * r.legs,
+    shin: d.shin * r.legs,
+    neck: d.neck * r.head,
+    torso: d.torso * r.torso,
+  };
+  const neckSpan = (DEFAULT_RIG.joints.find((j) => j.id === 'neck')?.len ?? 256) * r.torso;
+  const joints = template.joints.map((j) => {
+    const out = { ...j, ...(j.anchor ? { anchor: { ...j.anchor } } : {}) };
+    if (j.id === 'head') out.len = proportions.neck;
+    else if (j.id === 'neck') out.len = neckSpan;
+    else if (j.id === 'elbowL' || j.id === 'elbowR') out.len = proportions.upperArm;
+    else if (j.id === 'wristL' || j.id === 'wristR') out.len = proportions.foreArm;
+    else if (j.id === 'kneeL' || j.id === 'kneeR') out.len = proportions.thigh;
+    else if (j.id === 'ankleL' || j.id === 'ankleR') out.len = proportions.shin;
+    return out;
+  });
+  const baseId = template.id.replace(/\+(adult|kid|elder|tall|stout|custom)$/, '');
+  return {
+    id: `${baseId}+${buildLabel(spec)}`,
+    proportions,
+    joints,
+    ...(template.appendages ? { appendages: template.appendages.map((a) => ({ ...a })) } : {}),
+  };
+}

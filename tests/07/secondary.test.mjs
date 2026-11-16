@@ -118,17 +118,19 @@ const FINN = { body: '#DE7A35', head: '#FBF3E4', ears: 'fox', tail: true };
   near(l2, -0.16 - 0.2, 1e-9, 'earAL wins for the left ear'); near(r2, 0.16 + 0.3, 1e-9, 'earAR absent → right ear keeps earA');
   ok(stream({ body: '#DE7A35', head: '#FBF3E4' }, {}) !== stream(FINN, {}), 'ears change the painting when the look declares them');
 }
-// ---- wing ----
+// ---- wing (v7 P3 wing channel: the single-ellipse painter is replaced by
+// the segment chain — full proofs in tests/14/wing.test.mjs; here the
+// seam-level checks that the channel reaches this painter) ----
 {
-  const wingRot = (look, st) => {
-    const calls = draw(look, st);
-    for (let i = 0; i < calls.length; i++) if (calls[i][0] === 'translate' && calls[i][1] === 302 && calls[i + 1]?.[0] === 'rotate') return calls[i + 1][1];
-    return null;
-  };
+  const panels = (look, st) => draw(look, st).filter((c) => c[0] === 'ellipse').map((c) => [c[3], c[4]]);
   const PIP = { body: '#7FB6D9', head: '#FDF6E3', kid: true, wing: true };
-  near(wingRot(PIP, {}), 0.5, 1e-9, 'wing rest rotate 0.5');
-  near(wingRot(PIP, { wingA: 0.8 }), 1.3, 1e-9, 'wingA rotates the wing');
-  ok(wingRot({ body: '#7FB6D9', head: '#FDF6E3', kid: true }, {}) === null, 'no wing without the look field');
+  const p = panels(PIP, {});
+  ok(p.some(([rx, ry]) => rx === 36 && ry === 23) && p.some(([rx, ry]) => rx === 30 && ry === 17),
+    'wing paints BIRD_RIG\u2019s declared 2 segments as panels [36,23] + [30,17]');
+  ok(p.some(([rx]) => Math.abs(rx - (58 * 0.88 / 2 + 7)) < 1e-9), 'far wing panel present (shade, behind the body)');
+  ok(JSON.stringify(draw(PIP, { wingA: 0 })) !== JSON.stringify(draw(PIP, { wingA: 0.8 })), 'wingA rotates the fallback wing');
+  ok(!panels({ body: '#7FB6D9', head: '#FDF6E3', kid: true }, {}).some(([rx, ry]) => rx === 36 && ry === 23),
+    'no wing panels without the look field');
 }
 // ---- hair: strands follow hairSegs directions ----
 {

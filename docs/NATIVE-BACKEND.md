@@ -118,6 +118,8 @@ the renderer to the encoder as clean PNG. Consequences:
   with recorded hashes, re-baselined deliberately and with the
   diff measured. The review sheet is a review deliverable, not a
   golden — there is no golden-sheet procedure on this path.
+  "Golden" in every sense — definitions, baselines, ceremonies —
+  is owned by `docs/GOLDEN.md`, which see.
 
 ## Requirements
 
@@ -271,6 +273,163 @@ tool copies, a stale packaged bridge — takes the retrofit route
 swap the tools, report. Until a project's staging has been
 bridged, the adapter refuses it **by name, with the bridge step
 as the remedy** — there is no other capture route to suggest.
+
+### The bridge procedure — operator detail (moved from SKILL.md §5 step 4, 2026-11-16)
+
+The summary above is the route; this is the full procedure the router
+used to carry. It is followable end-to-end from here; every command
+named exists in the TaleRender repo (`TR` = the repo checkout, e.g.
+`~/workspace/talerender`). Audio needs no bridge — the native finish
+muxes the project's `data/mix.wav` unchanged.
+
+*Bridge inputs — assemble all four before running the builder:*
+
+1. **The project's timing data** (SKILL.md §5 steps 1–2 done):
+   `script.json` plus `data/lines.json` and `data/words.json`. The
+   builder reads all three and refuses by name when one is unusable.
+2. **Transcribed segment scenes**: a directory of `*.scene.json`
+   files, one per segment, each carrying its `shot` block (`shot.at`,
+   `shot.duration`, `shot.cues[]`). This transcription is authored
+   bridge work — the builder assembles scenes, it does not transcribe
+   `shots.ts` itself, and it fails loudly when the directory holds no
+   scene files. Held-prop plates a scene declares must carry their
+   `x0`/`y0` origin in the scene data (or in the assets `plates.json`)
+   — there is no default origin. Cue types in `shot.cues[]` must come
+   from mix.py's closed FX vocabulary; clip *event* names belong in
+   `shot.events[]`, never in cues.
+3. **Rasterised assets** (`--assets-dir`): one PNG per held-prop
+   plate, one caption strip per chunk (`cap_000.png`, `cap_001.png`, …
+   in caption order), and a PNG for every calendar/sign item the film
+   actually declares (below). The builder **copies** rasterisations;
+   it cannot create them — rasterising plates/strips from drawing
+   recipes is the PIL job whose reference implementation is the repo's
+   `film/gen_assets.py`. A missing rasterisation fails the build with
+   the full missing list.
+4. **(Optional) a skeleton report**: `node
+   $TR/tools/export/export_project_v2.mjs <project-dir> <out.json>`
+   writes `<out.json>` plus a `talerender-skeleton/1` report (default
+   `<out basename>.skeleton.json` beside it). Where the skeleton covers
+   a need it is the builder's *primary* input — shot times, frame
+   tiling, segment→lines, set identity, atmosphere presets —
+   cross-checked against the scene files, with any disagreement
+   printed; its `owes` list (the named manual remainder: draw-body
+   animation, 3D geometry, package authoring) is carried into the
+   manifest's bridge block. Cues are never taken from the skeleton;
+   the scene files' `shot.cues[]` stay the cue source of truth.
+
+*Word anchors.* Declare them with `--anchors <file>`: either a JSON
+object `{"<name>": <seconds>}` used verbatim, or a list
+`[["<word>", <line>], …]` resolved against `data/words.json` with the
+`Wd()` rule (the anchor's key becomes `<word><line>`). Anchors also
+carry over from a `--film-data` prior and from `anchors{}` objects
+inside the scene files (an explicit `--anchors` entry wins over both).
+With no anchors from any source the builder prints a warning — staging
+that reads anchors will fail by name in the binary.
+
+*Calendar/sign declarations — declare only what the film has.* The
+film-data keys `calendarYears` / `calendarDark` / `sign` are
+**optional declarations**, not requirements: pass `--calendar-year
+<YYYY>` (repeatable), `--calendar-dark <file.png>` and `--sign
+<file.png>` only when this film's scenes actually use a calendar
+sequence or a sign, or let a `--film-data` prior that itself declares
+them carry them over. **Never invent values for a film that has
+none** — a bridge without the keys loads as an empty calendar / no
+sign, while a present-but-wrong-typed key still fails by name.
+
+*Build command* (from the project folder; `--out` defaults to
+`<project>/native`):
+
+```bash
+TR=~/workspace/talerender
+python3 $TR/tools/bridge/build_bridge.py \
+    --project . --scenes <transcribed-scenes-dir> \
+    --assets-dir <rasterised-assets-dir> \
+    [--skeleton <skeleton.json>] [--anchors <anchors.json>] \
+    [--film-data <prior-film-data.json>] \
+    [--calendar-year <YYYY> ...] [--calendar-dark <file.png>] \
+    [--sign <file.png>] [--force]
+```
+
+Caption `fit` is **measured** by the builder, never assumed:
+PIL/FreeType measures each chunk's text at 88 px against the caption
+font (`--caption-font`, else the project's `fonts/Inter-Black.otf`,
+else `$TALERENDER_CAPTION_FONT`) and writes `fit = min(1, 960 / rawW)`
+per chunk; a `--film-data` fit survives only as a cross-check (a
+disagreement > 0.005 prints a warning and the measured value wins). If
+fit cannot be measured (no Pillow, no font) the build **fails closed**
+with a named error; `--allow-assumed-fit` is the explicit,
+loudly-recorded escape (the manifest records `bridge.captionFit.mode =
+"assumed-1.0"`) — do not use it for a master without reporting it.
+Pillow must be importable by the python that runs the builder. (The
+adapter-side statement of the same measurement is in
+`tools/CAPTURE-NATIVE.md`, "Film data layout".)
+
+*Outputs* (under `native/`): `film.json` — the `talerender-film` v1
+manifest, carrying `"driver": "scene-sequence"` (this field is what
+routes the binary to the generic scene-sequence driver and generic
+telemetry; a manifest without it stays on the legacy staging — see
+`tools/CAPTURE-NATIVE.md`) and a `bridge` block recording the
+caption-fit provenance (`bridge.captionFit`: mode, measurer, font,
+font MD5, `chunksRevisedVsFilmData`); `MANIFEST-SHA` — sha256 of every
+built file; `scenes/film/*.scene.json` — the segment scenes with cues
+normalised and `shot.events[]` ensured; `film/onoda.json` —
+duration/fps/frames, lines, anchors, caption chunks (measured `fit` +
+`strip` names), and the calendar/sign keys **only when declared**;
+`film/` + `film/assets/` — `plates.json` (talerender-plates manifest
+shape) and every PNG the data names.
+
+*Verification — the builder self-verifies in three legs and prints
+each verdict:* (a) its own adapter-semantics check (assets derived
+from the data itself); (b) the repo validator (next paragraph) — run
+only when `--out` is the project's own `native/`, otherwise printed
+SKIPPED; (c) the binary's own verdict: `talerender --film-telemetry
+<native>/film` must print `FILM TELEMETRY: CHECK OK` (skipped only
+with `--no-telemetry`, which prints that it skipped — a bridge whose
+telemetry leg never ran is not verified). Exit codes: 0 = built and
+every non-skipped leg passed; 1 = build or a verification leg failed,
+named; 2 = usage error / refusal (e.g. `native/` already populated
+without `--force`; `--force` rebuilds only the managed paths
+`film.json`, `MANIFEST-SHA`, `scenes/`, `film/`). Then validate
+standalone, any time:
+
+```bash
+python3 $TR/tools/integration/validate_native_project.py .
+# → RESULT: OK (exit 0) / RESULT: FAILED (exit 2)
+```
+
+**A fresh bridge is not STALE.** A bridge whose film data declares no
+calendar/sign is current-generation and must pass with no `STALE` in
+the output. `STALE BRIDGE` means exactly two things now: the bridge
+files drifted from `MANIFEST-SHA` (edited or partially regenerated
+after building — remedy: re-bridge with `--force`, never hand-edit
+`native/`), or `assets/plates.json` is the legacy flat shape. A
+*missing* `MANIFEST-SHA` is only FLAGGED (integrity not verifiable).
+(The adapter's statement of these validator semantics is in
+`tools/CAPTURE-NATIVE.md`, "Film data layout".)
+
+*Failure remedies (each names its cause in the output):*
+`rasterised assets not found` → rasterise the named plates/strips into
+`--assets-dir` (input 3) and re-run; `caption fit cannot be MEASURED` →
+make Pillow importable or supply the font (above); a plate `has no
+origin` → add `x0`/`y0` in the scene data or the assets `plates.json`;
+a cue type outside the FX vocabulary → fix `shot.cues[]` in the
+transcription (event names go to `shot.events[]`); telemetry leg `no
+talerender binary found` → provision the binary (SKILL.md §0) or pass
+`--talerender-bin`; the binary's guard `film data is not staged by the
+legacy driver (missing anchors: …)` → the manifest the binary
+discovered carries no `driver` field, so the film took the legacy path
+— re-bridge so the manifest carries `"driver": "scene-sequence"`; a
+caption WIDTH failure in the audit (strip ink > 850 px) → re-chunk the
+line in `script.json` `caps` and re-bridge — a fit correction cannot
+fix width. (`package_bridge.py` is the other route: it packages film
+data the repo already holds into a project layout and self-verifies it;
+it creates no new film data.)
+
+**Re-bridge after any staging change**: check, cues, frames and video
+all read the film data, so a stale bridge silently outvotes your
+`shots.ts` edits exactly like a stale bundle does. The bridge is done
+when the builder exits 0, the standalone validator prints `RESULT:
+OK`, and `node tools/capture_native.mjs check` prints `CHECK OK`.
 
 ## Modes
 

@@ -191,7 +191,7 @@
       "type": "string"
     },
     "kind": {
-      "description": "The machine key: selects the checker's existence idiom. New kinds are added here only when the owning agent's code lands — the checker grows an existence idiom in the same patch. v6 integration landed clip, character, doc, recipe, example (the Phase 2-4 seats' kinds); rig/transition/secondary/hat/neck/extra remain unadded — no catalog kind exists for them yet.",
+      "description": "The machine key: selects the checker's existence idiom. New kinds are added here only when the owning agent's code lands — the checker grows an existence idiom in the same patch. v6 integration landed clip, character, doc, recipe, example (the Phase 2-4 seats' kinds); v7 P2 landed hat, neck, extra (existence = the HatKind / NeckKind unions and the EXTRAS list in core/toon.ts); rig/transition/secondary remain unadded — no catalog kind exists for them yet.",
       "enum": [
         "set",
         "atmosphere",
@@ -209,7 +209,10 @@
         "character",
         "doc",
         "recipe",
-        "example"
+        "example",
+        "hat",
+        "neck",
+        "extra"
       ],
       "type": "string"
     },

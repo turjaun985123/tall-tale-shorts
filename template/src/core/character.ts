@@ -22,7 +22,7 @@
 // untouched ToonLook type — identity still lives there, nowhere else.
 
 import type { ToonLook } from './toon';
-import type { RigDef } from './rig';
+import type { RigDef, BuildSpec } from './rig';
 
 /** The documented capability vocabulary for CharacterDef.capabilities.
  *  The field itself stays `string[]` (p0-01 §4.1) so projects can coin
@@ -61,6 +61,17 @@ export interface CharacterDef {
    *  1.75 — toon.ts:558). Preset heights today: kid 1.35, adult 1.75,
    *  tall 1.95, elder 1.68, stocky 1.66 (looks.ts LOOK_PRESETS). */
   heightM?: number;
+  /** the character's body build (v7 P3): a named build ('adult' | 'kid' |
+   *  'elder' | 'tall' | 'stout') or a custom { head, torso, legs } ratio
+   *  set — segment LENGTH ratios along the body axis only (core/rig.ts
+   *  BUILDS / BUILD_ENVELOPE; any other field is rejected). Resolved into
+   *  `rig` proportions by defineCharacter (characters.ts); when `build`
+   *  is present the rig's proportions come from the build, and the rig
+   *  supplies the joint graph + appendages. Absent = no build resolution
+   *  — EXCEPT that a look with `kid: true` and no build selects the 'kid'
+   *  build as sugar, so an existing kid def's resolved rig carries the
+   *  leg lengths the sit/kneel solvers have always used for it. */
+  build?: BuildSpec;
   /** the character's rig; absent = DEFAULT_RIG (core/rig.ts).
    *  SERIALIZATION: P1-A's character.schema.json EMBEDS the full RigDef
    *  object for this field ($ref), matching this type as written. */

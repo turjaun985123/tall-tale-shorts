@@ -83,8 +83,11 @@ st = {r["name"]: r["status"] for r in res}
 ok(st == {"golden": "PASS", "fresh": "OBSERVED", "stale": "FAIL"}, f"pack statuses: {st}")
 ok(not okv, "pack with a FAIL is not ok")
 okv2, _, new_pack = qa.verify_pack(PACK, lambda p, s: MD5S[p], update=True)
-ok(new_pack["entries"][1]["expectMd5"] == "def", "update pins the record-only entry")
-ok(new_pack["entries"][2]["expectMd5"] == "yyy", "update re-pins the stale entry")
+# v2 split (P0-01): --update on a record-only entry records the OBSERVATION
+# (lastObservedMd5) and never an expectation — it cannot become a gate.
+ok(new_pack["entries"][1].get("lastObservedMd5") == "def" and new_pack["entries"][1]["expectMd5"] is None,
+   "update records the record-only observation without pinning an expectation")
+ok(new_pack["entries"][2]["expectMd5"] == "yyy", "update re-pins the gated entry")
 
 
 def boom(p, s):
@@ -106,6 +109,44 @@ with tempfile.TemporaryDirectory() as td:
     with open(good, "w") as f:
         json.dump(PACK, f)
     ok(qa.load_pack(good)["entries"][0]["name"] == "golden", "load_pack accepts the starter shape")
+
+# --- v2 split: geometry gated-relational, look archive/record-only ------------
+V2PACK = {"format": "tt-qa-pack", "version": 2, "entries": [
+    {"name": "geo", "kind": "geometry", "status": "gated", "fixture": "fixtures/geometry-golden.ts"},
+    {"name": "old", "kind": "look", "status": "archive", "expectMd5": "aaa",
+     "project": "/p/arch", "sheet": {"out": "review/all.jpg", "step": 0.5, "cols": 9}},
+    {"name": "watch", "kind": "look", "status": "record-only", "expectMd5": None,
+     "lastObservedMd5": "111", "project": "/p/watch", "sheet": {"out": "review/all.jpg", "step": 0.5, "cols": 9}},
+]}
+geo_ok = lambda e: {"ok": True, "detail": "25 samples cold≡sequential"}
+okv4, res4, _ = qa.verify_pack(V2PACK, lambda p, s: "222", geometry_runner=geo_ok)
+st4 = {r["name"]: r["status"] for r in res4}
+ok(st4 == {"geo": "PASS", "old": "ARCHIVE", "watch": "OBSERVED"}, f"v2 statuses: {st4}")
+ok(okv4, "v2 pack with geometry PASS + record-only drift is ok (record-only never gates)")
+ok("DRIFT" in {r["name"]: r for r in res4}["watch"]["detail"], "record-only reports DRIFT vs lastObservedMd5")
+okv5, _, _ = qa.verify_pack(V2PACK, lambda p, s: "222",
+                            geometry_runner=lambda e: {"ok": False, "detail": "MISMATCH at t=[1.0]"})
+ok(not okv5, "geometry FAIL gates the pack")
+okv6, res6, _ = qa.verify_pack(V2PACK, boom, geometry_runner=geo_ok)
+ok(okv6 and {r["name"]: r["status"] for r in res6}["watch"] == "ERROR",
+   "record-only capture ERROR is reported but does not gate")
+with tempfile.TemporaryDirectory() as td:
+    hashed_geo = os.path.join(td, "hashed-geo.json")
+    with open(hashed_geo, "w") as f:
+        json.dump({"format": "tt-qa-pack", "version": 2, "entries": [
+            {"name": "g", "kind": "geometry", "fixture": "f.ts", "expectMd5": "abc"}]}, f)
+    try:
+        qa.load_pack(hashed_geo)
+        ok(False, "load_pack rejects a geometry entry carrying a stored hash (A-4)")
+    except ValueError:
+        ok(True, "load_pack rejects a geometry entry carrying a stored hash (A-4)")
+    v1 = os.path.join(td, "v1.json")
+    with open(v1, "w") as f:
+        json.dump(PACK, f)
+    loaded_v1 = qa.load_pack(v1)
+    ok(all(e["status"] == "archive" for e in loaded_v1["entries"]), "v1 pack loads as archive-only")
+    okv7, res7, _ = qa.verify_pack(loaded_v1, boom, geometry_runner=geo_ok)
+    ok(okv7 and all(r["status"] == "ARCHIVE" for r in res7), "v1 entries verify as ARCHIVE and never run")
 
 # --- sheet+ end-to-end on synthetic frames (PIL, no capture) -------------------
 with tempfile.TemporaryDirectory() as td:

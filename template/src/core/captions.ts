@@ -4,7 +4,10 @@
 // "a single", "the whole"). Authored chunks are anchored by their FIRST word: each chunk starts
 // at the first timed word after the previous chunk whose normalised text (lowercase, punctuation
 // stripped) equals the chunk's first word — so a chunk's first word must match a spoken word
-// exactly, or the chunk silently falls back to the word after the previous anchor. A chunk stays
+// exactly, or the chunk silently falls back to the word after the previous anchor. (The ONE
+// normative statement of this anchoring rule is the lint's CAPS-ANCHOR check,
+// template/tools/script_lint.py, which simulates the search below exactly — this
+// header is a summary of it, not a second definition.) A chunk stays
 // up until the next chunk starts; across a line break longer than 0.6 s it holds 0.25 s past its
 // own line's end. White heavy sans (Inter 900) with a black outline and a soft drop shadow,
 // centre of the screen, fit-scaled to CAP.maxW, pop-in ramp on entry. No colour highlight.

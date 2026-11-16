@@ -14,8 +14,9 @@
 // measured value next to the asserted bound.
 
 import {
-  MOVE_CLIP_FACTORIES, MOVE_LOOPS, MOVE_PARAMS, balanceClip, carryClip,
-  climbClip, crawlClip, danceClip, heavePulse, kneelClip, moveDuration,
+  MOVE_CLIP_FACTORIES, MOVE_DEFS, MOVE_LOOPS, MOVE_PARAMS, STRIDE_U_PER_METRE,
+  balanceClip, carryClip,
+  climbClip, crawlBodyDrop, crawlClip, danceClip, heavePulse, kneelClip, moveDuration, sitSeatCeilingM,
   pullClip, pushClip, sitDownClip, sitEndState, standUpClip, swimClip,
   pivotTurnClip, pivotTurnEndState,
 } from '../../template/src/core/moves.ts';
@@ -28,7 +29,7 @@ const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log('FAIL',
 const eq = (a, b, msg) => ok(a === b, `${msg} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
 const near = (a, b, eps, msg) => ok(typeof a === 'number' && Math.abs(a - b) <= eps, `${msg} (got ${a}, want ${b}±${eps})`);
 const TAU = Math.PI * 2;
-const NUM = ['blink', 'talk', 'sweat', 'phase', 'lean', 'bob', 'squash', 'headTilt', 'headTurn', 'camPitch', 'sitOn', 'sitDrop'];
+const NUM = ['blink', 'talk', 'sweat', 'phase', 'lean', 'bob', 'squash', 'headTilt', 'headTurn', 'camPitch', 'sitOn', 'sitDrop', 'bodyPitch', 'bodyPitchCounter'];
 const TUP = ['look', 'armL', 'armR'];
 
 // drawn-state comparison; phase compared mod 2PI (it is an angle)
@@ -87,14 +88,24 @@ const range = (fn, t0, t1, n = 200) => { let lo = Infinity, hi = -Infinity; for 
   stateNear(clip(0.31), clip(0.31 + P), 1e-9, 'crawl wraps at period');
   stateNear(clip(1.7), clip(1.7 + P), 1e-9, 'crawl wraps at period (late)');
   near((clip(0.31 + P).phase - clip(0.31).phase) % TAU, 0, 1e-9, 'crawl phase advances exactly 2PI per period');
-  const [, hiFull] = range(t => crawlClip({ stride: 1 })(t).armR[0], 0, P);
-  const [, hiLow] = range(t => crawlClip({ stride: 0.2 })(t).armR[0], 0, P);
-  const [loFull] = range(t => crawlClip({ stride: 1 })(t).armR[0], 0, P);
-  const [loLow] = range(t => crawlClip({ stride: 0.2 })(t).armR[0], 0, P);
-  ok((hiFull - loFull) > (hiLow - loLow) * 1.8, `crawl stride scales reach (full ${Math.round(hiFull - loFull)} vs low ${Math.round(hiLow - loLow)})`);
+  const [, hiFull] = range(t => crawlClip({ reach: 1 })(t).armR[0], 0, P);
+  const [, hiLow] = range(t => crawlClip({ reach: 0.2 })(t).armR[0], 0, P);
+  const [loFull] = range(t => crawlClip({ reach: 1 })(t).armR[0], 0, P);
+  const [loLow] = range(t => crawlClip({ reach: 0.2 })(t).armR[0], 0, P);
+  ok((hiFull - loFull) > (hiLow - loLow) * 1.8, `crawl reach scales arm swing (full ${Math.round(hiFull - loFull)} vs low ${Math.round(hiLow - loLow)})`);
   eq(crawlClip({ effort: 0.8 })(0.5).sweat, 1, 'crawl effort >= 0.65 sweats');
   eq(clip(0.5).sweat, undefined, 'crawl default effort no sweat');
-  ok(clip(0.5).bob > 30, 'crawl rides low (bob carries the prone drop)');
+  ok(clip(0.5).bob > 30, 'crawl rides low (bob carries the pitch-derived drop)');
+  // v7 P3 re-author (p3-12): bodyPitch channel + derived drop + rename
+  near(clip(0.5).bodyPitch, 62, 1e-12, 'crawl default posture pitches the torso 62deg (bodyPitch)');
+  eq(clip(0.5).lean, undefined, 'crawl no longer leans the whole figure (pitch replaces lean)');
+  near(crawlBodyDrop(62), 138.6, 0.1, 'crawlBodyDrop(62) = 256*(1-cos62)/0.98');
+  near(crawlBodyDrop(55), 111.4, 0.1, 'crawlBodyDrop(55) derived');
+  near(crawlBodyDrop(70), 171.9, 0.1, 'crawlBodyDrop(70) derived');
+  near(crawlClip({ posture: 55 })(0.5).bodyPitch, 55, 1e-12, 'crawl posture param sets the pitch');
+  near(crawlClip({ posture: 90 })(0.5).bodyPitch, 70, 1e-12, 'crawl posture clamps to the declared 70 max');
+  near(crawlClip({ posture: 10 })(0.5).bodyPitch, 55, 1e-12, 'crawl posture clamps to the declared 55 min');
+  eq(JSON.stringify(crawlClip({ stride: 1 })(0.5)), JSON.stringify(clip(0.5)), 'crawl: the old stride param is NOT an alias (unknown params are ignored, reach default rules)');
 }
 
 // ============================== CLIMB ==============================
@@ -151,10 +162,34 @@ const range = (fn, t0, t1, n = 200) => { let lo = Infinity, hi = -Infinity; for 
   // value, lib.ts — updated by FIX-SIT from the pre-v6 (426 - sitDrop)/0.98,
   // which placed the hip pivot at seat height and sank the body 26 units
   // into the seat; the painter and this model now share the one function)
-  const dropOf = (st) => st.legs === 'sit' ? sitBodyDrop(st.sitOn * 1024 / 1.75) + (st.bob ?? 0) : (st.bob ?? 0);
+  // v7 P3 (p3-12): the model conversion is Toon#set's REAL one —
+  // sitDrop = sitOn * 1024 / H with H = heightM/0.96 (toon.ts). The
+  // pre-v7 test (and clip) divided by heightM directly and both agreed
+  // with each other while the PAINTER stepped ~10.9 units at the cut.
+  const dropOf = (st) => st.legs === 'sit' ? sitBodyDrop(st.sitOn * 1024 / (1.75 / 0.96)) + (st.bob ?? 0) : (st.bob ?? 0);
   let maxStep = 0, prevD = dropOf(sd(0));
   for (let i = 1; i <= 400; i++) { const d = dropOf(sd(DUR * i / 400)); maxStep = Math.max(maxStep, Math.abs(d - prevD)); prevD = d; }
   ok(maxStep < 3, `sitDown body drop is continuous across the sit step (max step ${maxStep.toFixed(2)} px)`);
+  // v7 P3 (p3-12): the 0.5 m contract — heightM 0.5 is INSIDE the
+  // declared envelope (SIT_PARAMS min was 1; resolveClipParams clamped
+  // a correct 0.5 caller to 1.0) and the descent identity re-proves at
+  // 0.5 m under the real conversion (p2-03 V4's filing).
+  const maxCrouchH = (h, seat) => Math.max(...range(t => { const s = sitDownClip({ heightM: h, seat })(t); return s.legs === 'stand' ? s.bob : 0; }, 0, DUR));
+  near(maxCrouchH(0.5, 0.15), sitBodyDrop(0.15 * 1024 / (0.5 / 0.96)), 1, 'sitDown 0.5m: crouch computed at the TRUE 0.5 height (not clamped to 1.0)');
+  const dropOfH = (st, h) => st.legs === 'sit' ? sitBodyDrop(st.sitOn * 1024 / (h / 0.96)) + (st.bob ?? 0) : (st.bob ?? 0);
+  for (const seat of [0.15, 0.3, 0.45]) {
+    const c = sitDownClip({ heightM: 0.5, seat });
+    let ms = 0, pv = dropOfH(c(0), 0.5);
+    // 4000 samples: at 400 the steep mid-descent slope of a deep
+    // (negative) crouch alone steps ~3.7/sample; the IDENTITY under
+    // test is the discontinuity at the legs cut, measured here at
+    // 0.37 max (the landing ring's first rise).
+    for (let i = 1; i <= 4000; i++) { const d = dropOfH(c(DUR * i / 4000), 0.5); ms = Math.max(ms, Math.abs(d - pv)); pv = d; }
+    ok(ms < 3, `sitDown 0.5m seat ${seat}: body drop continuous across the sit step (max step ${ms.toFixed(2)} px)`);
+  }
+  near(sitSeatCeilingM(0.5), 0.352, 0.002, 'sit seat ceiling at 0.5m (p2-03 measured 0.35)');
+  near(sitSeatCeilingM(1.35), 0.950, 0.002, 'sit seat ceiling at 1.35m (p2-03 measured 0.95)');
+  near(sitSeatCeilingM(1.75), 1.232, 0.002, 'sit seat ceiling at 1.75m (p2-03 measured 1.23)');
   // seat height drives the crouch depth: a lower chair = a deeper crouch
   const maxCrouch = (seat) => Math.max(...range(t => { const s = sitDownClip({ seat })(t); return s.legs === 'stand' ? s.bob : 0; }, 0, DUR));
   ok(maxCrouch(0.3) - maxCrouch(0.7) > 150, `lower seat crouches deeper (${Math.round(maxCrouch(0.3))} vs ${Math.round(maxCrouch(0.7))})`);
@@ -213,7 +248,7 @@ const range = (fn, t0, t1, n = 200) => { let lo = Infinity, hi = -Infinity; for 
   det(push, 0.71, 'push'); det(pull, 0.71, 'pull');
   stateNear(push(0.33), push(0.33 + P), 1e-9, 'push wraps at period');
   stateNear(pull(0.33), pull(0.33 + P), 1e-9, 'pull wraps at period');
-  near((push(0.33 + P).phase - push(0.33).phase) % TAU, Math.PI, 1e-9, 'push legs advance PI per heave (one step per two heaves)');
+  near(push(0.33 + P).phase - push(0.33).phase, -Math.PI, 1e-9, 'D1: push legs advance -PI per heave (SIGNED — the pre-D1 % TAU assertion was sign-blind and passed for +PI too)');
   const maxLean = (clip, params) => Math.max(...range(t => clip(params)(t).lean, 0, P));
   const minLean = (clip, params) => Math.min(...range(t => clip(params)(t).lean, 0, P));
   ok(maxLean(pushClip, { load: 1 }) - maxLean(pushClip, { load: 0 }) > 10, 'push load deepens the lean-in');
@@ -292,6 +327,125 @@ import { walkCycle, runCycle } from '../../template/src/core/locomotion.ts';
   eq(carryClip(runCycle('jog', { speed: 3 }))(0.4).legs, 'run', 'carry composes with the real run gait');
 }
 
+// ============================== D1 SIGNED PHASE (v7 P0) ==============================
+// Roadmap §5 D1 / finding b2-12 §2: the moves.ts cycle clips carried the
+// pre-FIX-WALK phase sign (phase INCREASED as the cycle advanced), so a
+// character root-moved forward under one of these clips walked BACKWARD.
+// The wrap assertions above are sign-blind (delta % TAU == 0 passes for
+// either direction) — that blindness is exactly how D1 shipped. Every
+// assertion below is SIGNED: raw unwrapped phase deltas, never mod TAU.
+import { footLift, footOffsetX, stanceSide, turnClip } from '../../template/src/core/locomotion.ts';
+{
+  // --- signed phase advance per clip (roadmap §5 proof spec) ---
+  const crawl = crawlClip(); const Pc = 1 / 0.7;
+  near(crawl(0.31 + Pc).phase - crawl(0.31).phase, -TAU, 1e-9, 'D1 crawl: phase advances -2PI per period (signed)');
+  near(crawl(1.7 + Pc).phase - crawl(1.7).phase, -TAU, 1e-9, 'D1 crawl: -2PI per period (late, signed)');
+  const swim = swimClip(); const Ps = 1 / 0.8;
+  near(swim(0.21 + Ps).phase - swim(0.21).phase, -2 * TAU, 1e-9, 'D1 swim: phase advances -4PI per stroke (signed)');
+  const dance = danceClip({ bpm: 120 }); // beat = 0.5 s
+  near(dance(0.5).phase - dance(0).phase, -Math.PI, 1e-9, 'D1 dance: phase advances -PI per beat (signed)');
+  near(dance(2).phase - dance(0).phase, -2 * TAU, 1e-9, 'D1 dance: -4PI per 4-beat phrase (signed)');
+  const push = pushClip(); const pull = pullClip(); const Ph = 2; // heave period 1/0.5
+  near(push(0.33 + Ph).phase - push(0.33).phase, -Math.PI, 1e-9, 'D1 push: phase advances -PI per heave (signed)');
+  near(pull(0.33 + Ph).phase - pull(0.33).phase, -Math.PI, 1e-9, 'D1 pull: phase advances -PI per heave (signed)');
+  near(pushClip({ sync: 1.3 })(0.33 + Ph).phase - pushClip({ sync: 1.3 })(0.33).phase, -Math.PI, 1e-9, 'D1 push: sync offset keeps the -PI advance');
+
+  // --- sign-only clips: every non-phase channel stays BIT-IDENTICAL ---
+  // dance's beat landing is a contract with the music clock; push/pull's
+  // heave clock is a contract with the object's motion (heavePulse lock).
+  near(dance(0.5).bob, 4.8, 1e-9, 'D1 dance: beat landing unchanged (bob peak ON the beat)');
+  near(dance(0.25).bob, 0, 1e-9, 'D1 dance: airborne between beats unchanged');
+  near(dance(0.25).lean, 0.6 * 7 * Math.sin(Math.PI / 4), 1e-9, 'D1 dance: sway still on the beat clock (phB/4 at beat 0.5)');
+  for (const t of [0, 0.23, 0.5, 0.71, 1.3, 1.87]) {
+    const pulse = heavePulse(t, { rate: 0.5, sync: 0 });
+    near(push(t).lean, 7 + (9 + 15 * 0.5) * pulse, 1e-9, `D1 push: lean still heavePulse-locked @${t}`);
+    near(push(t).bob, 3 + 5 * pulse, 1e-9, `D1 push: bob still heavePulse-locked @${t}`);
+    near(pull(t).lean, -(5 + (7 + 13 * 0.5) * pulse), 1e-9, `D1 pull: lean still heavePulse-locked @${t}`);
+    near(pull(t).bob, 2.5 + 3.5 * pulse, 1e-9, `D1 pull: bob still heavePulse-locked @${t}`);
+  }
+
+  // --- source-negated clips: arms stay locked to the (negated) leg phase ---
+  // Had crawl/swim negated only the emitted phase field, the diagonal /
+  // windmill arms would desync from the legs and these identities break.
+  const ampC = 0.35 + 0.65 * 0.8; // crawl reach def 0.8
+  for (const t of [0.13, 0.57, 1.02, 2.44]) {
+    const st = crawl(t);
+    near(st.armR[0], 112 + 30 * ampC * Math.sin(st.phase), 1e-9, `D1 crawl: armR locked to the emitted phase (legL diagonal) @${t}`);
+    near(st.armL[0], 112 - 30 * ampC * Math.sin(st.phase), 1e-9, `D1 crawl: armL locked to the emitted phase (legR diagonal) @${t}`);
+    near(st.bob, crawlBodyDrop(62) + 4 * Math.abs(Math.sin(st.phase)), 1e-9, `D1 crawl: bob = pitch-derived drop + walkBob(phase) @${t}`);
+  }
+  const ampS = 30 + 30 * 0.7; // swim stroke def 0.7
+  for (const t of [0.11, 0.46, 0.9, 1.77]) {
+    const st = swim(t);
+    near(st.armL[0], 122 + ampS * Math.sin(st.phase / 2), 1e-9, `D1 swim: windmill armL locked to half the emitted kick phase @${t}`);
+    near(st.armR[0], 122 - ampS * Math.sin(st.phase / 2), 1e-9, `D1 swim: windmill armR counter-locked @${t}`);
+  }
+
+  // --- FIX-WALK-style contact velocity: under forward root motion the
+  // CONTACT foot must sweep BACKWARD relative to the body (mean <= 0).
+  // Measured through locomotion.ts's painter-exact foot helpers on the
+  // states the clips emit (moves clips emit no strideU, so the legacy
+  // sinusoidal painter path is the one that draws them). Pre-D1 sign
+  // gives a POSITIVE mean — the +0.147 m/s-style forward sweep of
+  // tests/fix-walk's header, in stage units.
+  const contactVelMean = (clip, t0, t1) => {
+    const dt = 1 / 480; const vs = [];
+    for (let t = t0; t < t1; t += dt) {
+      const a = clip(t), b = clip(t + dt);
+      if (a.phase === undefined || b.phase === undefined) continue;
+      const side = stanceSide(a.phase);
+      if (footLift(a.phase, a.legs, side) === 0 && footLift(b.phase, b.legs, side) === 0)
+        vs.push((footOffsetX(b.phase, b.legs, side) - footOffsetX(a.phase, a.legs, side)) / dt);
+    }
+    return { mean: vs.reduce((p, c) => p + c, 0) / vs.length, n: vs.length };
+  };
+  for (const [name, clip, span] of [
+    ['crawl', crawlClip(), 3 / 0.7], ['swim', swimClip(), 3 / 0.8],
+    ['dance', danceClip(), 3 * 240 / 112], ['push', pushClip(), 6], ['pull', pullClip(), 6],
+  ]) {
+    const { mean, n } = contactVelMean(clip, 0.05, span);
+    ok(n > 50, `D1 ${name}: contact-velocity sample exists (n=${n})`);
+    ok(mean <= 0, `D1 ${name}: contact foot body-relative velocity <= 0 under forward root motion (mean ${mean.toFixed(2)} units/s)`);
+    ok(mean < -5, `D1 ${name}: contact sweep is decisively backward (mean ${mean.toFixed(2)} units/s)`);
+  }
+
+  // --- pivotTurnClip sign UNIFIED with locomotion.ts turnClip ---
+  // Both pivots now advance phase by -steps*PI on smootherstep. Safe by
+  // construction here: pivot's ph feeds ONLY `phase` and walkBob(ph, 3),
+  // and walkBob is even in phase — every other channel is a function of
+  // u, not ph, so it stays bit-identical (bob assertion below).
+  const piv = pivotTurnClip(); // angle 180, dur 0.9, steps 3
+  near(piv(0.45).phase, -1.5 * Math.PI, 1e-9, 'D1 pivot: mid-turn phase == -steps*PI/2 (sign unified)');
+  near(turnClip({ steps: 3 }).fn(0.33).phase, piv(0.45).phase, 1e-9, 'D1 pivot: mid-turn phase equals locomotion turnClip at u=0.5');
+  let prevPh = 0, mono = true;
+  for (let i = 1; i <= 100; i++) {
+    const st = piv(0.9 * (0.07 + 0.86 * i / 100));
+    if (st.phase !== undefined) { if (st.phase > prevPh + 1e-12) mono = false; prevPh = st.phase; }
+  }
+  ok(mono, 'D1 pivot: stepping phase decreases monotonically through the turn');
+  near(piv(0.45).bob, 3, 1e-9, 'D1 pivot: bob unchanged by the sign flip (walkBob is even)');
+
+  // --- carry: NOT an offender (b2-12 §2) — signed pass-through proof ---
+  // carryClip computes no phase; it transmits its wrapped gait's phase
+  // (and therefore its FIX-WALK sign) unchanged. D1 makes NO code change
+  // to carry; this regression test is the deliverable, with the doc line
+  // in moves.ts's CARRY header.
+  const decGait = (t) => ({ legs: 'walk', phase: -2.2 * t, bob: 5, lean: 1, armL: [10, -10], armR: [10, -10] });
+  const carried = carryClip(decGait, { hold: 'front', load: 0.5, sway: 0.6 });
+  for (const t of [0, 0.4, 1.3, 2.75]) eq(carried(t).phase, decGait(t).phase, `D1 carry: decreasing gait phase passes through exactly @${t}`);
+  near(carried(1).phase - carried(0).phase, -2.2, 1e-12, 'D1 carry: transmitted phase advance stays negative (signed)');
+  const realGait = walkCycle('normal', { speed: 1.2 });
+  const realCarry = carryClip(realGait, { hold: 'front' });
+  ok(realGait(1).phase - realGait(0).phase < 0, 'D1 carry: the real walk gait phase decreases (FIX-WALK sign)');
+  eq(realCarry(1).phase - realCarry(0).phase, realGait(1).phase - realGait(0).phase, 'D1 carry: real gait signed advance transmitted unchanged');
+
+  // --- climb: deliberately UNTOUCHED (staged in place against a
+  // surface; no travel direction to reverse against, b2-12 §2). This
+  // assertion pins the exclusion so nobody "fixes" it blind later.
+  const climb = climbClip(); const Pcl = 1 / 0.55;
+  near(climb(0.43 + Pcl).phase - climb(0.43).phase, TAU, 1e-9, 'D1 climb: phase still advances +2PI per period (excluded by design)');
+}
+
 // ============================== TABLES + SWEEPS ==============================
 {
   const ids = ['pivot', 'crawl', 'climb', 'swim', 'dance', 'sitDown', 'standUp', 'kneel', 'push', 'pull', 'balance'];
@@ -325,6 +479,86 @@ import { walkCycle, runCycle } from '../../template/src/core/locomotion.ts';
   for (let t = 0; t <= 300; t += 0.77) finite(bal(t), `balance long @${t.toFixed(1)}`);
   const dan = danceClip({ bpm: 200, energy: 1 });
   for (let t = 0; t <= 120; t += 0.53) finite(dan(t), `dance long @${t.toFixed(1)}`);
+}
+
+// ==================== P3-14 ROOT MOTION + COUPLING + PERIOD ====================
+// v7 P3 Seat 14 (finding p3-14; b2-12 P5): rootMotion metadata measured,
+// speed/stride distance coupling, push/pull full-gait-cycle period.
+import { walkPhase } from '../../template/src/core/motion.ts';
+import { stageUnitsPerMetre } from '../../template/src/core/locomotion.ts';
+{
+  // --- rootMotion on EVERY MOVE_* def, values per the measured rule ---
+  // (emitted-key census, n=201/clip at defaults: no clip emits any
+  // position/root channel; 'forward' iff a gait phase is emitted).
+  eq(JSON.stringify(Object.keys(MOVE_DEFS).sort()), JSON.stringify(Object.keys(MOVE_CLIP_FACTORIES).sort()), 'P3-14 MOVE_DEFS covers the 11 moves');
+  const wantKind = { pivot: 'none', crawl: 'forward', climb: 'none', swim: 'forward', dance: 'forward', sitDown: 'none', standUp: 'none', kneel: 'none', push: 'forward', pull: 'forward', balance: 'none' };
+  for (const [id, d] of Object.entries(MOVE_DEFS)) {
+    ok(d.rootMotion && typeof d.rootMotion.kind === 'string', `P3-14 ${id}: rootMotion present`);
+    eq(d.rootMotion.kind, wantKind[id], `P3-14 ${id}: rootMotion kind is the measured value`);
+  }
+  for (const id of ['swim', 'dance', 'push', 'pull']) near(MOVE_DEFS[id].rootMotion.stride, 0.62, 1e-12, `P3-14 ${id}: rootMotion stride = declared stride param default`);
+  eq(MOVE_DEFS.crawl.rootMotion.stride, undefined, 'P3-14 crawl: no metre stride declared (t-driven; Seat 12 re-author owns its coupling)');
+
+  // --- defaults are byte-identical to the pre-coupling clips ---
+  // Closed-form legacy phase laws + NO strideU key at defaults, sampled
+  // n=41 per clip on an incommensurate grid (the full-state pre/post
+  // trace diff, 656 states 0 diffs, is recorded in finding p3-14).
+  const grid = []; for (let i = 0; i <= 40; i++) grid.push(i * 0.173);
+  for (const t of grid) {
+    near(swimClip()(t).phase, -2 * TAU * 0.8 * t, 1e-9, `P3-14 swim default phase = legacy kick @${t}`);
+    near(danceClip()(t).phase, -Math.PI * t * 112 / 60, 1e-9, `P3-14 dance default phase = legacy beat steps @${t}`);
+    near(pushClip()(t).phase, -TAU * 0.5 * t * 0.5, 1e-9, `P3-14 push default phase = legacy heave steps @${t}`);
+    near(pullClip()(t).phase, -TAU * 0.5 * t * 0.5 + Math.PI, 1e-9, `P3-14 pull default phase = legacy heave steps + PI @${t}`);
+    for (const c of [swimClip(), danceClip(), pushClip(), pullClip()]) eq(c(t).strideU, undefined, `P3-14 defaults emit no strideU @${t}`);
+  }
+
+  // --- speed mode: phase derives via walkPhase, strideU emitted ---
+  near(STRIDE_U_PER_METRE, stageUnitsPerMetre(1.75), 1e-9, 'P3-14 STRIDE_U_PER_METRE == locomotion stageUnitsPerMetre(1.75)');
+  const SP = { speed: 1.2, stride: 0.5 };
+  for (const t of [0, 0.31, 0.77, 1.93, 4.2]) {
+    near(swimClip(SP)(t).phase, walkPhase(1.2 * t, 0.5), 1e-9, `P3-14 swim speed-mode kick phase == walkPhase @${t}`);
+    near(danceClip(SP)(t).phase, walkPhase(1.2 * t, 0.5), 1e-9, `P3-14 dance speed-mode phase == walkPhase @${t}`);
+    near(pushClip(SP)(t).phase, walkPhase(1.2 * t, 0.5), 1e-9, `P3-14 push speed-mode phase == walkPhase (sync 0) @${t}`);
+    near(pullClip(SP)(t).phase, walkPhase(1.2 * t, 0.5) + Math.PI, 1e-9, `P3-14 pull speed-mode phase == walkPhase + PI @${t}`);
+    for (const c of [swimClip(SP), danceClip(SP), pushClip(SP), pullClip(SP)])
+      near(c(t).strideU, 0.5 * STRIDE_U_PER_METRE, 1e-9, `P3-14 speed mode emits strideU = stride x STRIDE_U_PER_METRE @${t}`);
+  }
+  // swim arms stay locked to the distance-derived kick (source derivation)
+  for (const t of [0.13, 0.57, 1.02]) {
+    const st = swimClip(SP)(t);
+    near(st.armL[0], 122 + 51 * Math.sin(st.phase / 2), 1e-9, `P3-14 swim speed-mode armL locked to kick/2 @${t}`);
+  }
+  // dance/push/pull: every NON-phase channel is unchanged vs defaults in
+  // speed mode (field-only derivation — beat/heave clocks are contracts)
+  for (const t of grid) {
+    const a = danceClip()(t), b = danceClip(SP)(t);
+    for (const k of Object.keys(a)) if (k !== 'phase') eq(JSON.stringify(b[k]), JSON.stringify(a[k]), `P3-14 dance speed mode: .${k} unchanged @${t}`);
+    const c = pushClip()(t), d = pushClip(SP)(t);
+    for (const k of Object.keys(c)) if (k !== 'phase') eq(JSON.stringify(d[k]), JSON.stringify(c[k]), `P3-14 push speed mode: .${k} unchanged @${t}`);
+  }
+  // matched-speed identities: at speed = stride*rate (push) / stride*bpm/60
+  // (dance) the distance phase coincides with the legacy clock exactly
+  for (const t of [0.2, 0.9, 1.7]) {
+    near(pushClip({ speed: 0.62 * 0.5, stride: 0.62 })(t).phase, pushClip()(t).phase, 1e-9, `P3-14 push matched-speed phase == legacy @${t}`);
+    near(danceClip({ speed: 0.62 * 112 / 60, stride: 0.62 })(t).phase, danceClip()(t).phase, 1e-9, `P3-14 dance matched-speed phase == legacy @${t}`);
+  }
+
+  // --- push/pull loop period = FULL gait cycle (2/rate) ---
+  near(moveDuration('push'), 4, 1e-12, 'P3-14 moveDuration push = 2/rate at defaults (was 1/rate = 2)');
+  near(moveDuration('pull'), 4, 1e-12, 'P3-14 moveDuration pull = 2/rate at defaults (was 1/rate = 2)');
+  near(moveDuration('push', { rate: 0.25 }), 8, 1e-12, 'P3-14 moveDuration push scales as 2/rate');
+  near(MOVE_DEFS.push.duration, 4, 1e-12, 'P3-14 PUSH_DEF nominal duration = full gait cycle at default rate');
+  near(MOVE_DEFS.pull.duration, 4, 1e-12, 'P3-14 PULL_DEF nominal duration = full gait cycle at default rate');
+  for (const [nm, clip] of [['push', pushClip()], ['pull', pullClip()]]) {
+    // the OLD declared period (1/rate = 2 s) advances the legs only -PI:
+    // that was the seam error (drawn feet swap at the loop point)
+    near(clip(0.33 + 2).phase - clip(0.33).phase, -Math.PI, 1e-9, `P3-14 ${nm}: phase advance over the OLD period is -PI (the corrected error)`);
+    // the NEW period advances exactly -2PI and the drawn state wraps
+    near(clip(0.33 + 4).phase - clip(0.33).phase, -TAU, 1e-9, `P3-14 ${nm}: phase advance over the full gait cycle is -2PI (signed)`);
+    stateNear(clip(0.33), clip(0.33 + 4), 1e-9, `P3-14 ${nm}: drawn state wraps at 2/rate`);
+    // the heave itself is untouched: non-phase channels still period 1/rate
+    stateNear(clip(0.33), clip(0.33 + 2), 1e-9, `P3-14 ${nm}: heave channels still wrap at 1/rate (pulse clock unchanged)`);
+  }
 }
 
 // ============================== EXAMPLE SCENE ==============================

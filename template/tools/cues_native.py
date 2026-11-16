@@ -11,7 +11,17 @@ layout) plus the segment scene files it names — and writes
 data/cues.json in the exact contract shape tools/mix.py consumes:
 
   {"duration": <film duration s>, "cues": [{"t": ..., "type": ...,
-   "gain": ..., "dur": ..., "pan": ...}, ...]}
+   "gain": ..., "dur": ..., "pan": ..., "dist": ...}, ...]}
+
+RESERVED FIELD — `dist` (v7.0 cue-schema reservation; b2-16 P9 /
+b3-22 §3.4). Optional, number, metres, > 0. Its semantics are reserved
+for a future distance law: gain/filter adjustment is applied by that
+law (-14 * log10(d/d0) family); absent = today's behaviour exactly.
+RESERVATION ONLY: nothing in v7.0 writes `dist` (no bridge field, no
+authoring support) and no consumer applies it — this emitter passes it
+through untouched and mix.py explicitly ignores it, so a cues.json
+carrying `dist` mixes to a byte-identical WAV vs the same file without
+it. The reservation must never be mistaken for the feature.
 
 1-space JSON indent, no trailing newline, cues sorted by t — byte-for-
 byte the serialisation `capture.mjs cues` produces from OP.cues()
@@ -29,8 +39,10 @@ step — there is no Chrome fallback.
 
 NORMALISATION (the scene data's two spellings, one canonical out):
   t     <- "t" or "at";  type <- "type" or "name"
-  gain / dur / pan pass through verbatim, omitted when absent
-  (mix.py defaults: gain 1.0, synth default length, pan 0).
+  gain / dur / pan / dist pass through verbatim, omitted when absent
+  (mix.py defaults: gain 1.0, synth default length, pan 0; dist is
+  reserved — see above — validated as a number > 0 and otherwise
+  ignored by every consumer in v7.0).
   Provenance keys ("source", anything else) are dropped, counted,
   and reported — the Chrome file never carries them.
   t is rounded to 3 dp, mirroring the cue() helper's +t.toFixed(3);
@@ -86,7 +98,9 @@ EVENT_NAMES = frozenset([
     'takeoff', 'land', 'fall-impact', 'trip', 'slip', 'recover',
     'lose-balance', 'roll', 'push-up', 'pop', 'inhale',
 ])
-CUE_KEYS = ('gain', 'dur', 'pan')
+# Optional cue fields passed through verbatim. 'dist' is the RESERVED
+# field (see the header): carried untouched, never applied in v7.0.
+CUE_KEYS = ('gain', 'dur', 'pan', 'dist')
 
 
 class CueError(ValueError):
@@ -253,6 +267,9 @@ def _split_entry(entry, where, notes, as_event=False):
                     raise CueError(f'{where}: {k!r} is not a '
                                    f'number: {entry!r}')
                 out[k] = _num(entry[k])
+        if 'dist' in out and out['dist'] <= 0:
+            raise CueError(f'{where}: reserved "dist" must be a '
+                           f'number > 0 (metres): {entry!r}')
         if spelled or dropped:
             notes.append(f'{where}: {name} normalised '
                          f'({"at->t" if "at" in entry else ""}'

@@ -1,0 +1,285 @@
+{
+ "format": "talerender-scene",
+ "version": 2,
+ "name": "ex01 S01 — Wren in her garden",
+ "time": 0.0,
+ "duration": 4.697,
+ "shot": {
+  "id": "S01",
+  "at": 0.0,
+  "duration": 4.697,
+  "line": 0,
+  "atmosphere": "noon",
+  "cues": [
+   {
+    "t": 0.05,
+    "type": "whoosh",
+    "gain": 0.4
+   }
+  ],
+  "events": []
+ },
+ "camera": {
+  "eye": [
+   0,
+   1.9,
+   8.6
+  ],
+  "target": [
+   0,
+   1.25,
+   0.5
+  ],
+  "fovY": 36,
+  "keys": [
+   {
+    "t": 0.0,
+    "eye": [
+     0,
+     1.9,
+     8.6
+    ],
+    "target": [
+     0,
+     1.25,
+     0.5
+    ],
+    "fovY": 36
+   },
+   {
+    "t": 4.697,
+    "eye": [
+     0.15,
+     1.8,
+     7.3
+    ],
+    "target": [
+     0,
+     1.25,
+     0.5
+    ],
+    "fovY": 36
+   }
+  ]
+ },
+ "lights": {
+  "key": {
+   "color": "#FFF0D6",
+   "intensity": 2.6,
+   "position": [
+    7.0,
+    12.0,
+    5.0
+   ],
+   "target": [
+    0.0,
+    0.0,
+    -2.0
+   ],
+   "shadow": true,
+   "shadowBox": 17.0,
+   "far": 80.0,
+   "bias": -0.0006,
+   "normalBias": 0.02
+  },
+  "rim": {
+   "color": "#FFFFFF",
+   "intensity": 0.4,
+   "position": [
+    -3.0,
+    3.0,
+    -3.0
+   ]
+  },
+  "hemisphere": {
+   "sky": "#CFE6FF",
+   "ground": "#7A9A52",
+   "intensity": 1.25
+  }
+ },
+ "post": {
+  "bokeh": {
+   "aperture": 0.001,
+   "focus": 7.0,
+   "maxblur": 0.007
+  },
+  "bloom": {
+   "threshold": 0.85,
+   "strength": 0.25,
+   "radius": 0.6
+  },
+  "grade": {
+   "vignette": 0.24,
+   "grain": 0.012,
+   "warm": 0.0,
+   "sat": 1.0,
+   "exposure": 1.0,
+   "time": 0.0
+  }
+ },
+ "resolution": {
+  "width": 1080,
+  "height": 1920
+ },
+ "textures": [
+  {
+   "id": "sky",
+   "generator": "sky-gradient",
+   "top": "#6E9CC0",
+   "horizon": "#D8E8DA"
+  },
+  {
+   "id": "grass",
+   "generator": "grass",
+   "base": "#5B9A48"
+  }
+ ],
+ "nodes": [
+  {
+   "type": "mesh",
+   "name": "sky dome",
+   "texture": "sky",
+   "geometry": {
+    "kind": "sky-sphere",
+    "radius": 380.0,
+    "widthSegments": 32,
+    "heightSegments": 16
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "meadow ground",
+   "texture": "grass",
+   "geometry": {
+    "kind": "ground-disc",
+    "radius": 80.0,
+    "segments": 40,
+    "uvRepeat": 48.0
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "garden bush 1",
+   "geometry": {
+    "kind": "sphere",
+    "radius": 0.55,
+    "widthSegments": 12,
+    "heightSegments": 8
+   },
+   "material": {
+    "color": "#4C7A3E",
+    "roughness": 0.95
+   },
+   "transform": [
+    {
+     "translate": [
+      -3.5,
+      0.3,
+      -4.5
+     ]
+    },
+    {
+     "scale": [
+      1.4,
+      0.7,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "garden bush 2",
+   "geometry": {
+    "kind": "sphere",
+    "radius": 0.55,
+    "widthSegments": 12,
+    "heightSegments": 8
+   },
+   "material": {
+    "color": "#4C7A3E",
+    "roughness": 0.95
+   },
+   "transform": [
+    {
+     "translate": [
+      4.5,
+      0.3,
+      -4.2
+     ]
+    },
+    {
+     "scale": [
+      1.4,
+      0.7,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "character",
+   "name": "Wren",
+   "position": [
+    0,
+    0,
+    0.5
+   ],
+   "height": 1.62,
+   "look": {
+    "body": "#5E9E52",
+    "head": "#F6E3CE",
+    "hat": "cap",
+    "hatCol": "#C9603F",
+    "neck": "scarf",
+    "neckCol": "#E2B33C"
+   },
+   "state": {
+    "bob": 0,
+    "squash": 0,
+    "headTilt": 0,
+    "look": [
+     0,
+     0
+    ],
+    "headTurn": 0,
+    "mood": "neutral",
+    "blink": 1
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "cap_000",
+   "line": 0,
+   "s": 0.27,
+   "e": 1.492,
+   "text": "This is Wren, who",
+   "file": "../assets/cap_000.png"
+  },
+  {
+   "id": "cap_001",
+   "line": 0,
+   "s": 1.492,
+   "e": 2.634,
+   "text": "keeps the garden",
+   "file": "../assets/cap_001.png"
+  },
+  {
+   "id": "cap_002",
+   "line": 0,
+   "s": 2.634,
+   "e": 3.511,
+   "text": "at the edge",
+   "file": "../assets/cap_002.png"
+  },
+  {
+   "id": "cap_003",
+   "line": 0,
+   "s": 3.511,
+   "e": 4.727,
+   "text": "of the village.",
+   "file": "../assets/cap_003.png"
+  }
+ ]
+}

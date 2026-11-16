@@ -34,6 +34,16 @@ purpose: a skipped cue at build time is a missing sound at film time).
 
 PURITY. build_cues is a pure function of its inputs: no clock, no RNG, no
 filesystem. Same inputs -> byte-identical output, in any input order.
+
+RESERVED FIELD — `dist` (v7.0 cue-schema reservation; b2-16 P9 /
+b3-22 §3.4). A base cue may carry optional `dist`: number, metres, > 0.
+Its semantics are reserved for a future distance law (gain/filter
+adjustment applied by that law, -14 * log10(d/d0) family); absent =
+today's behaviour exactly. Reservation only: build_cues passes `dist`
+on base cues through untouched and never applies it (the peak model,
+ducking and intensity scaling all ignore it), nothing in v7.0 writes
+it, and mix.py explicitly ignores it — a cues file carrying `dist`
+mixes byte-identically to the same file without it.
 """
 import json
 import sys
@@ -436,6 +446,8 @@ def build_cues(recipe, events, base_cues=None, voice_windows=None,
                   FX name, else RecipeError listing the valid set.
     base_cues:    an existing cues.json dict {"duration", "cues"} (or a
                   bare cue list): author cues pass through, validated.
+                  A base cue's reserved `dist` (number, metres, > 0)
+                  passes through untouched and is never applied.
     voice_windows: [[start, end], ...] narration spans (windows_from_words)
                   — placed cues starting inside one are scaled by the
                   recipe's ducking.voiceDuck.
@@ -475,6 +487,20 @@ def build_cues(recipe, events, base_cues=None, voice_windows=None,
             nc['dur'] = float(c['dur'])
         if c.get('pan') is not None:
             nc['pan'] = float(c['pan'])
+        if c.get('dist') is not None:
+            # RESERVED (see header): pass through untouched, never
+            # applied; validated only for shape (number, metres, > 0).
+            try:
+                _dist = float(c['dist'])
+            except (TypeError, ValueError):
+                raise RecipeError(
+                    f'base cue at t={c.get("t")!r} has non-numeric '
+                    f'reserved "dist" {c["dist"]!r} — number, metres, > 0')
+            if isinstance(c['dist'], bool) or not _dist > 0:
+                raise RecipeError(
+                    f'base cue at t={c.get("t")!r} has reserved "dist" '
+                    f'{c["dist"]!r} — number, metres, > 0')
+            nc['dist'] = _dist
         nc['_dur_eff'] = float(c.get('dur') or FX_DURATION[c['type']])
         base.append(nc)
 
@@ -585,6 +611,8 @@ def build_cues(recipe, events, base_cues=None, voice_windows=None,
             out['dur'] = _r4(c['dur'])
         if c.get('pan') is not None:
             out['pan'] = _r4(c['pan'])
+        if c.get('dist') is not None:
+            out['dist'] = _r4(c['dist'])
         out['_origin'] = origin
         return out
 

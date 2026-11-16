@@ -47,8 +47,20 @@
 // legs, and an impact squash + settle ring (motion.ts settle, the
 // episode-proven 2.7 Hz / 5.5 decay wobble) on contact. A figure at 82°
 // lies along the ground from its feet anchor toward `dir` — frame for
-// that length (≈ the character's height) or the overflow audit will
-// rightly complain at QA. The lying states are exported (lyingState /
+// that length (≈ the character's height) in the WORLD. On the cut-out
+// CANVAS the lying family paints past the side edge at its rest
+// anchor: lean rotates about the feet, and the measured zero-excursion
+// lean ceiling is 37° (adult) / 52° (kid & 0.5 m) (LEAN_CANVAS_CEILING_DEG
+// below; P2 scale matrix p2-03, re-verified p3-12). LIE_LEAN_DEG (82°)
+// and SIDE_LIE_LEAN_DEG (64°) exceed that ceiling BY DESIGN — they are
+// the sequence-join contract, and capping them would rewrite the
+// fall/recovery clips. Canvas safety is the painter's job, not the
+// clips': solveCanvasAnchor (toon.ts, v7 P2) re-anchors high-|lean|
+// states inside the canvas and Toon#set counter-offsets the mesh, so
+// the world lie stays exact while the canvas audit passes (measured
+// post-anchor: every lying-family row fits within the solver's 4-unit
+// inset at all scales, op-stream residue ≤ 2.0 units — p3-12 re-run).
+// The lying states are exported (lyingState /
 // sideLyingState) because sequence joins depend on them: a fall's
 // endState IS lyingState(dir), rollOver starts exactly there, and
 // pushUpToStand's `from` names which lying state it starts from.
@@ -218,10 +230,23 @@ export function sequenceActions(...parts: ActionClip[]): ActionClip {
 // ---------------------------------------------------------------------------
 
 /** The lean a fallen figure rests at (degrees). drawToon pivots lean at
- *  the feet, so at 82° the figure lies along the ground from its anchor. */
+ *  the feet, so at 82° the figure lies along the ground from its anchor.
+ *  Exceeds the measured canvas lean ceiling (37° adult / 52° kid) by
+ *  design — see the header: solveCanvasAnchor owns canvas fit for this
+ *  family; this constant is the sequence-join contract. */
 export const LIE_LEAN_DEG = 82;
 /** Lean of the side-lying "ready to push up" rest. */
 export const SIDE_LIE_LEAN_DEG = 64;
+
+/** Measured zero-excursion lean ceilings on the cut-out canvas at the
+ *  rest anchor (P2 scale matrix, p2-03; re-verified p3-12): a standing
+ *  figure leaned past these paints past the side edge BEFORE the
+ *  painter's canvas re-anchor engages. The 0.5 m scale shares the kid
+ *  value (its canvas geometry is the kid geometry, kid:true). Declared
+ *  contract data for staging and gates — the painter does not consume
+ *  these numbers; solveCanvasAnchor measures the real envelope of each
+ *  state it re-anchors. */
+export const LEAN_CANVAS_CEILING_DEG = { adult: 37, kid: 52 } as const;
 
 /** lyingState(dir) — flat on the back after a fall: sprawled arms,
  *  dizzy, a residual compression in the squash channel. Every fall

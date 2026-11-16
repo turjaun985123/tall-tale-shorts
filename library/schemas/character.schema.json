@@ -52,6 +52,33 @@
       ],
       "type": "object"
     },
+    "BuildRatios": {
+      "additionalProperties": false,
+      "description": "A custom build: segment LENGTH ratios along the body axis only (core/rig.ts BuildRatios). Exactly these three fields — any other field is rejected (charter R5). Bounds are the validated ratio envelope (BUILD_ENVELOPE).",
+      "properties": {
+        "head": {
+          "maximum": 1.25,
+          "minimum": 0.8,
+          "type": "number"
+        },
+        "legs": {
+          "maximum": 1.35,
+          "minimum": 0.45,
+          "type": "number"
+        },
+        "torso": {
+          "maximum": 1.3,
+          "minimum": 0.75,
+          "type": "number"
+        }
+      },
+      "required": [
+        "head",
+        "torso",
+        "legs"
+      ],
+      "type": "object"
+    },
     "JointDef": {
       "additionalProperties": false,
       "properties": {
@@ -217,6 +244,55 @@
           "description": "Head fill colour.",
           "type": "string"
         },
+        "headContour": {
+          "additionalProperties": false,
+          "description": "Bounded seeded head contour (v7 P3, toon.ts HeadContour). Absent = the plain ellipse. Seed + params are identity (lookSignature signs the resolved contour). Per-parameter envelopes: nTop [1.80, 2.20], nBot [1.80, 2.30], egg [-0.10, 0.10], asym [-0.06, 0.06], rot [-4, 4] degrees, noise [0, 0.008], hw [0.93, 1.00]; PLUS the R1 joint deviation budget: headContourDeviation (max radial deviation from the plain ellipse, in head radii) must be <= 0.16 — validated in characters.ts, not expressible in JSON Schema.",
+          "properties": {
+            "asym": {
+              "maximum": 0.06,
+              "minimum": -0.06,
+              "type": "number"
+            },
+            "egg": {
+              "maximum": 0.1,
+              "minimum": -0.1,
+              "type": "number"
+            },
+            "hw": {
+              "maximum": 1,
+              "minimum": 0.93,
+              "type": "number"
+            },
+            "nBot": {
+              "maximum": 2.3,
+              "minimum": 1.8,
+              "type": "number"
+            },
+            "nTop": {
+              "maximum": 2.2,
+              "minimum": 1.8,
+              "type": "number"
+            },
+            "noise": {
+              "maximum": 0.008,
+              "minimum": 0,
+              "type": "number"
+            },
+            "rot": {
+              "maximum": 4,
+              "minimum": -4,
+              "type": "number"
+            },
+            "seed": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "seed"
+          ],
+          "type": "object"
+        },
         "kid": {
           "type": "boolean"
         },
@@ -238,6 +314,44 @@
         },
         "neckCol": {
           "type": "string"
+        },
+        "outline": {
+          "additionalProperties": false,
+          "description": "Per-part outline-width overrides (v7 P3, toon.ts OutlineWidthTable). Absent = the shipped defaults { head: 10, body: 9, limb: { leg: 15, arm: 14 }, appendage: 7 }. R6: the limb entry is capped at min(20, 0.14 x shortest segment) — leg 20, arm 15.68 — enforced in the painter and reported by characters.ts validation.",
+          "properties": {
+            "appendage": {
+              "exclusiveMinimum": 0,
+              "maximum": 40,
+              "type": "number"
+            },
+            "body": {
+              "exclusiveMinimum": 0,
+              "maximum": 40,
+              "type": "number"
+            },
+            "head": {
+              "exclusiveMinimum": 0,
+              "maximum": 40,
+              "type": "number"
+            },
+            "limb": {
+              "additionalProperties": false,
+              "properties": {
+                "arm": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 40,
+                  "type": "number"
+                },
+                "leg": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 40,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
         },
         "patCol": {
           "type": "string"
@@ -270,6 +384,24 @@
   },
   "description": "A reusable character identity (v6 contract, Agent 01 §4.1 / Agent 06). Invariant: new Toon(def.look, { height: def.heightM }) + registerCast(def.id, def.look) reproduces the character in any project; identity lives in `look` (ToonLook, toon.ts) and is never restyled by animation. A catalogued character is a library item of kind 'character' whose `provides` mirrors this def's `capabilities`.",
   "properties": {
+    "build": {
+      "description": "Optional body build (v7 P3): a named build or a custom BuildRatios set — segment length ratios only, resolved into rig proportions by defineCharacter. A look with kid:true and no build selects the 'kid' build as sugar.",
+      "oneOf": [
+        {
+          "enum": [
+            "adult",
+            "elder",
+            "kid",
+            "stout",
+            "tall"
+          ],
+          "type": "string"
+        },
+        {
+          "$ref": "#/definitions/BuildRatios"
+        }
+      ]
+    },
     "capabilities": {
       "description": "Capability tokens this character provides, e.g. ['tail', 'ears:fox']. Tokens are a vocabulary base, optionally with a ':variant' suffix; bases are validated against the capability vocabulary in LIBRARY.md. Discovery (Agent 04) and RecipeDef capability checks read this list.",
       "items": {

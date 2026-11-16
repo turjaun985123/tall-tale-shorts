@@ -15,7 +15,9 @@ Answers the questions an agent actually asks before building anything:
   check <item-id>          does the item exist? Its params, timing,
                            requires — and what each requirement resolves to
                            (provider items, stage capabilities, dangling
-                           refs). Accepts `id` or `kind:id`.
+                           refs). Accepts `id` or `kind:id`. A bare id
+                           shared across kinds (stamp, kid, adult) prints
+                           ALL matches before detailing the first.
   coverage "<request>"     the Rule-4 gate other agents run before creating
                            anything: exit 0 when every decomposed need
                            exists, exit 1 listing the gaps. PARTIAL needs
@@ -23,11 +25,19 @@ Answers the questions an agent actually asks before building anything:
                            advisories; --strict fails on them too.
 
 The catalog is library/index.json (merged) PLUS any unmerged registration
-fragments (findings6/reg/reg-*.json) — mid-wave, an agent's catalog includes
-items whose seats have landed but the integrator has not merged yet. On an
-id collision the merged index wins. Fragment sources: --reg-dir DIR
-(repeatable), else $TALL_TALE_REG_DIR, else the v6 wave's findings6/reg
-directory when it exists relative to this work copy.
+fragments (reg-*.json) — mid-wave, an agent's catalog includes items whose
+seats have landed but the integrator has not merged yet. On an id collision
+the merged index wins. Fragments are EXPLICIT-ONLY (v7 P0, D2): they load
+only when requested via --reg-dir DIR (repeatable) or $TALL_TALE_REG_DIR;
+there is no auto-discovery, so the catalog no longer depends on how the
+tool was invoked. --no-fragments forces the merged index only.
+
+The index itself is found through the shared skill-root resolver
+(tools/skill_root.py): --skill flag, else $TALL_TALE_SKILL, else $SKILL,
+else a marker walk-up from this file / the cwd, else the scaffold stamp
+(.tall-tale/skill-root) that scripts/new_video.sh writes into every
+project — failing with every location tried named. --index PATH bypasses
+resolution entirely and names the index file directly.
 
 Stdlib only. Exit codes: 0 = answered / covered, 1 = not found / gaps,
 2 = bad input. --json on every subcommand for agents to pipe.
@@ -46,6 +56,12 @@ import os
 import re
 import sys
 from pathlib import Path
+
+try:
+    from skill_root import SkillRootError, resolve_skill_root
+except ImportError:  # invoked in a way that lost this file's directory
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from skill_root import SkillRootError, resolve_skill_root
 
 # =====================================================================
 # DATA — the synonym table and the plan grammar. Editorial, reviewable,
@@ -78,6 +94,8 @@ SYNONYMS = {
     "release":   (["free", "let-go"], ["fly"]),
     "wind":      (["gust", "breeze", "blow"], []),
     "rain":      (["storm", "shower", "precipitation"], []),
+    "storm":     (["thunderstorm", "tempest"], ["rain"]),
+    "hat":       (["cap", "headwear"], []),
     "fire":      (["flame", "lantern", "candle"], ["flicker"]),
     "carry":     (["hold", "lift", "pick-up"], ["grip"]),
     "throw":     (["toss", "hurl", "launch"], ["ballistic"]),
@@ -256,6 +274,7 @@ KNOWN_KINDS = {
     "set", "atmosphere", "pose", "mood", "held", "prop3d", "sfx", "music",
     "tool", "look", "shot", "motion", "character", "clip", "recipe",
     "interaction", "rig", "transition", "secondary", "doc", "example",
+    "hat", "neck", "extra",
 }
 
 class Catalog:
@@ -322,18 +341,28 @@ class Catalog:
                 f" + fragments {self.frag_files} files"
                 f" ({self.frag_added} added, {self.frag_shadowed} shadowed by index)")
 
+    def get_all(self, token):
+        """Every item matching `token`: the single item for a full
+        'kind:id' ref, or ALL items sharing a bare id across kinds
+        (sorted-ref order, deterministic). Cross-kind bare-id collisions
+        are real catalog data (stamp = held prop + sfx cue; kid/adult =
+        look preset + character) — callers must disclose them, never
+        silently detail the first hit (v7 P2, b2-14 P12)."""
+        if token in self.items:
+            return [self.items[token]]
+        if ":" not in token:
+            return [self.items[key] for key in sorted(self.items)
+                    if self.items[key]["id"] == token]
+        return []
+
     def get(self, token):
         """Look up an item by canonical 'kind:id' ref or by bare id.
         Bare-id lookup scans in sorted-ref order (deterministic); a bare
         id shared by several kinds returns the first ref — callers that
-        care about the kind should pass the full ref."""
-        if token in self.items:
-            return self.items[token]
-        if ":" not in token:
-            for key in sorted(self.items):
-                if self.items[key]["id"] == token:
-                    return self.items[key]
-        return None
+        care about the kind should pass the full ref. Callers that PRINT
+        a result for a human use get_all() and disclose every match."""
+        found = self.get_all(token)
+        return found[0] if found else None
 
     def providers_of(self, token):
         """Items whose provides include `token` (exact, base, or variant)."""
@@ -347,20 +376,31 @@ class Catalog:
         return sorted(out, key=lambda x: x["id"])
 
 def load_catalog(args):
-    skill_root = Path(__file__).resolve().parents[2]
-    index_path = args.index or (skill_root / "library" / "index.json")
+    # Index location: --index names the file directly; otherwise the
+    # shared resolver finds the skill root (flag -> env -> marker
+    # walk-up -> scaffold stamp -> fail naming every location tried).
+    # The pre-v7 code used Path(__file__).parents[2], which is the
+    # project's PARENT directory in a scaffolded project copy (D2).
+    if args.index:
+        index_path = Path(args.index)
+    else:
+        try:
+            skill_root = resolve_skill_root(
+                explicit=getattr(args, "skill", None), tool_file=__file__)
+        except SkillRootError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        index_path = skill_root / "library" / "index.json"
+    # Fragments are explicit-only (v7 P0, D2): --reg-dir or
+    # $TALL_TALE_REG_DIR, never auto-discovered from a wave directory.
     reg_dirs = list(args.reg_dir or [])
     if not reg_dirs and not args.no_fragments:
         env = os.environ.get("TALL_TALE_REG_DIR")
         if env:
             reg_dirs = [env]
-        else:
-            cand = skill_root / ".." / ".." / "tall-tale-upgrade" / "v6-wave" / "findings6" / "reg"
-            if cand.is_dir():
-                reg_dirs = [str(cand)]
     if args.no_fragments:
         reg_dirs = []
-    if not Path(index_path).is_file():
+    if not index_path.is_file():
         print(f"error: catalog index not found: {index_path}", file=sys.stderr)
         sys.exit(2)
     return Catalog(index_path, reg_dirs)
@@ -760,7 +800,12 @@ def resolve_requirement(cat, token):
 
 def cmd_check(cat, args):
     raw = args.item_id
-    item = cat.get(raw)
+    matches = cat.get_all(raw)
+    item = matches[0] if matches else None
+    # Cross-kind bare-id collision (stamp / kid / adult): disclose ALL
+    # matches, never silently detail the first hit (v7 P2, b2-14 P12).
+    ambiguous = [ref(m) for m in matches] \
+        if (":" not in raw and len(matches) > 1) else []
     if item is None:
         scored = rank(cat, raw.replace(":", " "), limit=3)
         if args.json:
@@ -778,6 +823,7 @@ def cmd_check(cat, args):
     if args.json:
         print(json.dumps({
             "found": True, "id": item["id"], "ref": ref(item),
+            "matches": [ref(m) for m in matches], "ambiguous": ambiguous,
             "kind": item.get("kind"), "category": item.get("category"),
             "name": item.get("name"), "source": item["_source"],
             "since": item.get("since"), "optIn": item.get("optIn"),
@@ -788,6 +834,13 @@ def cmd_check(cat, args):
             "requires_resolution": {t: resolve_requirement(cat, t) for t in reqs},
         }, indent=2, sort_keys=True))
         return 0
+    if ambiguous:
+        print(f"AMBIGUOUS: bare id '{raw}' matches {len(matches)} items "
+              f"across kinds:")
+        for m in matches:
+            print(f"  - {ref(m)} — {m.get('name','')}")
+        print(f"  detailing {ref(item)} (first in sorted-ref order) — "
+              f"pass a full kind:id to inspect another match")
     print(f"{ref(item)} — {item.get('name','')}")
     print(f"  source: {item['_source']}   since: {item.get('since','?')}   "
           f"optIn: {item.get('optIn')}   file: {item.get('file','?')}")
@@ -830,9 +883,13 @@ def cmd_check(cat, args):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="discover.py",
                                  description="Tall Tale library discovery")
-    ap.add_argument("--index", help="catalog index.json (default: skill library/index.json)")
+    ap.add_argument("--index", help="catalog index.json (default: resolved skill library/index.json)")
+    ap.add_argument("--skill",
+                    help="skill root holding library/index.json (resolver step 1; "
+                         "else $TALL_TALE_SKILL / $SKILL / walk-up / scaffold stamp)")
     ap.add_argument("--reg-dir", action="append",
-                    help="registration fragment directory (repeatable)")
+                    help="registration fragment directory (repeatable; fragments are "
+                         "explicit-only — no auto-discovery)")
     ap.add_argument("--no-fragments", action="store_true",
                     help="merged index only — the v5 view of the catalog")
     sub = ap.add_subparsers(dest="cmd", required=True)

@@ -204,6 +204,21 @@ export function mergePartials(...layers: Array<Partial<ToonState> | undefined | 
  * everything else (discrete fields, one-sided fields) switches at the
  * midpoint w >= 0.5 — the classic crossfade cut, which the incoming clip
  * can mask with a blink if it authors one. Pure; inputs unmutated.
+ *
+ * PHASE IS THE ONE EXCEPTION (v7 P3, b2-12 G4/P6): `phase` is an angle
+ * (radians, mod 2π), and a plain lerp across the 0/2π seam sweeps the
+ * long way round — blending walk→run as phase crosses the wrap spun the
+ * legs backwards through almost a full cycle over a 0.18 s crossfade.
+ * Phase therefore blends along the SHORTEST ARC: the result travels
+ * from a to the representative of b nearest a, so the total sweep is
+ * at most π and both endpoints are exact as DRAWN states (a at w=0;
+ * a + shortestDelta ≡ b (mod 2π) at w=1 — every consumer of phase,
+ * the leg painter and gaitSweep included, is 2π-periodic). Shortest-arc
+ * was chosen over incoming-wins (phase excluded, stepping at w >= 0.5)
+ * because a step pops the feet by up to π mid-crossfade — the exact
+ * discontinuity a crossfade exists to hide — while the arc keeps both
+ * live clip evaluations (control.ts's LIVE FROM-SIDE) in motion.
+ * Wrap-boundary proof: tests/10 (P3-14 section).
  */
 export function blendPartials(from: Partial<ToonState>, to: Partial<ToonState>, w: number): Partial<ToonState> {
   const k = clamp(w, 0, 1);
@@ -213,7 +228,15 @@ export function blendPartials(from: Partial<ToonState>, to: Partial<ToonState>, 
     const a: unknown = from[key];
     const b: unknown = to[key];
     if (a === undefined && b === undefined) continue;
-    if (isNum(a) && isNum(b)) { out[key] = lerp(a, b, k); continue; }
+    if (isNum(a) && isNum(b)) {
+      if (key === 'phase') {
+        // shortest arc: delta in (-π, π], result = a + delta·k
+        const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+        out[key] = a + delta * k;
+        continue;
+      }
+      out[key] = lerp(a, b, k); continue;
+    }
     if (isTuple(a) && isTuple(b)) { out[key] = [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]; continue; }
     const pick = k >= 0.5 ? b : a;
     if (pick !== undefined) out[key] = Array.isArray(pick) ? [...pick] : pick;

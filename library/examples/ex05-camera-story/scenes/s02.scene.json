@@ -1,0 +1,341 @@
+{
+ "format": "talerender-scene",
+ "version": 2,
+ "name": "ex05 S02 — inside — the match cut",
+ "time": 8.941,
+ "duration": 4.194,
+ "shot": {
+  "id": "S02",
+  "at": 8.941,
+  "duration": 4.194,
+  "line": 2,
+  "atmosphere": "golden",
+  "cues": [
+   {
+    "t": 8.991,
+    "type": "pop",
+    "gain": 0.45
+   }
+  ],
+  "events": []
+ },
+ "camera": {
+  "eye": [
+   1.948,
+   2.581,
+   1.092
+  ],
+  "target": [
+   0.964,
+   0.903,
+   -2.188
+  ],
+  "fovY": 36,
+  "keys": [
+   {
+    "t": 0.0,
+    "eye": [
+     1.948,
+     2.581,
+     1.092
+    ],
+    "target": [
+     0.964,
+     0.903,
+     -2.188
+    ],
+    "fovY": 36
+   },
+   {
+    "t": 4.194,
+    "eye": [
+     1.791,
+     2.413,
+     0.568
+    ],
+    "target": [
+     0.964,
+     0.903,
+     -2.188
+    ],
+    "fovY": 36
+   }
+  ]
+ },
+ "lights": {
+  "key": {
+   "color": "#FFD9A8",
+   "intensity": 2.4,
+   "position": [
+    -6.0,
+    7.0,
+    4.0
+   ],
+   "target": [
+    0.0,
+    0.0,
+    -2.0
+   ],
+   "shadow": true,
+   "shadowBox": 17.0,
+   "far": 80.0,
+   "bias": -0.0006,
+   "normalBias": 0.02
+  },
+  "rim": {
+   "color": "#FFE8C8",
+   "intensity": 0.35,
+   "position": [
+    3.0,
+    2.5,
+    -3.0
+   ]
+  },
+  "hemisphere": {
+   "sky": "#FFE3B3",
+   "ground": "#8A7A4A",
+   "intensity": 1.1
+  }
+ },
+ "post": {
+  "bokeh": {
+   "aperture": 0.001,
+   "focus": 3.814,
+   "maxblur": 0.007
+  },
+  "bloom": {
+   "threshold": 0.85,
+   "strength": 0.25,
+   "radius": 0.6
+  },
+  "grade": {
+   "vignette": 0.24,
+   "grain": 0.012,
+   "warm": 0.0,
+   "sat": 1.0,
+   "exposure": 1.0,
+   "time": 0.0
+  }
+ },
+ "resolution": {
+  "width": 1080,
+  "height": 1920
+ },
+ "textures": [
+  {
+   "id": "sky",
+   "generator": "sky-gradient",
+   "top": "#6B7FB8",
+   "horizon": "#F2C98A"
+  },
+  {
+   "id": "grass",
+   "generator": "grass",
+   "base": "#6B9A44"
+  }
+ ],
+ "nodes": [
+  {
+   "type": "mesh",
+   "name": "sky dome",
+   "texture": "sky",
+   "geometry": {
+    "kind": "sky-sphere",
+    "radius": 380.0,
+    "widthSegments": 32,
+    "heightSegments": 16
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "meadow ground",
+   "texture": "grass",
+   "geometry": {
+    "kind": "ground-disc",
+    "radius": 80.0,
+    "segments": 40,
+    "uvRepeat": 48.0
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "back wall",
+   "geometry": {
+    "kind": "box",
+    "size": [
+     14,
+     4.5,
+     0.3
+    ]
+   },
+   "material": {
+    "color": "#E8DCC4",
+    "roughness": 0.9
+   },
+   "transform": [
+    {
+     "translate": [
+      0,
+      2.25,
+      -6
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "side wall",
+   "geometry": {
+    "kind": "box",
+    "size": [
+     0.3,
+     4.5,
+     12
+    ]
+   },
+   "material": {
+    "color": "#DFD0B2",
+    "roughness": 0.9
+   },
+   "transform": [
+    {
+     "translate": [
+      -6,
+      2.25,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "table",
+   "geometry": {
+    "kind": "box",
+    "size": [
+     1.8,
+     0.08,
+     1.0
+    ]
+   },
+   "material": {
+    "color": "#8A6B42",
+    "roughness": 0.9
+   },
+   "transform": [
+    {
+     "translate": [
+      -1.6,
+      0.78,
+      -3.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "table leg",
+   "geometry": {
+    "kind": "box",
+    "size": [
+     1.4,
+     0.74,
+     0.7
+    ]
+   },
+   "material": {
+    "color": "#75582F",
+    "roughness": 0.9
+   },
+   "transform": [
+    {
+     "translate": [
+      -1.6,
+      0.37,
+      -3.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "character",
+   "name": "Finn",
+   "position": [
+    0.9,
+    0,
+    -2.4
+   ],
+   "height": 1.75,
+   "look": {
+    "body": "#DE7A35",
+    "head": "#FBF3E4",
+    "ears": "fox",
+    "tail": true
+   },
+   "state": {
+    "bob": -0.7,
+    "squash": 0.012,
+    "headTilt": 0,
+    "mood": "happy",
+    "armR": [
+     8,
+     6
+    ],
+    "armL": [
+     8,
+     6
+    ],
+    "lean": 0,
+    "headTurn": 0,
+    "blink": 0
+   }
+  },
+  {
+   "type": "character",
+   "name": "Keeper",
+   "position": [
+    -1.6,
+    0,
+    -3.4
+   ],
+   "height": 1.75,
+   "look": {
+    "body": "#7A5FBF",
+    "head": "#F6E3CE"
+   },
+   "state": {
+    "bob": -0.56,
+    "squash": 0.01,
+    "headTilt": 0.4,
+    "mood": "happy",
+    "blink": 0
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "cap_008",
+   "line": 2,
+   "s": 8.971,
+   "e": 10.166,
+   "text": "Inside, the keeper",
+   "file": "../assets/cap_008.png"
+  },
+  {
+   "id": "cap_009",
+   "line": 2,
+   "s": 10.166,
+   "e": 10.963,
+   "text": "was already",
+   "file": "../assets/cap_009.png"
+  },
+  {
+   "id": "cap_010",
+   "line": 2,
+   "s": 10.963,
+   "e": 13.135,
+   "text": "ladling the soup.",
+   "file": "../assets/cap_010.png"
+  }
+ ]
+}

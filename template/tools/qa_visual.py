@@ -22,16 +22,39 @@ tool adds the three things the v6 clip-era pipeline needs around them:
                       --times 2.0,6.5,10.3,10.6
                 Exit 0 iff every frame is byte-identical across runs.
 
-  pack-verify   REGRESSION PACK: a manifest (see tools/qa-pack.json)
-                listing projects + expected sheet md5s — the golden
-                template first. Integration runs it after every merge.
+  pack-verify   REGRESSION PACK: a manifest (see tools/qa-pack.json).
+                Pack format v2 splits the golden permanently (P0-01,
+                identity law A-4; semantics owned by docs/GOLDEN.md):
+                  * "geometry" entries are GATED and RELATIONAL — the
+                    geometry golden (geometry_golden.ts over
+                    fixtures/geometry-golden.ts) asserts cold frame N ≡
+                    sequential frame N plus a zero-FAIL anomaly scan.
+                    A geometry entry may NOT carry a stored hash; the
+                    loader rejects one. Nothing is pinned, ever.
+                  * "look" entries are sheet-md5 entries with a status:
+                    "archive" (a retired baseline — cited, never run,
+                    never gated), "record-only" (runs, reports the
+                    observed md5 plus DRIFT vs the entry's
+                    lastObservedMd5, never fails; --update refreshes
+                    lastObservedMd5 once a human has LOOKED at the
+                    sheet, Hard Law 7), or "gated" (the pre-split
+                    behaviour, reserved for a baseline struck by a
+                    freeze ceremony).
+                v1 packs are read as archive-only: every entry is
+                reported ARCHIVE and nothing gates.
                   qa_visual.py pack-verify --pack tools/qa-pack.json
                   qa_visual.py pack-verify --pack tools/qa-pack.json --update
-                An entry with "expectMd5": null is record-only: the run
-                reports the observed md5 without a verdict (use --update
-                to pin it once a human has blessed the sheet).
 
-LOCK: determinism and pack-verify run captures. The CALLER holds the
+  geometry-verify  THE GEOMETRY GOLDEN alone: run only the pack's
+                geometry entries and print the GEOMETRY GOLDEN verdict.
+                  qa_visual.py geometry-verify --pack tools/qa-pack.json
+                Exit 0 iff every geometry entry's relation holds and
+                its anomaly scan is FAIL-free. No captures, no renderer:
+                the fixture evaluates through the pure state layer
+                (core/qaframes.ts) under bun, so the gate is identical
+                on every renderer branch.
+
+LOCK: determinism and pack-verify's look entries run captures. The CALLER holds the
 render lock (v5-wave/RENDER-QUEUE.md protocol) — this tool never claims
 it, and only one of its capture runs executes at a time by construction.
 sheet+ runs no capture: it annotates frames that already exist.
@@ -44,6 +67,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -131,36 +155,92 @@ def compare_runs(runs):
     return ok, rows
 
 
-def verify_pack(pack, runner, update=False):
-    """runner(project, sheet_cfg) -> observed md5 (may raise).
-    Returns (ok, results, new_pack). Pure apart from the runner calls:
-    results are dicts {name, status, expected, observed, detail} with
-    status PASS / FAIL / OBSERVED (record-only) / ERROR."""
+def verify_pack(pack, runner, update=False, geometry_runner=None):
+    """Verify a pack under the v2 split (see the module docstring).
+
+    runner(project, sheet_cfg) -> observed md5 (may raise) — look entries.
+    geometry_runner(entry) -> {"ok": bool, "detail": str} (may raise) —
+    geometry entries; required iff the pack has any.
+    Returns (ok, results, new_pack). Pure apart from the runner calls.
+    Result statuses: geometry PASS / FAIL; look PASS / FAIL (gated),
+    OBSERVED (record-only, with drift detail), ARCHIVE (never run),
+    ERROR. Only gated failures (geometry FAIL/ERROR, look-gated
+    FAIL/ERROR) make ok False: record-only entries never gate, by
+    definition, and an archive entry is a citation, not a check."""
     results = []
     ok = True
     new_pack = json.loads(json.dumps(pack))
     for i, entry in enumerate(pack.get("entries", [])):
         name = entry.get("name", f"entry-{i}")
+        if entry.get("kind", "look") == "geometry":
+            if geometry_runner is None:
+                results.append({"name": name, "kind": "geometry", "status": "ERROR",
+                                "expected": None, "observed": None,
+                                "detail": "no geometry runner supplied"})
+                ok = False
+                continue
+            try:
+                g = geometry_runner(entry)
+            except Exception as e:  # harness failed: a result, not a crash
+                results.append({"name": name, "kind": "geometry", "status": "ERROR",
+                                "expected": None, "observed": None,
+                                "detail": str(e)[:300]})
+                ok = False
+                continue
+            results.append({"name": name, "kind": "geometry",
+                            "status": "PASS" if g["ok"] else "FAIL",
+                            "expected": None, "observed": None,
+                            "detail": g.get("detail", "")})
+            if not g["ok"]:
+                ok = False
+            continue
+        # look entries
+        status_field = entry.get("status") or (
+            "record-only" if entry.get("expectMd5") is None else "gated")
         expected = entry.get("expectMd5")
+        if status_field == "archive":
+            results.append({"name": name, "kind": "look", "status": "ARCHIVE",
+                            "expected": expected, "observed": None,
+                            "detail": entry.get("detail", "archived baseline — cited, never gated")})
+            continue
         try:
             observed = runner(entry["project"], entry["sheet"])
         except Exception as e:  # capture failed: a result, not a crash
-            results.append({"name": name, "status": "ERROR", "expected": expected,
-                            "observed": None, "detail": str(e)[:300]})
-            ok = False
+            results.append({"name": name, "kind": "look", "status": "ERROR",
+                            "expected": expected, "observed": None,
+                            "detail": str(e)[:300]})
+            if status_field == "gated":
+                ok = False
             continue
-        if expected is None:
-            status = "OBSERVED"
-        elif observed == expected:
-            status = "PASS"
-        else:
-            status = "FAIL"
+        if status_field == "record-only":
+            last = entry.get("lastObservedMd5")
+            if last is None:
+                drift = "first observation (no lastObservedMd5 recorded)"
+            elif last == observed:
+                drift = "UNCHANGED vs lastObservedMd5"
+            else:
+                drift = f"DRIFT vs lastObservedMd5 {last[:12]}…"
+            results.append({"name": name, "kind": "look", "status": "OBSERVED",
+                            "expected": None, "observed": observed, "detail": drift})
+            if update:
+                # Record-only entries pin their OBSERVATION, never an
+                # expectation: --update refreshes lastObservedMd5 and
+                # leaves expectMd5 null, so the entry can never quietly
+                # become a gate.
+                new_pack["entries"][i]["lastObservedMd5"] = observed
+            continue
+        # gated look (the pre-split behaviour; freeze-ceremony baselines)
+        status = "PASS" if observed == expected else "FAIL"
+        if status == "FAIL":
             ok = False
-        results.append({"name": name, "status": status, "expected": expected,
-                        "observed": observed, "detail": ""})
+        results.append({"name": name, "kind": "look", "status": status,
+                        "expected": expected, "observed": observed, "detail": ""})
         if update:
             new_pack["entries"][i]["expectMd5"] = observed
     return ok, results, new_pack
+
+
+LOOK_STATUSES = ("archive", "record-only", "gated")
 
 
 def load_pack(path):
@@ -168,13 +248,41 @@ def load_pack(path):
         pack = json.load(f)
     if pack.get("format") != "tt-qa-pack":
         raise ValueError(f"{path}: not a tt-qa-pack manifest (format={pack.get('format')!r})")
+    version = pack.get("version", 1)
+    if version not in (1, 2):
+        raise ValueError(f"{path}: unsupported tt-qa-pack version {version!r}")
     for entry in pack.get("entries", []):
-        for key in ("name", "project", "sheet"):
-            if key not in entry:
-                raise ValueError(f"{path}: entry {entry.get('name', '?')!r} missing {key!r}")
-        for key in ("out", "step", "cols"):
-            if key not in entry["sheet"]:
-                raise ValueError(f"{path}: entry {entry['name']!r} sheet missing {key!r}")
+        name = entry.get("name", "?")
+        if "name" not in entry:
+            raise ValueError(f"{path}: entry {name!r} missing 'name'")
+        if version == 1:
+            # v1 packs predate the split: read as archive-only (b3-22 §3.5).
+            entry.setdefault("kind", "look")
+            entry["status"] = "archive"
+            continue
+        kind = entry.get("kind")
+        if kind == "geometry":
+            # A-4 purge, made executable: a geometry entry carrying a
+            # stored hash is a loader error, not a gate that can pass.
+            for banned in ("expectMd5", "lastObservedMd5"):
+                if banned in entry:
+                    raise ValueError(
+                        f"{path}: geometry entry {name!r} carries {banned!r} — "
+                        "the geometry golden asserts a relation (cold frame N ≡ "
+                        "sequential frame N), never a stored hash (identity law A-4)")
+            if "fixture" not in entry:
+                raise ValueError(f"{path}: geometry entry {name!r} missing 'fixture'")
+        elif kind == "look":
+            if entry.get("status") is not None and entry["status"] not in LOOK_STATUSES:
+                raise ValueError(f"{path}: look entry {name!r} has unknown status {entry['status']!r}")
+            for key in ("project", "sheet"):
+                if key not in entry:
+                    raise ValueError(f"{path}: look entry {name!r} missing {key!r}")
+            for key in ("out", "step", "cols"):
+                if key not in entry["sheet"]:
+                    raise ValueError(f"{path}: look entry {name!r} sheet missing {key!r}")
+        else:
+            raise ValueError(f"{path}: entry {name!r} has unknown kind {kind!r} (want 'geometry' or 'look')")
     return pack
 
 
@@ -255,6 +363,62 @@ def run_sheet_md5(project, sheet_cfg):
     if not os.path.exists(out):
         raise RuntimeError(f"sheet capture produced no file at {out}")
     return md5_file(out)
+
+
+# ---------------------------------------------------------------------------
+# Geometry runner — the relational golden (no capture, no renderer)
+# ---------------------------------------------------------------------------
+
+def run_geometry_entry(entry, tools_dir):
+    """Run one geometry entry: the harness (tools/geometry_golden.ts)
+    evaluates the entry's fixture twice — an ascending sweep and a cold
+    descending-seek pass, in separate bun processes — and this runner
+    asserts the A-4 relation (every sample's live digest identical on
+    both sides) plus zero FAIL anomalies in both scans. The digests are
+    compared between the two runs of THIS invocation only; nothing is
+    stored. Returns {"ok", "detail", "samples"}; raises on tooling
+    failure (missing bun/harness/fixture, harness crash)."""
+    harness = os.path.join(tools_dir, entry.get("harness", "geometry_golden.ts"))
+    fixture = os.path.join(tools_dir, entry["fixture"])
+    for p, what in ((harness, "geometry harness"), (fixture, "geometry fixture")):
+        if not os.path.exists(p):
+            raise RuntimeError(f"{what} not found: {p}")
+    bun = shutil.which("bun")
+    if not bun:
+        raise RuntimeError("bun not found on PATH — the geometry golden evaluates "
+                           "the TS state layer and needs the house TS runtime (bun)")
+    step = str(entry.get("step", 0.25))
+    # The harness's TS imports resolve 'three' from the vendored shim at
+    # <skill>/tests/07/nm. Set NODE_PATH here so the plain invocation
+    # (`qa_visual.py geometry-verify`, selftest leg 15a) works without the
+    # caller exporting it — every other bun suite in the tree states its own.
+    env = dict(os.environ)
+    nm_dir = os.path.normpath(os.path.join(tools_dir, "..", "..", "tests", "07", "nm"))
+    if os.path.isdir(nm_dir):
+        env["NODE_PATH"] = nm_dir + (os.pathsep + env["NODE_PATH"] if env.get("NODE_PATH") else "")
+    sides = {}
+    for mode in ("sweep", "cold"):
+        proc = subprocess.run([bun, harness, mode, "--step", step],
+                              capture_output=True, text=True, timeout=600, env=env)
+        if proc.returncode != 0:
+            tail = (proc.stdout + proc.stderr).strip().splitlines()[-3:]
+            raise RuntimeError(f"geometry harness ({mode}) exit {proc.returncode}: {' | '.join(tail)}")
+        sides[mode] = json.loads(proc.stdout.strip().splitlines()[-1])
+    sweep = {s["t"]: s["digest"] for s in sides["sweep"]["samples"]}
+    cold = {s["t"]: s["digest"] for s in sides["cold"]["samples"]}
+    mismatched = [t for t in sorted(set(sweep) | set(cold)) if sweep.get(t) != cold.get(t)]
+    scan_fail = sides["sweep"]["scan"]["fail"] + sides["cold"]["scan"]["fail"]
+    scan_warn = sides["sweep"]["scan"]["warn"] + sides["cold"]["scan"]["warn"]
+    drift = ", ".join(f"{k} drift {v:.1f}u" for k, v in sorted(sides["sweep"]["drift"].items()))
+    detail = (f"{len(sweep)} samples cold≡sequential"
+              + (f"; MISMATCH at t={mismatched}" if mismatched else "")
+              + f"; scan FAIL {scan_fail} WARN {scan_warn}; {drift}")
+    if scan_fail:
+        first = [a for side in ("sweep", "cold") for a in sides[side]["scan"]["anomalies"]
+                 if a.startswith("FAIL")][:3]
+        detail += "; " + " | ".join(first)
+    return {"ok": not mismatched and scan_fail == 0, "detail": detail,
+            "samples": len(sweep)}
 
 
 # ---------------------------------------------------------------------------
@@ -340,7 +504,11 @@ def cmd_pack_verify(args):
             p = os.path.join(base, p)
         return run_sheet_md5(p, sheet_cfg)
 
-    ok, results, new_pack = verify_pack(pack, runner, update=args.update)
+    def geometry_runner(entry):
+        return run_geometry_entry(entry, base)
+
+    ok, results, new_pack = verify_pack(pack, runner, update=args.update,
+                                        geometry_runner=geometry_runner)
     for r in results:
         exp = (r["expected"] or "—")[:12]
         obs = (r["observed"] or "—")[:12]
@@ -351,6 +519,31 @@ def cmd_pack_verify(args):
             f.write("\n")
         print(f"pack updated: {pack_path}")
     print(f"REGRESSION PACK: {'PASS' if ok else 'FAIL'} ({len(results)} entries)")
+    return 0 if ok else 1
+
+
+def cmd_geometry_verify(args):
+    pack_path = os.path.expanduser(args.pack)
+    pack = load_pack(pack_path)
+    base = os.path.dirname(os.path.abspath(pack_path))
+    entries = [e for e in pack.get("entries", []) if e.get("kind") == "geometry"]
+    if not entries:
+        print("GEOMETRY GOLDEN: FAIL (0 geometry entries in pack — nothing is gated)")
+        return 1
+    ok = True
+    total_samples = 0
+    for entry in entries:
+        try:
+            g = run_geometry_entry(entry, base)
+        except Exception as e:
+            print(f"  {entry['name']:<22} ERROR     {str(e)[:300]}")
+            ok = False
+            continue
+        total_samples += g["samples"]
+        print(f"  {entry['name']:<22} {'PASS' if g['ok'] else 'FAIL':<9} {g['detail']}")
+        ok = ok and g["ok"]
+    print(f"GEOMETRY GOLDEN: {'PASS' if ok else 'FAIL'} "
+          f"({len(entries)} entries, {total_samples} samples compared cold vs sequential)")
     return 0 if ok else 1
 
 
@@ -377,6 +570,10 @@ def main(argv=None):
     pp.add_argument("--pack", required=True)
     pp.add_argument("--update", action="store_true", help="pin observed md5s into the manifest")
     pp.set_defaults(fn=cmd_pack_verify)
+
+    gp = sub.add_parser("geometry-verify", help="run only the pack's geometry entries (the gated relational golden)")
+    gp.add_argument("--pack", required=True)
+    gp.set_defaults(fn=cmd_geometry_verify)
 
     args = ap.parse_args(argv)
     try:

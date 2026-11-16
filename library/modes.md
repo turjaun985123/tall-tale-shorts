@@ -88,7 +88,7 @@ published episode.
 For the "make it and report" standing instruction. The intake funnel
 collapses into the reported plan (SKILL.md §2, Autonomous mode).
 Gates 0, 1, 2, 4 and 7 are mandatory and run in full. Gate 3 is reduced
-to the golden-args sheet plus three spot frames (frame 0, the brightest
+to the 0.5 s / 9-column sheet plus three spot frames (frame 0, the brightest
 frame, the darkest frame — the honesty core of the sheet review). Gate
 6 is deferred into the handoff note, which must name it as deferred.
 **Quick cuts review depth, never thresholds:** the master is still
@@ -110,8 +110,9 @@ build. Without that approval on record, the standard bands bind.
 ### `client-review` — approval before master
 
 The deliverable is a **review package**, not a master: the contact
-sheet, full-size frames at the story beats, and a `capture preview`
-URL (the project served locally for watching). All gates that can run
+sheet, full-size frames at the story beats, and a watchable preview
+of the project — on the native adapter `preview` is retired, so
+the package carries a draft `video` render for watching. All gates that can run
 before a master run in full; the master renders **only after the
 client approves the package**. Nothing is uploaded by the skill (the
 hard rule stands) — the package changes hands by whatever route the

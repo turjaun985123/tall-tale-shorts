@@ -102,9 +102,13 @@ Rules:
   danger, absurdity) vs the previous beat — monotonic.
 - **Word budget**, computed before drafting:
   `words ≈ (target_s − lead − outro − sentence_gaps) × wps(voice) × speed`.
-  Calibrated anchors (as printed by `estimate.py --plan`): am_michael
-  @1.05 → 60 s ≈ 160–176 words, 45 s ≈ 120–132, 30 s ≈ 80–88 ·
-  bm_george @1.05 → 60 s ≈ 138–152 words, 45 s ≈ 104–114, 30 s ≈ 68–76.
+  Calibrated anchors (as printed by `estimate.py --plan`, v7 P3 spoken-form
+  refit — scripts/d3_calibration_report.md): am_michael
+  @1.05 → 60 s ≈ 155–189 words, 45 s ≈ 116–142, 30 s ≈ 77–95 ·
+  bm_george @1.05 → 60 s ≈ 155–189 words, 45 s ≈ 116–142, 30 s ≈ 77–95.
+  Both voices are ESTIMATE grade under the M2 bar (≥5 projects / ≥800 words /
+  ≥2 registers — neither meets it yet), so the bands above are the tool's
+  ±10 % estimate bands, not measured tolerances.
   Tolerance **±10 % or ±3 s, whichever is
   larger**. Or ask the tool: `scripts/py scripts/estimate.py <project>
   --plan 45 --voice bm_george`.

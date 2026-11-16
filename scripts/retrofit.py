@@ -64,9 +64,14 @@ Usage:
                        [--telemetry-timeout S]
                        [--report-md F] [--report-json F]
 
-Defaults: --skill ~/workspace/custom-skills/tall-tale-shorts,
---repo ~/workspace/talerender, --talerender-bin $TALERENDER_BIN or
-~/talerender-bin/talerender.
+Defaults: --skill via the ONE shared resolver
+(template/tools/skill_root.py: flag, else $TALL_TALE_SKILL, else
+$SKILL, else marker walk-up, else scaffold stamp, else fail naming
+every location tried); --repo has NO default (v7 P2 deleted the
+hard-coded home-directory defaults) — pass --repo or set
+$TALERENDER_REPO; audit/verify run without it with the repo legs
+skipped and named on stderr, apply refuses without it;
+--talerender-bin $TALERENDER_BIN or ~/talerender-bin/talerender.
 
 Exit codes: audit 0 = native-ready, 3 = retrofit needed, 2 = usage;
 apply 0 = retrofitted + fast verifies pass, 1 = failed (blockers
@@ -85,6 +90,15 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+
+# The shared skill-root resolver lives in template/tools/ (the one
+# module every scaffold copies); scripts/ is its sibling in the skill
+# tree, so locating the MODULE relative to this file is stable. This
+# finds the resolver only — the skill root itself is resolved by
+# skill_root.resolve_skill_root, never derived here.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent
+                       / "template" / "tools"))
+from skill_root import SkillRootError, resolve_skill_root  # noqa: E402
 
 # The canonical pre-adoption fixture. apply() refuses this exact
 # path without --allow-original so a rehearsal can never mutate
@@ -338,8 +352,10 @@ def detect(project, skill, repo, bin_path, tmp, telemetry_probe_s=0):
                     "the manifest shape and rejects the flat one by name")
 
     # --- scene drift vs the repo's current generation -------------
-    repo_scenes = Path(repo) / "scenes" / "film"
-    if repo_scenes.is_dir() and scenes:
+    # (repo is optional since v7 P2: None skips the two repo legs —
+    # main() names the skip on stderr, never silently.)
+    repo_scenes = Path(repo) / "scenes" / "film" if repo else None
+    if repo_scenes is not None and repo_scenes.is_dir() and scenes:
         differing, missing_repo = [], []
         for sf in scenes:
             rp = repo_scenes / sf.name
@@ -362,8 +378,9 @@ def detect(project, skill, repo, bin_path, tmp, telemetry_probe_s=0):
     else:
         add("D-BINARY-ERA", "FAIL", "talerender binary not found",
             "tried --talerender-bin, TALERENDER_BIN, ~/talerender-bin/talerender")
-    repo_root_bin = Path(repo) / "talerender"
-    if repo_root_bin.is_file() and bin_path and Path(bin_path) != repo_root_bin:
+    repo_root_bin = Path(repo) / "talerender" if repo else None
+    if repo_root_bin is not None and repo_root_bin.is_file() \
+            and bin_path and Path(bin_path) != repo_root_bin:
         ok, ev = era_check(str(repo_root_bin), tmp)
         if not ok:
             add("D-BINARY-TRAP", "WARN", "repo-checkout binary is stale (discovery trap)",
@@ -709,8 +726,12 @@ def main():
                                                  "Tall Tale project (CR-B2-08).")
     ap.add_argument("mode", choices=["audit", "apply", "verify"])
     ap.add_argument("project")
-    ap.add_argument("--skill", default=str(Path.home() / "workspace" / "custom-skills" / "tall-tale-shorts"))
-    ap.add_argument("--repo", default=str(Path.home() / "workspace" / "talerender"))
+    ap.add_argument("--skill", default=None,
+                    help="skill root (default: shared resolver — "
+                         "template/tools/skill_root.py)")
+    ap.add_argument("--repo", default=None,
+                    help="TaleRender repo checkout (no default; or "
+                         "set $TALERENDER_REPO)")
     ap.add_argument("--talerender-bin")
     ap.add_argument("--bridge", choices=["auto", "build", "package"], default="auto")
     ap.add_argument("--backup-dir")
@@ -724,7 +745,24 @@ def main():
     args = ap.parse_args()
 
     project = Path(args.project).expanduser().resolve()
-    skill, repo = Path(args.skill), Path(args.repo)
+    try:
+        skill = resolve_skill_root(explicit=args.skill, tool_file=__file__)
+    except SkillRootError as exc:
+        print(f"retrofit: {exc}", file=sys.stderr)
+        sys.exit(2)
+    repo = None
+    if args.repo:
+        repo = Path(args.repo)
+    elif os.environ.get("TALERENDER_REPO"):
+        repo = Path(os.environ["TALERENDER_REPO"])
+    if repo is None:
+        if args.mode == "apply":
+            print("retrofit: apply needs the TaleRender repo (its "
+                  "tools/bridge/build_bridge.py builds the bridge) — "
+                  "pass --repo or set $TALERENDER_REPO", file=sys.stderr)
+            sys.exit(2)
+        print("retrofit: no --repo / $TALERENDER_REPO — repo legs "
+              "(scene drift, repo-binary trap) skipped", file=sys.stderr)
     if not project.is_dir():
         print(f"retrofit: project dir not found: {project}", file=sys.stderr)
         sys.exit(2)
@@ -738,7 +776,8 @@ def main():
     bin_path = resolve_binary(args.talerender_bin)
     tmp = tempfile.mkdtemp(prefix="retrofit-")
     report = {"tool": "retrofit.py (CR-B2-08)", "mode": args.mode,
-              "project": str(project), "skill": str(skill), "repo": str(repo),
+              "project": str(project), "skill": str(skill),
+              "repo": str(repo) if repo else None,
               "binary": bin_path, "staging_tmp": tmp}
 
     if args.mode == "audit":

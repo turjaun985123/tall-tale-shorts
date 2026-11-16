@@ -62,6 +62,12 @@ import argparse, hashlib, json, os, sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    from skill_root import SkillRootError, resolve_skill_root
+except ImportError:  # invoked in a way that lost this file's directory
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from skill_root import SkillRootError, resolve_skill_root
+
 FORMAT = "tall-tale-project-state"
 LEDGER_VERSION = 1
 LEDGER_REL = "data/project.json"
@@ -168,20 +174,36 @@ def hash_path(root, rel):
 
 
 def resolve_skill(args):
-    """Skill root for the skill-side tool stamps (voice.py / words.py),
-    resolved the way SKILL.md addresses them: explicit path first, then
-    the SKILL environment variable, then this file's own location when it
-    still lives inside a skill tree (template/tools/ -> skill root)."""
+    """Skill root for the skill-side tool stamps (voice.py / words.py).
+
+    RECONCILED onto the shared resolver (v7 P2; this function used to
+    be a second, parallel implementation — a guarded parents[2]
+    guess). Two deliberate adapter semantics are preserved, because
+    this tool's contract differs from a catalog lookup's:
+
+    * An explicit value (--skill, $SKILL, $TALL_TALE_SKILL) is trusted
+      AS GIVEN, unvalidated. project_state is a ledger: stamp records
+      reality (a path, a hash, a missing marker) and status interprets
+      it, so a not-quite-skill directory is still meaningful input to
+      record — the shared resolver's hard fail on an invalid explicit
+      value would make stamp/status raise where they must record.
+    * Absence yields None, never an exception (callers turn None into
+      missing tool stamps, not a crash).
+
+    Everything else — discovery when nothing explicit is given — is
+    the ONE shared chain (skill_root.resolve_skill_root: marker
+    walk-up from this file / cwd, then the scaffold stamp), so a
+    project copy of this tool now finds the skill through the
+    project's .tall-tale/skill-root stamp, which the old parents[2]
+    guess never could."""
     for cand in (args.skill, os.environ.get("SKILL"),
                  os.environ.get("TALL_TALE_SKILL")):
         if cand:
             return Path(cand)
-    here = Path(__file__).resolve()
-    if len(here.parents) > 2:
-        root = here.parents[2]
-        if (root / "SKILL.md").exists() and (root / "scripts").is_dir():
-            return root
-    return None
+    try:
+        return resolve_skill_root(tool_file=__file__)
+    except SkillRootError:
+        return None
 
 
 def skill_version(root):

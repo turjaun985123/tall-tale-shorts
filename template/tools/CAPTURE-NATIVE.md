@@ -107,6 +107,20 @@ other evidence (exit 3 = film data unreadable, a signal, a crash)
 is reported as such, with the stale check offered as one named
 possibility, never asserted.
 
+### Symptom list — the no-verdict family (moved from SKILL.md §0, 2026-11-16)
+
+All of these fail closed; the adapter classifies each from positive
+evidence only, via `tools/native_modes/era_hint.mjs`, and prints the
+remedy inline:
+
+| Symptom (telemetry call prints no verdict line) | Named class | Remedy |
+|---|---|---|
+| exit 2, or the text `unknown argument: --film-telemetry` | stale binary — era mismatch (above) | re-provision the binary from CI; re-run |
+| exit 3 with `film telemetry failed: …` naming the data (missing fields, malformed bridge) | data refusal — bridge data stale/malformed for a current binary | re-bridge (`scripts/retrofit.py` or `tools/bridge/build_bridge.py`); provisioning a different binary does not fix refused data |
+| exit 3 with `film data is not staged by the legacy driver (missing anchors: …); bridge it with driver: scene-sequence` | legacy-guard refusal — the film's manifest selects no generic driver, so it was routed to the legacy staging driver, whose fixed anchor set its data does not carry (REMEDIATION-CONTRACTS §1.4) | re-bridge so the film manifest (`film.json`) carries `"driver": "scene-sequence"` (`build_bridge.py` emits it); provisioning a different binary does not fix it |
+| **exit 101 (a Rust panic) from a current binary** | **current-binary panic — engine defect, not an era problem** | **report the defect** (full panic line with its file:line, the exact command, the film directory, the binary path) against the talerender repo and stop. Do **not** re-provision the binary, do not re-bridge as a fix, and do not fall back to another renderer — there is none. Before remediation, unstageable film data panicked with exit 101 (`no entry found for key`); post-remediation that same data must fail with the exit-3 legacy-guard message above, so a remaining 101 is by definition a defect in the binary, never an era mismatch |
+| any other exit 3, or death by signal | data unreadable, or the binary itself failed | read the binary's stderr first; verify currency with the one-line check in Prerequisites above before re-running |
+
 ## Film data layout (project side)
 
 ```
@@ -293,7 +307,30 @@ Three behaviours are deliberate and disclosed in the code:
   their FAIL tag is downgraded to WARN in the report. The verdict
   is re-derived from the binary's own FAILED counts under that
   rule (the binary's telemetry itself counts caption failures
-  unconditionally).
+  unconditionally). The same strict-only fold applies to the
+  **C2 display-time** aggregation (v7 P2, b2-15 S4): `check`
+  prints a `CAPTION DISPLAY (C2)` line on every run — median
+  chunk display, % of chunks < 0.45 s, count > 2.2 s, computed
+  from the telemetry CAPTION TABLE's per-chunk windows against
+  Gate 1's bounds (`library/qa-gates.md`) — tagged WARN outside
+  strict, and folding into the verdict under `CAP_CHECK=strict`.
+  The same strict-only fold applies to the **M3 caption-zone
+  collision gate** (v7 P3, b2-15 M3): `check` prints a
+  `CAPTION ZONE GATE (M3)` line on every run — the telemetry's
+  `CAPTION ZONE` entries (a tracked face box intersecting the
+  caption zone, y 1340–1550, on a sampled frame) whose first
+  sampled frame is caption-visible (its time inside a CAPTION
+  TABLE chunk window) count as collisions — tagged WARN outside
+  strict, FAILing the check under `CAP_CHECK=strict`. Entries
+  whose first sampled frame is not caption-visible stay advisory
+  (the telemetry times only an entry's first frame, so the gate
+  makes no claim about its later frames). Sampling is the
+  telemetry's own: 0.25 s cadence over the whole film, not every
+  rendered frame. No plaque/held-prop box is tracked by either
+  painter today (held plates paint into the holder's canvas;
+  plaques are composited textures), so no such entries exist to
+  gate yet; the gate's parser accepts those kinds the moment a
+  painter tracks and emits them.
 
 Exit codes for `check`: 0 = `CHECK OK`; 1 = `CHECK FAILED`;
 3 = telemetry could not run at all (no verdict line — stale
@@ -360,7 +397,8 @@ audit that cannot run prints
 `CANVAS OVERFLOW: audit unavailable (<reason>)` and exits 1: a
 sheet never certifies an audit it did not run. The sheet is a
 review deliverable, not a golden — the native reference set is
-the native golden pack (see `docs/NATIVE-BACKEND.md`).
+the native golden pack (see `docs/NATIVE-BACKEND.md`); "golden"
+in every sense is owned by `docs/GOLDEN.md`.
 
 ### video — finishing parity
 
@@ -486,7 +524,7 @@ the native review deliverables that replace it — `sheet`,
 | `NATIVE_FILM_DIR` | The binary's data dir (default `<NATIVE_DIR>/film`, else `<NATIVE_DIR>`); an explicit value without `onoda.json` is a hard error, never second-guessed. |
 | `NATIVE_FRAMES_DIR` | PNG frame cache (default `<project>/renders/native-frames`). |
 | `FPS` | Must equal the manifest's fps (the binary renders at the manifest rate; today 30). Invalid values are rejected up front. |
-| `CAP_CHECK` | `check` mode only: caption WIDTH/FIT failures count toward the verdict only when this is `strict`. |
+| `CAP_CHECK` | `check` mode only: caption WIDTH/FIT failures, C2 display-time violations and M3 caption-zone collisions count toward the verdict only when this is `strict`. |
 | `TALERENDER_DOF_DEPTH_FORMAT` | Passed through to the binary (bokeh depth storage; see `docs/NATIVE-BACKEND.md`). |
 
 The retired page capture's variables (`CHROME`, `CHROME_FLAGS`,

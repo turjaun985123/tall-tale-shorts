@@ -48,6 +48,40 @@ new Toon({ ...look, ...LOOK_PRESETS.kid.look }, { height: LOOK_PRESETS.kid.heigh
 | `elder` | 1.68 | carries `pose: 'elderStoop'` — stoop + bowed head do the ageing |
 | `stocky` | 1.66 | height-only illusion of breadth; body width is NOT a look field — never fake it with squash |
 
+## Builds (`build` on a CharacterDef, `BUILDS` in `core/rig.ts`) — v7
+
+A build states a character's proportions as three segment **length**
+ratios along the body axis — `head : torso : legs`, each a multiplier on
+the default figure's lengths — and `defineCharacter` resolves them into
+the def's `RigDef.proportions` (head scales the neck lever length; torso
+scales the torso and the arm segment lengths; legs scale thigh + shin,
+keeping their split). IK, the sit solver and the kneel solver consume
+the resolved rig, so a build is a skeleton fact, not a drawing trick.
+Builds have no other fields: a build object carrying any field besides
+`head`, `torso`, `legs` is rejected, and every ratio — named or custom —
+must sit inside the validated envelope (head 0.80–1.25, torso
+0.75–1.30, legs 0.45–1.35) or `defineCharacter` / `variantOf` throws a
+`BuildError`.
+
+| build | head | torso | legs | in length terms |
+|---|---|---|---|---|
+| `adult` | 1 | 1 | 1 | the default figure, unchanged |
+| `kid` | 1 | 1 | ≈0.563 | the adult torso and head lengths on shorter legs — the exact leg length the sit/kneel solvers have always used for a `kid` figure |
+| `elder` | 1 | 0.96 | 0.94 | slightly shorter torso and legs at the same head length; the stoop itself stays a pose (`elderStoop`) |
+| `tall` | 1 | 1.08 | 1.12 | longer legs first, then a longer torso, at the same head length |
+| `stout` | 1 | 1.10 | 0.90 | a longer torso against shorter legs, standing at a similar total height to `adult` |
+
+Authoring: set `build` on the def (`build: 'stout'` or a custom
+`build: { head: 1, torso: 1.05, legs: 0.95 }`), or take a build variant
+of an existing character with `variantOf(base, { id, build: 'elder' })`
+— the variant keeps the base's look signature exactly (a build never
+touches the signed look fields). Sugar: a def whose look carries
+`kid: true` and states no build resolves as the `kid` build, so
+existing kid defs gain the rig their solvers already assumed. Builds
+compose with the look presets above rather than replacing them: a
+preset sets the plane height and look, a build sets the rig's segment
+lengths.
+
 `crowdLook(i, palette)` dresses background crowds: per-member seeded
 variation of **hat, neck, kid flag (~1 in 5) and body colour cycled
 from a palette you supply** — there is no built-in palette set, and no
@@ -55,6 +89,22 @@ pattern or extras variation. Crowd members are unregistered extras by
 design; never dress a cast principal with it — principals are cast
 explicitly via the cast registry (STYLE §12), whose signatures the
 continuity gate protects.
+
+## Hats, necks, extras (`ToonLook`, `core/toon.ts`) — 22
+
+Identity fields, chosen at `registerCast` time and protected by the
+continuity gate (`lookSignature`) — never swap them mid-film. Catalogued
+in `library/index.json` since v7 P2 (kinds `hat`, `neck`, `extra`); the
+code registries are the `HatKind` / `NeckKind` unions and the `EXTRAS`
+list in `core/toon.ts`.
+
+- **Hats (11):** `beanie, boater, bow, bowler, bun, cap, flower,
+  mailcap, none, tophat, visor` — set via `hat: '<id>'`.
+- **Necks (5):** `bowtie, collar, none, scarf, tie` — set via
+  `neck: '<id>'`.
+- **Extras (6):** `blush, freckles, glasses, monocle, mustache,
+  pencil` — the face extras `drawFace` honours, set via
+  `extra: ['<id>']`.
 
 ## Motion tracks (`core/motion.ts`) — v5
 

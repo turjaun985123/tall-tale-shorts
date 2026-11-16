@@ -7,6 +7,12 @@
 The words keep the SCRIPT's spelling with the times Whisper heard. Words Whisper heard differently ("7" vs "seven")
 or missed share the time between their matched neighbours, by length. Also writes data/words.txt to eyeball.
 
+Per-word PROVENANCE (v7 P3, b2-15 M4): every words.json entry carries a "src" tag — "heard" (Whisper matched
+the word), "interpolated" (gap-filled between matched neighbours), or "fallback" (the whole file is a
+length-spread estimate; see below). Consumers ignore the tag until a gate wants it; the format stays
+backward-compatible. Every run prints its aligned / interpolated / clamped counts (the figure a DoD agent
+once had to assemble by hand: "171/173 aligned").
+
 No Whisper (not installed, or its model can't download)? After voice.py the line times are exact anyway, so each
 line's words are spread inside it by length, with pauses at commas and full stops (within ~0.1-0.2 s of the speech).
 That fallback is LOUD (v5 P-04): a banner line is printed and data/words.fallback records the reason — words.json
@@ -49,11 +55,15 @@ def fallback(P, S, reason):
 
 
 def align(script_words, heard, t0, t1):
-    """script_words: [str]; heard: [(word, s, e)] → [(s, e)] per script word, inside [t0, t1]"""
+    """script_words: [str]; heard: [(word, s, e)] → ([(s, e)], [src]) per script
+    word, inside [t0, t1]. src is the M4 provenance tag: 'heard' for words
+    Whisper matched, 'interpolated' for gap-filled words (b2-15 M4 — guesses
+    are no longer indistinguishable from measurements)."""
     a = [norm(w) for w in script_words]; b = [norm(h[0]) for h in heard]
-    times = [None] * len(a)
+    times = [None] * len(a); srcs = ['interpolated'] * len(a)
     for blk in SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
-        for k in range(blk.size): times[blk.a + k] = (heard[blk.b + k][1], heard[blk.b + k][2])
+        for k in range(blk.size):
+            times[blk.a + k] = (heard[blk.b + k][1], heard[blk.b + k][2]); srcs[blk.a + k] = 'heard'
     # fill gaps between matched neighbours, split by word length
     i = 0
     while i < len(a):
@@ -65,7 +75,7 @@ def align(script_words, heard, t0, t1):
         L = [max(1, len(a[k])) for k in range(i, j)]; tot = sum(L); c = lo
         for k, l in zip(range(i, j), L): d = (hi - lo) * l / tot; times[k] = (c, c + d * 0.9); c += d
         i = j
-    return times
+    return times, srcs
 
 
 def inline_fallback(P, S):
@@ -76,10 +86,11 @@ def inline_fallback(P, S):
         lo, hi = L[i]['start'], L[i]['end']; c = lo; tot = sum(wts)
         for w, wt in zip(toks, wts):
             d = (hi - lo) * wt / tot; speak = d - (hi - lo) * (wt - len(norm(w)) - 2.5) / tot
-            words.append({'w': w, 'line': i, 's': round(c, 3), 'e': round(c + speak * 0.92, 3)}); c += d
+            words.append({'w': w, 'line': i, 's': round(c, 3), 'e': round(c + speak * 0.92, 3), 'src': 'fallback'}); c += d
     (P / 'data/words.json').write_text(json.dumps(words, indent=1))
     (P / 'data/words.txt').write_text('\n'.join(f"{w['s']:7.2f} {w['e']:7.2f}  L{w['line']:<2d} {w['w']}" for w in words))
     print(f'data/words.json: {len(words)} words (spread inside the voice line times)')
+    print(f'word provenance: aligned 0, interpolated 0, clamped 0, fallback {len(words)} (M4 tags in data/words.json)')
 
 
 def main():
@@ -130,8 +141,12 @@ def main():
         else:
             dur_audio = heard[-1][1] if heard else 0.0
             print('words.py: ffprobe failed — using the last heard word end')
-    times = align([w for w, _ in toks], heard, 0.0, dur_audio)
-    words = [{'w': w, 'line': i, 's': round(s, 3), 'e': round(e, 3)} for (w, i), (s, e) in zip(toks, times)]
+    times, srcs = align([w for w, _ in toks], heard, 0.0, dur_audio)
+    words = [{'w': w, 'line': i, 's': round(s, 3), 'e': round(e, 3), 'src': src}
+             for (w, i), (s, e), src in zip(toks, times, srcs)]
+    n_aligned = sum(1 for w in words if w['src'] == 'heard')
+    n_interp = len(words) - n_aligned
+    n_clamped = 0
     if a.audio or not (P / 'data/lines.json').exists():
         lines = []
         for i, ln in enumerate(S['lines']):
@@ -145,11 +160,19 @@ def main():
         if a.audio: check_lines_fresh(P, S)   # spec order: in --audio mode the check runs against the rebuilt lines.json
     else:   # keep every word inside its line's exact TTS window
         L = json.loads((P / 'data/lines.json').read_text())['lines']
-        for w in words: lo, hi = L[w['line']]['start'], L[w['line']]['end']; w['s'] = round(min(max(w['s'], lo), hi), 3); w['e'] = round(min(max(w['e'], w['s']), hi), 3)
+        for w in words:
+            lo, hi = L[w['line']]['start'], L[w['line']]['end']
+            ns = round(min(max(w['s'], lo), hi), 3); ne = round(min(max(w['e'], ns), hi), 3)
+            # M4 clamped count (b2-15 §3.6.2: clamping could silently zero out
+            # words — now every word the clamp moved, or collapsed to s == e,
+            # is counted and printed below)
+            if ns != w['s'] or ne != w['e'] or ne == ns: n_clamped += 1
+            w['s'], w['e'] = ns, ne
     (P / 'data/words.fallback').unlink(missing_ok=True)   # Whisper succeeded — no stale fallback marker may survive
     (P / 'data/words.json').write_text(json.dumps(words, indent=1))
     (P / 'data/words.txt').write_text('\n'.join(f"{w['s']:7.2f} {w['e']:7.2f}  L{w['line']:<2d} {w['w']}" for w in words))
     print(f'data/words.json: {len(words)} words (Whisper heard {len(heard)})')
+    print(f'word provenance: aligned {n_aligned}, interpolated {n_interp}, clamped {n_clamped} (M4 tags in data/words.json)')
 
 
 if __name__ == '__main__':

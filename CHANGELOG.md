@@ -1,5 +1,57 @@
 # CHANGELOG — Tall Tale Shorts skill
 
+## v7.1 — the v7 programme lands on the native tree (P0–P3 + reconciliation)
+
+The first v7 programme release: the P0–P3 work (built on the Chrome-era
+lineage) reconciled onto the flipped v7.0 native tree and re-verified end
+to end (reconciliation wave, 12 seats + audit; board
+BOARD-RECONCILIATION.md in the programme records).
+
+- **Golden law (P0):** no stored render hash is gated anywhere; the only
+  golden is the relational geometry golden (cold frame ≡ sequential
+  frame; the loader rejects stored hashes). `docs/GOLDEN.md` is the
+  single owner of the law. D1 phase-sign fix (crawl/swim/dance/push/pull
+  signed assertions), D2-core skill-root resolver, D3 narration-pricing
+  contract (register-bound; L1 factor 1.15 landed in P3 after the refit
+  formally triggered it — digit register −9.04% pre-correction, all
+  leave-one-out residuals inside ±7% after).
+- **QA (P1a):** `colour_check.py` + Gate V (`video_qa.py`) ship; the
+  pale/faded investigation localised the drift to grade/atmosphere
+  (top-end compression + scene midtone lift), not the renderer — the
+  complaint stays open pending a second native film. Gate V's thresholds
+  are REF-PROVISIONAL (calibration debt T-29-1): its FAIL on the Onoda
+  master is a calibration statement, not a film verdict.
+- **Library + examples (P2):** LIBRARY 479 → **502** (22 hat/neck/extra
+  items indexed + ex07); the index is the single metadata truth.
+  `solveCanvasAnchor` fixes the D4 canvas-overflow class at the engine.
+  All 7 shipped examples carry executable scene files; the formal gate
+  verdict on this tree is **EXAMPLES GATE: PASS (7/7)**.
+- **Painter (P3):** FACE_TABLE migration (2,152 fixture cells,
+  byte-identical at defaults), head contour + ink ring, builds as ratio
+  sets, bodyPitch channel, the wing channel, opt-in blink layer, crawl
+  re-authoring, root-motion census corrections — plus live defect F-1
+  (repaint-key rounding skipped repaints) found and fixed. The M3
+  caption-zone gate caught real staging in ex03/ex04/ex06/ex07; the
+  examples were RE-STAGED (camera-only), never exempted.
+- **Router (reconciliation):** SKILL.md restructured to ≈3,490 words as
+  a pure router (era detail moved to the deep docs it points at);
+  `docs_check` now gates version identity (frontmatter is the single
+  stamp) and the word budget.
+- **Selftest fix (audit):** `qa_visual.py` now sets NODE_PATH for its
+  geometry-golden subprocesses, so a plain `bash scripts/selftest.sh`
+  passes leg 15a on a clean machine (previously it failed
+  deterministically on a healthy tree).
+- **Open, honestly:** the Rust painter does not yet implement five
+  TS-painter behaviours (wing painter, authored/ambient blink semantics,
+  bodyPitch channel, shortest-arc blends, face channels incl. brow/ears/
+  hair/flip/sweat gradation) — port specs are written
+  (RUST-PARITY-SPECS.md, programme records) and the shipped binary's
+  behaviour is unchanged from v7.0 in those areas; the dizzy-eye
+  divergence (TS spiral glyph vs Rust fall-through) is an open decision
+  item (D-5F). `legacy/chrome-capture/` is retained byte-for-byte — it
+  is the backend source of the forthcoming Chrome-GPU edition (two
+  editions, one tree).
+
 ## v7.0 — the native renderer (Chrome removed)
 
 > **Release verification — remediation wave (filled by R2-06 from
@@ -407,7 +459,8 @@ merged tree. Everything else is additive or opt-in.
   `interact.ts`, `moves.ts`, `face.ts`): 10 acting performances, 18
   gestures, pair interactions on one shared pair frame (comfort, hug,
   carry, handoff…), kneel with exact floor contact, gaze/blink/brow
-  tracks. Crawl remains a labelled approximation (no prone channel).
+  tracks. Crawl shipped in v6 as a labelled approximation (no prone
+  channel; retired in v7 — bodyPitch channel + crawl re-author, p3-12).
 - **Cinema & environment** (`cinema.ts`, `envanim.ts`, `world2.ts`,
   `props2.ts`, `butterfly.ts`): CamClipDef camera clips (rack focus is
   the real BokehPass channel); EnvState with a closed-form wind field —

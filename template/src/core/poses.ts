@@ -4,7 +4,6 @@
 // no functions, so they are safe in the repaint key.
 // Arm convention: [shoulder°, elbow°], 0 = hanging down, + = outward/up (see core/toon.ts).
 import type { ToonState } from './toon';
-import type { LibraryItemMeta } from './library';
 
 export const POSES = {
   point: { mood: 'neutral', armR: [92, -6], armL: [12, 8], lean: 2, headTurn: 0.15 },
@@ -32,27 +31,6 @@ export type PoseName = keyof typeof POSES;
 /** runtime pose-name list (D4 §1.1): sheets/docs/tests iterate this, never a hardcoded copy */
 export const POSE_NAMES = Object.keys(POSES) as PoseName[];
 
-// Skill-library metadata (D4 §5.1): one row per pose, declared next to the data.
-const poseMeta = (name: PoseName, display: string, captionSafe: string, since: string): LibraryItemMeta => ({
-  id: `pose.${name}`, kind: 'pose', name: display, snippet: `p.set({ ...POSES.${name} })`,
-  captionSafe, preview: `library/previews/pose-${name}.jpg`, optIn: `spread POSES.${name} into set()`, since,
-});
-export const POSES_LIBRARY: LibraryItemMeta[] = [
-  poseMeta('point', 'Point', 'raised arm stays inside the stage margins', 'pre-5.0'),
-  poseMeta('wave', 'Wave', 'raised arm stays inside the stage margins', 'pre-5.0'),
-  poseMeta('shrug', 'Shrug', 'elbows out, hands below the caption zone on a standing figure', 'pre-5.0'),
-  poseMeta('think', 'Think', 'hand to chin; face stays clear of the caption zone', 'pre-5.0'),
-  poseMeta('celebrate', 'Celebrate', 'both arms up — keep the figure low in frame so hands clear the top edge', 'pre-5.0'),
-  poseMeta('mourn', 'Mourn', 'arms hang; no caption-zone impact', 'pre-5.0'),
-  poseMeta('explain', 'Explain', 'one arm mid-gesture; safe over captions', 'pre-5.0'),
-  poseMeta('listen', 'Listen', 'hand to ear; no caption-zone impact', 'pre-5.0'),
-  poseMeta('react', 'React (shock-hold)', 'hands half-raised, body rocked back; the held beat after a reveal — static partner to reactCue', '5.0'),
-  poseMeta('facepalm', 'Facepalm', 'forearm folded fully up, hand on forehead, head bowed; swap mood to tired for the weary variant', '5.0'),
-  poseMeta('sneak', 'Sneak', 'tiptoe menace/comedy; pair with legs walk + walkPhase(dist, stride*0.6) + walkBob(phase, 3)', '5.0'),
-  poseMeta('exhausted', 'Exhausted', 'spent, upright collapse; floor collapse = legs sit + this bundle', '5.0'),
-  poseMeta('dazed', 'Dazed', 'uneven windmill arms sell the post-impact wobble; arms stay inside the stage margins', '5.0'),
-  poseMeta('boast', 'Boast', 'chest-out brag: fist to chest, other hand on hip, leaning back', '5.0'),
-  poseMeta('salute', 'Salute', 'hand snapped to the brow — military/order beats and "yes sir" gags', '5.0'),
-  poseMeta('read', 'Read', 'both hands forward-down holding a document; pair with holdL/holdR PROPS.book/paper/letters', '5.0'),
-  poseMeta('elderStoop', 'Elder stoop', 'age as POSTURE, never a new face (channel identity rule); right hand cane-ready (holdR a cane/stick prop)', '5.0'),
-];
+// Catalog metadata lives ONLY in library/index.json (the single source
+// of truth; scripts/library_check.py gates it). The POSES record above
+// is the code registry the catalog's existence check greps.

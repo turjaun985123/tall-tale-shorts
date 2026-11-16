@@ -1,6 +1,6 @@
 # Tall Tale Shorts: a standalone skill
 
-**Current version: 7.0** (see `CHANGELOG.md`; the pre-v5 history is in the CHANGELOG section below).
+**Current version:** the single stamp is the `version:` field in `SKILL.md`'s frontmatter — no other file restates it (see `CHANGELOG.md` for what changed; the pre-v5 history is in the CHANGELOG section below).
 
 One style from the faceless-shorts family, packaged on its own: funny (or amazing) **true stories** told with flat 2D
 cartoon people acting in a sunny 3D world — script, local AI voice, chunked word-synced captions, procedural music
@@ -8,17 +8,19 @@ and sound, rendered to MP4 fully in code. No AI video, no API keys, no credits.
 
 **Bun + TypeScript (since v4.0).** The template sources are now TypeScript, and **Bun is the recommended runtime**.
 What Bun replaces: it runs the **build step** that bundles the TypeScript sources (`src/main.ts` + `src/sheet.ts` + `src/castsheet.ts`)
-into plain JavaScript (`build/main.js` + `build/sheet.js` + `build/castsheet.js`), and it is a faster runtime for the capture tooling
-(`bun run tools/capture.mjs …`). **Node remains a supported fallback for running captures** on the built output.
-The browser still loads a plain JS bundle — projects stay dependency-free at render time.
+into plain JavaScript (`build/main.js` + `build/sheet.js` + `build/castsheet.js`). **Node runs the capture tooling**
+(`node tools/capture_native.mjs …`) on the built output. The TypeScript sources remain the staging authoring
+format; a project's staging is bridged to native film data for capture (see `docs/NATIVE-BACKEND.md`, "The bridge").
 
 Extracted from the `faceless-shorts` skill (which also has Deep Dive, Night File, Inside Out, Stick Story and
 Paper Atlas). This standalone version adds two things the original stock skill does not have:
 
-1. **GPU-first rendering at full quality.** On Linux, the template's `tools/capture.mjs` turns the GPU ANGLE
-   flags on by default when a GPU is present (`CHROME_FLAGS` only overrides); on a machine with a real GPU
-   (e.g. an AMD Ryzen iGPU) renders run at ~0.15 s/frame on the GPU instead of ~3 s/frame in CPU software
-   rendering — same resolution, same CRF, no quality trade. See `SKILL.md` section 0.
+1. **Native GPU rendering at full quality.** Capture is rendered by TaleRender, a native Rust + wgpu
+   renderer (`tools/capture_native.mjs`) — no browser in the loop. On a machine with a real GPU
+   (e.g. an AMD Ryzen iGPU, RADV) the wgpu pipeline renders on the GPU; software Vulkan
+   (lavapipe/llvmpipe) proves correctness and carries no speed claim. Same resolution, same CRF,
+   no quality trade — and native frames are clean PNG end to end (no JPEG transport generation).
+   See `docs/NATIVE-BACKEND.md` and `template/tools/CAPTURE-NATIVE.md`.
 2. **Field lessons** from the real Tall Tale projects (emu-war, two-bombs, 127 Hours, The Girl Who Fell From The Sky,
    The Human Lightning Rod) in `STYLE.md` section 5: the visibility trap (set `group.visible` explicitly in every
    shot — the state persists across shots, and there is no `hide()` helper), the narrow-FOV two-shot rule,
@@ -27,9 +29,11 @@ Paper Atlas). This standalone version adds two things the original stock skill d
 **Example project** (`template/`): *The Girl Who Was Mailed To Grandma* (1914) — renders as-is and is what
 `new_video.sh` copies for every new video.
 
-**Needs:** Node.js 22+, ffmpeg, Chrome/Chromium/Brave, Python 3.10+, ~1 GB for the voice and Whisper models
-(downloaded by `scripts/setup.sh`). **Bun is recommended** (the build step for the TypeScript sources, and the
-faster capture runtime) but not required — Node runs captures on the built output. A GPU is not required but is strongly recommended for the 3D render.
+**Needs:** Node.js 22+, ffmpeg, the `talerender` binary (the `talerender-binary` artifact from a green CI run
+of `turjaun985123/talerender`, named by `TALERENDER_BIN`), a Vulkan driver (RADV on a real GPU;
+lavapipe/llvmpipe for correctness-only runs), Python 3.10+, ~1 GB for the voice and Whisper models
+(downloaded by `scripts/setup.sh`). **Bun is recommended** (the build step for the TypeScript sources)
+but not required — Node runs captures on the built output. No browser is required or used. A GPU is not required but is strongly recommended for the 3D render.
 
 **Install:** put this folder at `~/workspace/custom-skills/tall-tale-shorts/` (Muse) or
 `~/.claude/skills/tall-tale-shorts/` (Claude Code), run `bash scripts/setup.sh` (prints "All set"), then
@@ -38,7 +42,7 @@ faster capture runtime) but not required — Node runs captures on the built out
 **Layout:** `SKILL.md` (what the agent follows) · `STYLE.md` (look rules + engine manual + field lessons) ·
 `library/` (the built-in skill library: machine catalog + area docs) · `CHANGELOG.md` (v5.0 and later) ·
 `style-sheet.png` (the look in one image) · `scripts/` (setup, selftest, new_video, voice, words, estimate, library_check, metadata_check) ·
-`template/` (a complete project that renders as-is).
+`template/` (a complete project that renders as-is) · `docs/` (the native backend operator docs).
 
 **Licenses:** the skill's own code is MIT (`LICENSE`); stories, drawings and sound are original and free to use
 in your videos. Inter and Caladea fonts: SIL Open Font License 1.1 (full texts in `template/fonts/`). Installed

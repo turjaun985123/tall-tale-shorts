@@ -28,48 +28,168 @@ Structural risks flagged (level RISK):
                   two reversals back-to-back cancel each other.
   BEAT-EMPTY      (WARN) the reveal or payoff beat has no line at all.
 
-Timing uses the same calibrated letter-weight estimate as
-tools/script_lint.py / scripts/estimate.py (VOICE_WPS + REF_W, copied —
-house rule: standalone tools, no shared module). Script-mode estimates
-only; when data/lines.json exists its per-line timings win.
+Timing uses the same calibrated spoken-form estimate as
+tools/script_lint.py / scripts/estimate.py (VOICE_WPS + REF_W + WORD_OVERHEAD
++ DIGIT_REGISTER_FACTOR; canonical
+home scripts/voice_rates.json — v7 P0 D3-contract S3 — with the copy below
+as standalone fallback, guarded by scripts/check_voice_rates.py).
+Script-mode estimates only; when data/lines.json exists its per-line
+timings win — UNLESS it is estimate-grade ("estimated": true, S2): an
+estimate.py file is not a measured take, so the planner falls back to its
+own estimate rather than dressing the model's numbers as measured rows.
 
 Exit codes: 0 = no RISKs (WARNs allowed) · 1 = at least one RISK ·
 2 = input error. Python 3.10+, standard library only.
 """
-import argparse, json, re, sys
+import argparse, json, os, re, sys
 from pathlib import Path
 
-# --- shared per-voice rate table + estimator: identical numbers to
-# --- tools/script_lint.py / scripts/estimate.py (keep the copies in sync).
+# --- shared per-voice rate table + estimator. CANONICAL HOME (v7 P0
+# --- D3-contract, b2-15 S3): scripts/voice_rates.json — the loader below
+# --- reads it when reachable; these literals are the standalone fallback,
+# --- guarded by scripts/check_voice_rates.py.
 VOICE_WPS = {
-    'am_michael': 2.67, 'am_puck': 2.75, 'am_fenrir': 2.60, 'am_onyx': 2.55,
+    'am_michael': 2.723, 'am_puck': 2.75, 'am_fenrir': 2.60, 'am_onyx': 2.55,
     'af_heart': 2.60, 'af_bella': 2.70, 'af_nicole': 2.55,
-    'bm_george': 2.30, 'bm_fable': 2.35, 'bf_emma': 2.40,
+    'bm_george': 2.738, 'bm_fable': 2.35, 'bf_emma': 2.40,
 }
 VOICE_WPS_FAMILY = {'am_': 2.67, 'af_': 2.60, 'bm_': 2.32, 'bf_': 2.40}
-REF_W = 7.05
+VOICE_WPS_UNKNOWN = 2.60
+# v7 P3 D3 refit (b2-15 M1 + L1): spoken-form pricing — see estimate.py's
+# REF_W note; constants guarded by scripts/check_voice_rates.py.
+WORD_OVERHEAD = 0.9
+DIGIT_REGISTER_FACTOR = 1.15
+REF_W = 5.466
+
+def _canonical_rates():
+    """scripts/voice_rates.json, when reachable from this file (skill tree or
+    $TALL_TALE_SKILL/$SKILL root); None when running as a standalone copy."""
+    here = Path(__file__).resolve()
+    cands = []
+    env = os.environ.get('TALL_TALE_SKILL') or os.environ.get('SKILL')
+    if env:
+        cands.append(Path(env) / 'scripts' / 'voice_rates.json')
+    cands.append(here.parent / 'voice_rates.json')
+    try:
+        cands.append(here.parents[2] / 'scripts' / 'voice_rates.json')
+    except IndexError:
+        pass
+    for c in cands:
+        try:
+            if c.is_file():
+                return json.loads(c.read_text())
+        except Exception:
+            continue
+    return None
+
+_RATES = _canonical_rates()
+if _RATES:
+    VOICE_WPS = {k: float(v) for k, v in _RATES['voice_wps'].items()}
+    VOICE_WPS_FAMILY = {k: float(v) for k, v in _RATES['voice_wps_family'].items()}
+    VOICE_WPS_UNKNOWN = float(_RATES['voice_wps_unknown'])
+    REF_W = float(_RATES['ref_w'])
+    if 'word_overhead' in _RATES: WORD_OVERHEAD = float(_RATES['word_overhead'])
+    if 'digit_register_factor' in _RATES: DIGIT_REGISTER_FACTOR = float(_RATES['digit_register_factor'])
 
 def wps_for(voice):
     if voice in VOICE_WPS:
         return VOICE_WPS[voice]
-    return VOICE_WPS_FAMILY.get((voice or '')[:3], 2.60)
+    return VOICE_WPS_FAMILY.get((voice or '')[:3], VOICE_WPS_UNKNOWN)
 
 def sentence_closing(ln, is_last):
     return bool(re.search(r"[.?!][\"')]*$", ln.get('text', '').strip())) or \
         bool(ln.get('break')) or is_last
 
+# --- spoken-form expansion: SAME routine as template/tools/script_lint.py
+# --- (shared rules, standalone tools) — the refit prices the spoken stream.
+UNITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+         'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
+         'seventeen', 'eighteen', 'nineteen']
+TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+NUMBER_WORDS = set(UNITS) | set(TENS) | {'hundred', 'thousand', 'million', 'billion',
+                                         'twice', 'double'}
+
+def number_to_words(n):
+    """Spoken-word form of a numeric string (same as script_lint.py)."""
+    if '.' in n:
+        ip, fp = n.split('.', 1)
+        return number_to_words(ip) + ['point'] + [UNITS[int(d)] for d in fp if d.isdigit()]
+    v = int(n)
+    if v < 20:
+        return [UNITS[v]]
+    if v < 100:
+        t, u = divmod(v, 10)
+        return [TENS[t - 2]] + ([UNITS[u]] if u else [])
+    if v < 1000:
+        h, r = divmod(v, 100)
+        return [UNITS[h], 'hundred'] + (number_to_words(str(r)) if r else [])
+    if 1100 <= v <= 1999 or 2000 <= v <= 2099:
+        hi, lo = divmod(v, 100)
+        out = number_to_words(str(hi))
+        if lo:
+            out += number_to_words(str(lo))
+        elif v < 2000:
+            out += ['hundred']
+        return out
+    if v < 10000:
+        th, r = divmod(v, 1000)
+        return number_to_words(str(th)) + ['thousand'] + (number_to_words(str(r)) if r else [])
+    return [str(v)]
+
+def spoken_stream(text):
+    """Word stream with digits expanded to spoken words (same as script_lint.py)."""
+    out = []
+    for tok in text.split():
+        t = tok.lower().strip('.,!?;:"()[]…')
+        if not t:
+            continue
+        if re.fullmatch(r'\d+(\.\d+)?', t):
+            out += number_to_words(t)
+        elif '-' in t:
+            parts = t.split('-')
+            if all(p in NUMBER_WORDS or p.isdigit() for p in parts):
+                for p in parts:
+                    out += number_to_words(p) if p.isdigit() else [p]
+            else:
+                out.append(re.sub(r"[^a-z0-9']", '', t))
+        else:
+            out.append(re.sub(r"[^a-z0-9']", '', t))
+    return [w for w in out if w]
+
+def token_spoken_weight(tok):
+    """(len + WORD_OVERHEAD) over the spoken words of ONE written token
+    (same helper as scripts/estimate.py / script_lint.py)."""
+    return sum(len(w) + WORD_OVERHEAD for w in spoken_stream(tok))
+
+def sentence_digit_flags(S):
+    """Per line index: True when the line's sentence group contains a digit
+    token — the L1 register term applies to the whole group."""
+    flags = [False] * len(S['lines'])
+    group = []
+    def flush():
+        has = any(any(ch.isdigit() for ch in tok)
+                  for i in group for tok in S['lines'][i]['text'].split())
+        for i in group: flags[i] = has
+    for i, ln in enumerate(S['lines']):
+        group.append(i)
+        if sentence_closing(ln, i == len(S['lines']) - 1):
+            flush(); group = []
+    return flags
+
 def estimate_timeline(S):
     """Copied from script_lint.py: speech seconds per line from the
-    letter-weight model, per-sentence gap rule, NO punctuation charges."""
+    spoken-form model (v7 P3 refit), per-sentence gap rule, NO punctuation
+    charges."""
     speed = float(S.get('speed', 1.0))
     wps = wps_for(S.get('voice'))
     t = float(S.get('lead', 0.4))
     lines = []
     n = len(S['lines'])
+    digit_flags = sentence_digit_flags(S)
     for i, ln in enumerate(S['lines']):
-        toks = ln['text'].split()
-        letters = [len(re.sub(r'[^A-Za-z0-9]', '', w)) or 1 for w in toks]
-        base = sum(l + 2.5 for l in letters) / (wps * speed * REF_W)
+        weights = [token_spoken_weight(w) for w in ln['text'].split()]
+        factor = DIGIT_REGISTER_FACTOR if digit_flags[i] else 1.0
+        base = sum(weights) * factor / (wps * speed * REF_W)
         start = t
         t += base
         lines.append({'i': i, 'text': ln['text'], 'start': start, 'end': t})
@@ -279,15 +399,19 @@ def load_script(path_arg):
     if not isinstance(S, dict) or not S.get('lines'):
         print('ERROR: script.json has zero lines', file=sys.stderr)
         return None, None
-    # full-mode timings: data/lines.json beside the script, when present
+    # full-mode timings: data/lines.json beside the script, when present —
+    # but an estimate-grade file ("estimated": true, written by estimate.py)
+    # is NOT a measured take (D3-contract S2): ignore its rows and let the
+    # planner's own estimate price the beats, exactly as script_lint does.
     lp = sp.parent / 'data' / 'lines.json'
     rows = None
     if lp.exists():
         try:
             data = json.loads(lp.read_text())
-            rows = data['lines']
-            if len(rows) != len(S['lines']):
-                raise ValueError('lines.json line count != script.json')
+            if not (isinstance(data, dict) and data.get('estimated') is True):
+                rows = data['lines']
+                if len(rows) != len(S['lines']):
+                    raise ValueError('lines.json line count != script.json')
         except Exception as e:
             print(f'ERROR: {lp} present but malformed: {e}', file=sys.stderr)
             return None, None

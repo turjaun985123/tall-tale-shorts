@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """validate_posters.py — CPU validation for R1-08 poster output.
 
-Two gates, both parse-level (the prototype's validate pattern —
-B3-07 validate_stage.py; renders remain UNVERIFIED-ENV):
+Two gates, both parse-level (the prototype's validate pattern;
+renders remain UNVERIFIED-ENV):
 
-  scenes   every emitted .scene.json through B3-07's
-           validate_stage.validate() unchanged (format/version,
+  scenes   every emitted .scene.json through the skill's own
+           production validator, scripts/validate_stage.py
+           validate() (format/version,
            camera, closed geometry/transform/texture vocabulary,
-           character-node shape, §11 f32 law).
+           character-node shape, §11 f32 law). (v7 P2: this is the
+           productionised B3-07 validator — same checks, plus the
+           R2-09 registry painters; the wave-directory copy this
+           tool used to import at runtime is no longer referenced.)
   records  every emitted .poster.json structurally: required
            fields present, tau == D/2 wherever D is numeric and
            the item is not a state/static/k-normalised case,
@@ -15,8 +19,8 @@ B3-07 validate_stage.py; renders remain UNVERIFIED-ENV):
            clipTime loop mode consistent with timing.mode, and
            every T2-PROBE record carrying its R-A5 fixture group.
 
-Usage: python3 validate_posters.py <out-dir>
-Exit: 0 = all valid, 1 = any failure.
+Usage: python3 validate_posters.py <out-dir> [--skill DIR]
+Exit: 0 = all valid, 1 = any failure, 2 = bad usage / no skill root.
 """
 import importlib.util
 import json
@@ -24,7 +28,12 @@ import struct
 import sys
 from pathlib import Path
 
-B307 = Path.home() / "workspace/chrome-replacement/batch3/B3-07"
+try:
+    from skill_root import SkillRootError, resolve_skill_root
+except ImportError:  # invoked in a way that lost this file's directory
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from skill_root import SkillRootError, resolve_skill_root
+
 FRACTIONS = [0, 0.2, 0.4, 0.6, 0.8, 1.0]
 
 
@@ -32,9 +41,12 @@ def f32(x):
     return struct.unpack("f", struct.pack("f", float(x)))[0]
 
 
-def load_validator():
+def load_validator(skill_flag=None):
+    """The skill's own scripts/validate_stage.py validate(), located
+    through the ONE shared resolver (tools/skill_root.py)."""
+    root = resolve_skill_root(explicit=skill_flag, tool_file=__file__)
     spec = importlib.util.spec_from_file_location(
-        "b307_validate_stage", B307 / "validate_stage.py")
+        "skill_validate_stage", root / "scripts" / "validate_stage.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.validate
@@ -89,11 +101,21 @@ def check_record(path):
 
 
 def main(argv):
-    if len(argv) != 2:
+    args = list(argv[1:])
+    skill_flag = None
+    if "--skill" in args:
+        i = args.index("--skill")
+        skill_flag = args[i + 1] if i + 1 < len(args) else None
+        del args[i:i + 2]
+    if len(args) != 1:
         print(__doc__)
         return 2
-    out = Path(argv[1])
-    validate_scene = load_validator()
+    out = Path(args[0])
+    try:
+        validate_scene = load_validator(skill_flag)
+    except SkillRootError as exc:
+        print("validate_posters: %s" % exc, file=sys.stderr)
+        return 2
     bad = total = 0
     scenes = sorted((out / "scenes").glob("*.scene.json")) \
         if (out / "scenes").exists() else []

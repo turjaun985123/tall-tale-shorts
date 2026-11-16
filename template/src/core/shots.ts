@@ -24,7 +24,19 @@ import type { Engine, RenderLook } from './engine';
 import type { Toon } from './toon';
 
 export interface Shot { id: string; at: number; note: string; draw: (lt: number, d: number, t: number, blit: () => void) => void }
-export interface Cue { t: number; type: string; gain?: number; dur?: number }
+export interface Cue {
+  t: number; type: string; gain?: number; dur?: number;
+  /** RESERVED (v7.0 cue-schema reservation — b2-16 P9 / b3-22 §3.4):
+   *  `dist` — optional, number, metres, > 0. Semantics reserved for a
+   *  future distance law: gain/filter adjustment applied by that law
+   *  (-14 * log10(d/d0) family); absent = today's behaviour exactly.
+   *  Reservation only: no emitter writes `dist` in v7.0 (no bridge field,
+   *  no authoring support in the cue() helper), and every consumer
+   *  accepts-and-ignores it (cues_native.py passes it through untouched;
+   *  mix.py explicitly ignores it). Do not mistake the reservation for
+   *  the feature. */
+  dist?: number;
+}
 /** roll (radians, opt-in) — applied to the camera by shoot() after lookAt;
  *  absent/0 = the v4 behaviour exactly. Sign: roll > 0 rotates the camera
  *  counter-clockwise around its view axis, so the horizon appears to tip

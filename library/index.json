@@ -47,7 +47,15 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'dawn', { rig })"
+   "call": "applyAtmosphere(scene, 'dawn', { rig })",
+   "tags": [
+    "dawn",
+    "sunrise",
+    "morning",
+    "early",
+    "sky",
+    "light"
+   ]
   },
   {
    "id": "noon",
@@ -59,7 +67,15 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'noon', { rig })"
+   "call": "applyAtmosphere(scene, 'noon', { rig })",
+   "tags": [
+    "noon",
+    "midday",
+    "bright",
+    "day",
+    "sky",
+    "light"
+   ]
   },
   {
    "id": "golden",
@@ -71,7 +87,15 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'golden', { rig })"
+   "call": "applyAtmosphere(scene, 'golden', { rig })",
+   "tags": [
+    "golden",
+    "golden-hour",
+    "sunset",
+    "warm",
+    "sky",
+    "light"
+   ]
   },
   {
    "id": "dusk",
@@ -83,7 +107,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'dusk', { rig })"
+   "call": "applyAtmosphere(scene, 'dusk', { rig })",
+   "tags": [
+    "dusk",
+    "evening",
+    "twilight",
+    "sky",
+    "light"
+   ]
   },
   {
    "id": "night",
@@ -95,7 +126,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'night', { rig })"
+   "call": "applyAtmosphere(scene, 'night', { rig })",
+   "tags": [
+    "night",
+    "dark",
+    "moon",
+    "sky",
+    "light"
+   ]
   },
   {
    "id": "storm",
@@ -107,7 +145,16 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'storm', { rig })"
+   "call": "applyAtmosphere(scene, 'storm', { rig })",
+   "tags": [
+    "storm",
+    "thunderstorm",
+    "tempest",
+    "rain",
+    "weather",
+    "sky",
+    "light"
+   ]
   },
   {
    "id": "fog",
@@ -119,7 +166,15 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'fog', { rig })"
+   "call": "applyAtmosphere(scene, 'fog', { rig })",
+   "tags": [
+    "fog",
+    "mist",
+    "haze",
+    "weather",
+    "sky",
+    "light"
+   ]
   },
   {
    "id": "point",
@@ -131,7 +186,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.point })"
+   "call": "p.set({ ...POSES.point })",
+   "tags": [
+    "point",
+    "pointing",
+    "indicate",
+    "gesture",
+    "pose"
+   ]
   },
   {
    "id": "wave",
@@ -143,7 +205,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.wave })"
+   "call": "p.set({ ...POSES.wave })",
+   "tags": [
+    "wave",
+    "greeting",
+    "hello",
+    "gesture",
+    "pose"
+   ]
   },
   {
    "id": "shrug",
@@ -155,7 +224,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.shrug })"
+   "call": "p.set({ ...POSES.shrug })",
+   "tags": [
+    "shrug",
+    "unsure",
+    "uncertain",
+    "gesture",
+    "pose"
+   ]
   },
   {
    "id": "think",
@@ -167,7 +243,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.think })"
+   "call": "p.set({ ...POSES.think })",
+   "tags": [
+    "think",
+    "thinking",
+    "ponder",
+    "chin",
+    "pose"
+   ]
   },
   {
    "id": "celebrate",
@@ -179,7 +262,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.celebrate })"
+   "call": "p.set({ ...POSES.celebrate })",
+   "tags": [
+    "celebrate",
+    "celebration",
+    "cheer",
+    "arms-up",
+    "pose"
+   ]
   },
   {
    "id": "mourn",
@@ -191,7 +281,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.mourn })"
+   "call": "p.set({ ...POSES.mourn })",
+   "tags": [
+    "mourn",
+    "grief",
+    "sad",
+    "bowed",
+    "pose"
+   ]
   },
   {
    "id": "explain",
@@ -203,7 +300,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.explain })"
+   "call": "p.set({ ...POSES.explain })",
+   "tags": [
+    "explain",
+    "talk",
+    "gesture",
+    "present",
+    "pose"
+   ]
   },
   {
    "id": "listen",
@@ -215,7 +319,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.listen })"
+   "call": "p.set({ ...POSES.listen })",
+   "tags": [
+    "listen",
+    "ear",
+    "hear",
+    "attentive",
+    "pose"
+   ]
   },
   {
    "id": "neutral",
@@ -227,7 +338,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'neutral' })"
+   "call": "p.set({ mood: 'neutral' })",
+   "tags": [
+    "neutral",
+    "calm",
+    "plain",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "smug",
@@ -239,7 +357,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'smug' })"
+   "call": "p.set({ mood: 'smug' })",
+   "tags": [
+    "smug",
+    "self-satisfied",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "happy",
@@ -251,7 +375,15 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'happy' })"
+   "call": "p.set({ mood: 'happy' })",
+   "tags": [
+    "happy",
+    "joy",
+    "cheerful",
+    "smile",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "laugh",
@@ -263,7 +395,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'laugh' })"
+   "call": "p.set({ mood: 'laugh' })",
+   "tags": [
+    "laugh",
+    "laughter",
+    "funny",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "shock",
@@ -275,7 +414,15 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'shock' })"
+   "call": "p.set({ mood: 'shock' })",
+   "tags": [
+    "shock",
+    "surprise",
+    "startled",
+    "reaction",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "worried",
@@ -287,7 +434,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'worried' })"
+   "call": "p.set({ mood: 'worried' })",
+   "tags": [
+    "worried",
+    "anxious",
+    "nervous",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "angry",
@@ -299,7 +453,15 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'angry' })"
+   "call": "p.set({ mood: 'angry' })",
+   "tags": [
+    "angry",
+    "anger",
+    "mad",
+    "furious",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "sad",
@@ -311,7 +473,15 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'sad' })"
+   "call": "p.set({ mood: 'sad' })",
+   "tags": [
+    "sad",
+    "sorrow",
+    "cry",
+    "unhappy",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "sly",
@@ -323,7 +493,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'sly' })"
+   "call": "p.set({ mood: 'sly' })",
+   "tags": [
+    "sly",
+    "sneaky",
+    "cunning",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "proud",
@@ -335,7 +512,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'proud' })"
+   "call": "p.set({ mood: 'proud' })",
+   "tags": [
+    "proud",
+    "pride",
+    "boastful",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "tired",
@@ -347,7 +531,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'tired' })"
+   "call": "p.set({ mood: 'tired' })",
+   "tags": [
+    "tired",
+    "sleepy",
+    "exhausted",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "dizzy",
@@ -359,7 +550,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'dizzy' })"
+   "call": "p.set({ mood: 'dizzy' })",
+   "tags": [
+    "dizzy",
+    "dazed",
+    "wobbly",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "determined",
@@ -371,7 +569,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'determined' })"
+   "call": "p.set({ mood: 'determined' })",
+   "tags": [
+    "determined",
+    "resolved",
+    "grit",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "embarrassed",
@@ -383,7 +588,15 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'embarrassed' })"
+   "call": "p.set({ mood: 'embarrassed' })",
+   "tags": [
+    "embarrassed",
+    "shy",
+    "ashamed",
+    "blush",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "awe",
@@ -395,7 +608,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'awe' })"
+   "call": "p.set({ mood: 'awe' })",
+   "tags": [
+    "awe",
+    "wonder",
+    "amazed",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "suspicious",
@@ -407,7 +627,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'suspicious' })"
+   "call": "p.set({ mood: 'suspicious' })",
+   "tags": [
+    "suspicious",
+    "doubt",
+    "skeptical",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "relieved",
@@ -419,7 +646,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'relieved' })"
+   "call": "p.set({ mood: 'relieved' })",
+   "tags": [
+    "relieved",
+    "relief",
+    "relaxed",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "parcels",
@@ -431,7 +665,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.parcels"
+   "call": "PROPS.parcels",
+   "tags": [
+    "parcel",
+    "package",
+    "delivery",
+    "box"
+   ]
   },
   {
    "id": "book",
@@ -443,7 +683,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.book(title, open)"
+   "call": "PROPS.book(title, open)",
+   "tags": [
+    "book",
+    "reading",
+    "story"
+   ]
   },
   {
    "id": "ticket",
@@ -455,7 +700,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.ticket"
+   "call": "PROPS.ticket",
+   "tags": [
+    "ticket",
+    "travel",
+    "pass"
+   ]
   },
   {
    "id": "purse",
@@ -467,7 +717,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.purse"
+   "call": "PROPS.purse",
+   "tags": [
+    "purse",
+    "bag",
+    "money"
+   ]
   },
   {
    "id": "letters",
@@ -479,7 +734,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.letters"
+   "call": "PROPS.letters",
+   "tags": [
+    "letters",
+    "mail",
+    "envelope"
+   ]
   },
   {
    "id": "rubberStamp",
@@ -491,7 +751,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.rubberStamp"
+   "call": "PROPS.rubberStamp",
+   "tags": [
+    "rubber-stamp",
+    "office",
+    "approve"
+   ]
   },
   {
    "id": "stamp",
@@ -503,7 +768,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.stamp"
+   "call": "PROPS.stamp",
+   "tags": [
+    "stamp",
+    "office",
+    "approve",
+    "postage"
+   ]
   },
   {
    "id": "cash",
@@ -515,7 +786,11 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.cash(n)"
+   "call": "PROPS.cash(n)",
+   "tags": [
+    "cash",
+    "money"
+   ]
   },
   {
    "id": "bill",
@@ -527,7 +802,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.bill"
+   "call": "PROPS.bill",
+   "tags": [
+    "bill",
+    "money",
+    "payment"
+   ]
   },
   {
    "id": "stack",
@@ -539,7 +819,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.stack"
+   "call": "PROPS.stack",
+   "tags": [
+    "cash",
+    "money",
+    "stack"
+   ]
   },
   {
    "id": "paper",
@@ -551,7 +836,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.paper(text)"
+   "call": "PROPS.paper(text)",
+   "tags": [
+    "paper",
+    "document",
+    "note"
+   ]
   },
   {
    "id": "mirror",
@@ -563,7 +853,11 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.mirror"
+   "call": "PROPS.mirror",
+   "tags": [
+    "mirror",
+    "reflection"
+   ]
   },
   {
    "id": "cup",
@@ -575,7 +869,11 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.cup"
+   "call": "PROPS.cup",
+   "tags": [
+    "cup",
+    "drink"
+   ]
   },
   {
    "id": "key",
@@ -587,7 +885,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.key"
+   "call": "PROPS.key",
+   "tags": [
+    "key",
+    "lock",
+    "door"
+   ]
   },
   {
    "id": "sign",
@@ -599,7 +902,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.sign(text, col)"
+   "call": "PROPS.sign(text, col)",
+   "tags": [
+    "sign",
+    "text",
+    "placard"
+   ]
   },
   {
    "id": "house",
@@ -743,7 +1051,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"ding\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"ding\"}",
+   "tags": [
+    "ding",
+    "bell",
+    "alert",
+    "sound"
+   ]
   },
   {
    "id": "chirp",
@@ -755,7 +1069,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"chirp\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"chirp\"}",
+   "tags": [
+    "chirp",
+    "bird",
+    "sound"
+   ]
   },
   {
    "id": "chug",
@@ -767,7 +1086,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"chug\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"chug\"}",
+   "tags": [
+    "chug",
+    "train",
+    "engine",
+    "sound"
+   ]
   },
   {
    "id": "stamp",
@@ -779,7 +1104,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"stamp\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"stamp\"}",
+   "tags": [
+    "stamp",
+    "thud",
+    "office",
+    "sound"
+   ]
   },
   {
    "id": "inhale",
@@ -791,7 +1122,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"inhale\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"inhale\"}",
+   "tags": [
+    "inhale",
+    "breath",
+    "gasp",
+    "sound"
+   ]
   },
   {
    "id": "heartbeat",
@@ -803,7 +1140,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"heartbeat\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"heartbeat\"}",
+   "tags": [
+    "heartbeat",
+    "heart",
+    "tension",
+    "sound"
+   ]
   },
   {
    "id": "whoosh",
@@ -815,7 +1158,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"whoosh\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"whoosh\"}",
+   "tags": [
+    "whoosh",
+    "wind",
+    "swoosh",
+    "sound"
+   ]
   },
   {
    "id": "slide",
@@ -827,7 +1176,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"slide\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"slide\"}",
+   "tags": [
+    "slide",
+    "sliding",
+    "sound"
+   ]
   },
   {
    "id": "pop",
@@ -839,7 +1193,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"pop\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"pop\"}",
+   "tags": [
+    "pop",
+    "burst",
+    "sound"
+   ]
   },
   {
    "id": "plop",
@@ -851,7 +1210,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"plop\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"plop\"}",
+   "tags": [
+    "plop",
+    "water",
+    "drop",
+    "sound"
+   ]
   },
   {
    "id": "gulp",
@@ -863,7 +1228,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"gulp\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"gulp\"}",
+   "tags": [
+    "gulp",
+    "swallow",
+    "nervous",
+    "sound"
+   ]
   },
   {
    "id": "boing",
@@ -875,7 +1246,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"boing\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"boing\"}",
+   "tags": [
+    "boing",
+    "bounce",
+    "comedy",
+    "sound"
+   ]
   },
   {
    "id": "bubbles",
@@ -887,7 +1264,12 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"bubbles\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"bubbles\"}",
+   "tags": [
+    "bubbles",
+    "water",
+    "sound"
+   ]
   },
   {
    "id": "sizzle",
@@ -899,7 +1281,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"sizzle\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"sizzle\"}",
+   "tags": [
+    "sizzle",
+    "cooking",
+    "fire",
+    "sound"
+   ]
   },
   {
    "id": "sparkle",
@@ -911,7 +1299,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"sparkle\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"sparkle\"}",
+   "tags": [
+    "sparkle",
+    "magic",
+    "shine",
+    "sound"
+   ]
   },
   {
    "id": "thud",
@@ -923,7 +1317,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"thud\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"thud\"}",
+   "tags": [
+    "thud",
+    "fall",
+    "impact",
+    "sound"
+   ]
   },
   {
    "id": "slam",
@@ -935,7 +1335,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"slam\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"slam\"}",
+   "tags": [
+    "slam",
+    "door",
+    "impact",
+    "sound"
+   ]
   },
   {
    "id": "sting",
@@ -947,7 +1353,13 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"sting\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"sting\"}",
+   "tags": [
+    "sting",
+    "dramatic",
+    "reveal",
+    "sound"
+   ]
   },
   {
    "id": "tock",
@@ -959,7 +1371,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"tock\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"tock\"}",
+   "tags": [
+    "tock",
+    "clock",
+    "tick",
+    "sound"
+   ]
   },
   {
    "id": "zip",
@@ -971,7 +1389,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"zip\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"zip\"}",
+   "tags": [
+    "zip",
+    "fast",
+    "whoosh",
+    "sound"
+   ]
   },
   {
    "id": "alarm",
@@ -983,7 +1407,13 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"alarm\"}"
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"alarm\"}",
+   "tags": [
+    "alarm",
+    "alert",
+    "warning",
+    "sound"
+   ]
   },
   {
    "id": "bed",
@@ -995,7 +1425,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "script.json \"music\": \"bed\""
+   "call": "script.json \"music\": \"bed\"",
+   "tags": [
+    "music",
+    "bed",
+    "serious",
+    "calm",
+    "score"
+   ]
   },
   {
    "id": "bounce",
@@ -1007,7 +1444,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "script.json \"music\": \"bounce\""
+   "call": "script.json \"music\": \"bounce\"",
+   "tags": [
+    "music",
+    "bounce",
+    "funny",
+    "comedy",
+    "score"
+   ]
   },
   {
    "id": "tension",
@@ -1019,7 +1463,14 @@
    "optIn": false,
    "since": "4.0",
    "file": "template/tools/mix.py",
-   "call": "script.json \"music\": \"tension\""
+   "call": "script.json \"music\": \"tension\"",
+   "tags": [
+    "music",
+    "tension",
+    "suspense",
+    "serious",
+    "score"
+   ]
   },
   {
    "id": "capture",
@@ -1283,7 +1734,15 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'snow', { rig })"
+   "call": "applyAtmosphere(scene, 'snow', { rig })",
+   "tags": [
+    "snow",
+    "winter",
+    "cold",
+    "weather",
+    "sky",
+    "light"
+   ]
   },
   {
    "id": "underwater",
@@ -1295,7 +1754,14 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'underwater', { rig })"
+   "call": "applyAtmosphere(scene, 'underwater', { rig })",
+   "tags": [
+    "underwater",
+    "ocean",
+    "sea",
+    "water",
+    "light"
+   ]
   },
   {
    "id": "dust",
@@ -1307,7 +1773,15 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/env.ts",
-   "call": "applyAtmosphere(scene, 'dust', { rig })"
+   "call": "applyAtmosphere(scene, 'dust', { rig })",
+   "tags": [
+    "dust",
+    "haze",
+    "dry",
+    "desert",
+    "sky",
+    "light"
+   ]
   },
   {
    "id": "axe",
@@ -1319,7 +1793,13 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.axe"
+   "call": "PROPS.axe",
+   "tags": [
+    "axe",
+    "chop",
+    "wood",
+    "tool"
+   ]
   },
   {
    "id": "hammer",
@@ -1331,7 +1811,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.hammer"
+   "call": "PROPS.hammer",
+   "tags": [
+    "hammer",
+    "tool",
+    "build"
+   ]
   },
   {
    "id": "wrench",
@@ -1343,7 +1828,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.wrench"
+   "call": "PROPS.wrench",
+   "tags": [
+    "wrench",
+    "tool",
+    "repair"
+   ]
   },
   {
    "id": "shovel",
@@ -1355,7 +1845,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.shovel"
+   "call": "PROPS.shovel",
+   "tags": [
+    "shovel",
+    "dig",
+    "tool"
+   ]
   },
   {
    "id": "apple",
@@ -1367,7 +1862,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.apple"
+   "call": "PROPS.apple",
+   "tags": [
+    "apple",
+    "food",
+    "fruit"
+   ]
   },
   {
    "id": "bottle",
@@ -1379,7 +1879,11 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.bottle"
+   "call": "PROPS.bottle",
+   "tags": [
+    "bottle",
+    "drink"
+   ]
   },
   {
    "id": "sandwich",
@@ -1391,7 +1895,11 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.sandwich"
+   "call": "PROPS.sandwich",
+   "tags": [
+    "sandwich",
+    "food"
+   ]
   },
   {
    "id": "fish",
@@ -1403,7 +1911,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.fish"
+   "call": "PROPS.fish",
+   "tags": [
+    "fish",
+    "food",
+    "animal"
+   ]
   },
   {
    "id": "flower",
@@ -1415,7 +1928,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.flower"
+   "call": "PROPS.flower",
+   "tags": [
+    "flower",
+    "gift",
+    "plant"
+   ]
   },
   {
    "id": "egg",
@@ -1427,7 +1945,11 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.egg"
+   "call": "PROPS.egg",
+   "tags": [
+    "egg",
+    "food"
+   ]
   },
   {
    "id": "feather",
@@ -1439,7 +1961,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.feather"
+   "call": "PROPS.feather",
+   "tags": [
+    "feather",
+    "light",
+    "bird"
+   ]
   },
   {
    "id": "ball",
@@ -1451,7 +1978,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.ball"
+   "call": "PROPS.ball",
+   "tags": [
+    "ball",
+    "play",
+    "sport"
+   ]
   },
   {
    "id": "trophy",
@@ -1463,7 +1995,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.trophy"
+   "call": "PROPS.trophy",
+   "tags": [
+    "trophy",
+    "win",
+    "prize"
+   ]
   },
   {
    "id": "phone",
@@ -1475,7 +2012,11 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.phone"
+   "call": "PROPS.phone",
+   "tags": [
+    "phone",
+    "call"
+   ]
   },
   {
    "id": "camera",
@@ -1487,7 +2028,11 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.camera"
+   "call": "PROPS.camera",
+   "tags": [
+    "camera",
+    "photo"
+   ]
   },
   {
    "id": "radio",
@@ -1499,7 +2044,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.radio"
+   "call": "PROPS.radio",
+   "tags": [
+    "radio",
+    "music",
+    "listen"
+   ]
   },
   {
    "id": "umbrella",
@@ -1511,7 +2061,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.umbrella"
+   "call": "PROPS.umbrella",
+   "tags": [
+    "umbrella",
+    "rain",
+    "weather"
+   ]
   },
   {
    "id": "lantern",
@@ -1523,7 +2078,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.lantern"
+   "call": "PROPS.lantern",
+   "tags": [
+    "lantern",
+    "light",
+    "night"
+   ]
   },
   {
    "id": "rope",
@@ -1535,7 +2095,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.rope"
+   "call": "PROPS.rope",
+   "tags": [
+    "rope",
+    "coil",
+    "climb"
+   ]
   },
   {
    "id": "medal",
@@ -1547,7 +2112,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.medal"
+   "call": "PROPS.medal",
+   "tags": [
+    "medal",
+    "win",
+    "honour"
+   ]
   },
   {
    "id": "map",
@@ -1559,7 +2129,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "PROPS.map(text?)"
+   "call": "PROPS.map(text?)",
+   "tags": [
+    "map",
+    "travel",
+    "directions"
+   ]
   },
   {
    "id": "aircraft",
@@ -1835,7 +2410,15 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'puzzled' })"
+   "call": "p.set({ mood: 'puzzled' })",
+   "tags": [
+    "puzzled",
+    "confused",
+    "thinking",
+    "question",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "deadpan",
@@ -1847,7 +2430,15 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/toon.ts",
-   "call": "p.set({ mood: 'deadpan' })"
+   "call": "p.set({ mood: 'deadpan' })",
+   "tags": [
+    "deadpan",
+    "dry",
+    "flat",
+    "ironic",
+    "face",
+    "expression"
+   ]
   },
   {
    "id": "react",
@@ -1859,7 +2450,14 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.react })"
+   "call": "p.set({ ...POSES.react })",
+   "tags": [
+    "react",
+    "reaction",
+    "shock",
+    "flinch",
+    "pose"
+   ]
   },
   {
    "id": "facepalm",
@@ -1871,7 +2469,13 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.facepalm })"
+   "call": "p.set({ ...POSES.facepalm })",
+   "tags": [
+    "facepalm",
+    "embarrassed",
+    "frustration",
+    "pose"
+   ]
   },
   {
    "id": "sneak",
@@ -1883,7 +2487,14 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.sneak })"
+   "call": "p.set({ ...POSES.sneak })",
+   "tags": [
+    "sneak",
+    "stealth",
+    "tiptoe",
+    "creep",
+    "pose"
+   ]
   },
   {
    "id": "exhausted",
@@ -1895,7 +2506,14 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.exhausted })"
+   "call": "p.set({ ...POSES.exhausted })",
+   "tags": [
+    "exhausted",
+    "tired",
+    "spent",
+    "collapse",
+    "pose"
+   ]
   },
   {
    "id": "dazed",
@@ -1907,7 +2525,13 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.dazed })"
+   "call": "p.set({ ...POSES.dazed })",
+   "tags": [
+    "dazed",
+    "dizzy",
+    "wobble",
+    "pose"
+   ]
   },
   {
    "id": "boast",
@@ -1919,7 +2543,14 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.boast })"
+   "call": "p.set({ ...POSES.boast })",
+   "tags": [
+    "boast",
+    "proud",
+    "brag",
+    "chest-out",
+    "pose"
+   ]
   },
   {
    "id": "salute",
@@ -1931,7 +2562,13 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.salute })"
+   "call": "p.set({ ...POSES.salute })",
+   "tags": [
+    "salute",
+    "military",
+    "respect",
+    "pose"
+   ]
   },
   {
    "id": "read",
@@ -1943,7 +2580,14 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.read })"
+   "call": "p.set({ ...POSES.read })",
+   "tags": [
+    "read",
+    "reading",
+    "book",
+    "document",
+    "pose"
+   ]
   },
   {
    "id": "elderStoop",
@@ -1955,7 +2599,15 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/poses.ts",
-   "call": "p.set({ ...POSES.elderStoop })"
+   "call": "p.set({ ...POSES.elderStoop })",
+   "tags": [
+    "elder",
+    "stoop",
+    "old",
+    "age",
+    "posture",
+    "pose"
+   ]
   },
   {
    "id": "kid",
@@ -1967,7 +2619,17 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/looks.ts",
-   "call": "LOOK_PRESETS.kid -> { look: { kid: true }, height: 1.35 }"
+   "call": "LOOK_PRESETS.kid -> { look: { kid: true }, height: 1.35 }",
+   "tags": [
+    "kid",
+    "child",
+    "young",
+    "small",
+    "proportions"
+   ],
+   "composesWith": [
+    "character:kid"
+   ]
   },
   {
    "id": "adult",
@@ -1979,7 +2641,16 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/looks.ts",
-   "call": "LOOK_PRESETS.adult -> { look: {}, height: 1.75 }"
+   "call": "LOOK_PRESETS.adult -> { look: {}, height: 1.75 }",
+   "tags": [
+    "adult",
+    "grown",
+    "default",
+    "proportions"
+   ],
+   "composesWith": [
+    "character:adult"
+   ]
   },
   {
    "id": "tall",
@@ -1991,7 +2662,12 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/looks.ts",
-   "call": "LOOK_PRESETS.tall -> { look: {}, height: 1.95 }"
+   "call": "LOOK_PRESETS.tall -> { look: {}, height: 1.95 }",
+   "tags": [
+    "tall",
+    "height",
+    "proportions"
+   ]
   },
   {
    "id": "elder",
@@ -2003,7 +2679,13 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/looks.ts",
-   "call": "LOOK_PRESETS.elder -> { look: {}, height: 1.68, pose: 'elderStoop' }"
+   "call": "LOOK_PRESETS.elder -> { look: {}, height: 1.68, pose: 'elderStoop' }",
+   "tags": [
+    "elder",
+    "old",
+    "age",
+    "proportions"
+   ]
   },
   {
    "id": "stocky",
@@ -2015,7 +2697,13 @@
    "optIn": false,
    "since": "5.0",
    "file": "template/src/core/looks.ts",
-   "call": "LOOK_PRESETS.stocky -> { look: {}, height: 1.66 }"
+   "call": "LOOK_PRESETS.stocky -> { look: {}, height: 1.66 }",
+   "tags": [
+    "stocky",
+    "broad",
+    "sturdy",
+    "proportions"
+   ]
   },
   {
    "id": "smashIn",
@@ -2459,7 +3147,10 @@
     "loop": false,
     "mode": "state",
     "seconds": null
-   }
+   },
+   "composesWith": [
+    "look:adult"
+   ]
   },
   {
    "call": "instantiate('kid')  // def: heightM 1.35, preset 'kid', look { kid: true }",
@@ -2486,7 +3177,10 @@
     "loop": false,
     "mode": "state",
     "seconds": null
-   }
+   },
+   "composesWith": [
+    "look:kid"
+   ]
   },
   {
    "call": "instantiate('finn_fox')  // capabilities ['ears:fox', 'tail']; rig FINN_RIG (DEFAULT_RIG + ears + 3-segment tail)",
@@ -10532,8 +11226,8 @@
    ]
   },
   {
-   "call": "crawlClip({ rate, stride, effort }) -> ClipFn",
-   "captionSafe": "Low hands-and-knees scrabble: deep body drop + forward pitch + contralateral arm/leg phase. The rig has no prone channel, so the body stays upright-but-low — frame it low and wide; reads best under an obstacle (log, fence, wire).",
+   "call": "crawlClip({ rate, reach, effort, posture }) -> ClipFn",
+   "captionSafe": "Hands-and-knees crawl on the bodyPitch channel: the torso pitches about the hip pivot (posture, 55-70 deg) over walking legs, the body drop derives from the pitch geometry (not a constant), and support arms plant down-forward on the contralateral gait. Frame it low and wide; reads best under an obstacle (log, fence, wire).",
    "category": "movement",
    "file": "template/src/core/moves.ts",
    "id": "crawlClip",
@@ -10554,8 +11248,8 @@
     },
     {
      "default": 0.8,
-     "desc": "reach amplitude of the arms",
-     "name": "stride",
+     "desc": "reach amplitude of the support arms",
+     "name": "reach",
      "range": [
       0,
       1
@@ -10571,6 +11265,17 @@
       1
      ],
      "type": "number"
+    },
+    {
+     "default": 62,
+     "desc": "torso pitch about the hip pivot (bodyPitch)",
+     "name": "posture",
+     "range": [
+      55,
+      70
+     ],
+     "type": "number",
+     "unit": "deg"
     }
    ],
    "preview": "library/previews/clip-crawlClip.jpg",
@@ -10580,9 +11285,9 @@
    "rigs": [
     "toon"
    ],
-   "rootMotion": "external",
+   "rootMotion": "inplace",
    "since": "6.0",
-   "snippet": "p.set({ ...base, ...crawlClip({ rate: 0.7, stride: 0.8 })(lt) });",
+   "snippet": "p.set({ ...base, ...crawlClip({ rate: 0.7, reach: 0.8 })(lt) });",
    "tags": [
     "crawl",
     "prone",
@@ -10686,7 +11391,7 @@
    ]
   },
   {
-   "call": "swimClip({ rate, stroke, breath, depth }) -> ClipFn",
+   "call": "swimClip({ rate, stroke, breath, depth, speed, stride }) -> ClipFn",
    "captionSafe": "Surface stroke: alternating windmill arms, double-rate flutter kick, body pitched at the waterline riding the bob; the head lifts once per cycle to breathe. Stage the waterline at the bob base (depth param) — the clip supplies motion, not water.",
    "category": "movement",
    "file": "template/src/core/moves.ts",
@@ -10735,13 +11440,35 @@
       1
      ],
      "type": "number"
+    },
+    {
+     "default": 0,
+     "desc": "root travel speed; >0 derives the gait phase from distance via walkPhase and emits strideU (0 = legacy clock, byte-identical)",
+     "name": "speed",
+     "range": [
+      0,
+      6
+     ],
+     "type": "number",
+     "unit": "m/s"
+    },
+    {
+     "default": 0.62,
+     "desc": "step length in metres for the speed coupling (walkPhase guidance default)",
+     "name": "stride",
+     "range": [
+      0.03,
+      2.5
+     ],
+     "type": "number",
+     "unit": "m"
     }
    ],
    "preview": "library/previews/clip-swimClip.jpg",
    "rigs": [
     "toon"
    ],
-   "rootMotion": "external",
+   "rootMotion": "inplace",
    "since": "6.0",
    "snippet": "p.set({ ...base, ...swimClip({ rate: 0.8, breath: 0.6 })(lt) });",
    "tags": [
@@ -10764,7 +11491,7 @@
    ]
   },
   {
-   "call": "danceClip({ bpm, energy, sway, arms }) -> ClipFn",
+   "call": "danceClip({ bpm, energy, sway, arms, speed, stride }) -> ClipFn",
    "captionSafe": "Generic beat-driven bounce/step pattern — NOT a choreography: the body lands on the beat, steps one per beat, sways on a 4-beat phrase. Loop period is exactly 4 beats, so it tiles under any music at the same bpm; sync the music's beat 1 to the clip's t=0.",
    "category": "movement",
    "file": "template/src/core/moves.ts",
@@ -10813,6 +11540,28 @@
       1
      ],
      "type": "number"
+    },
+    {
+     "default": 0,
+     "desc": "root travel speed; >0 derives the gait phase from distance via walkPhase and emits strideU (0 = legacy clock, byte-identical)",
+     "name": "speed",
+     "range": [
+      0,
+      6
+     ],
+     "type": "number",
+     "unit": "m/s"
+    },
+    {
+     "default": 0.62,
+     "desc": "step length in metres for the speed coupling (walkPhase guidance default)",
+     "name": "stride",
+     "range": [
+      0.03,
+      2.5
+     ],
+     "type": "number",
+     "unit": "m"
     }
    ],
    "preview": "library/previews/clip-danceClip.jpg",
@@ -10882,7 +11631,7 @@
      "desc": "the Toon's height (matches Toon#set's sitOn conversion)",
      "name": "heightM",
      "range": [
-      1,
+      0.5,
       2.2
      ],
      "type": "number",
@@ -10965,7 +11714,7 @@
      "desc": "the Toon's height",
      "name": "heightM",
      "range": [
-      1,
+      0.5,
       2.2
      ],
      "type": "number",
@@ -11011,7 +11760,7 @@
   },
   {
    "call": "kneelClip({ dur, side, depth }) -> ClipFn",
-   "captionSafe": "One-knee kneel: deep drop + bow + support arm, held after dur. Approximation — the frozen rig has no kneel LegPose, so the legs stay 'stand' under a large bob; reads at medium/wide framings and in profile-ish shots. A true kneel silhouette needs a rig extension (see p2-15).",
+   "captionSafe": "One-knee kneel: deep drop + bow + support arm, held after dur. The 'kneel' LegPose has landed: the legs step to 'kneel' and solveKneelBody solves the held pose exactly, kid proportions included. The descent bob still uses the adult solve, so a kid descent through the clip is adult-tuned mid-descent and settles exact; hand-stage { legs: 'kneel' } for an exact kid kneel throughout.",
    "category": "movement",
    "file": "template/src/core/moves.ts",
    "id": "kneelClip",
@@ -11082,7 +11831,7 @@
    ]
   },
   {
-   "call": "pushClip({ rate, load, reach, sync }) -> ClipFn",
+   "call": "pushClip({ rate, load, reach, sync, speed, stride }) -> ClipFn",
    "captionSafe": "Braced push: arms planted on the load (hands don't travel), body rocks into it on the shared heave wave, drive steps between heaves. Sync the PROP's motion to heavePulse with the same rate/sync — effort and movement lock together.",
    "category": "movement",
    "depends": [
@@ -11135,6 +11884,28 @@
      ],
      "type": "number",
      "unit": "rad"
+    },
+    {
+     "default": 0,
+     "desc": "root travel speed; >0 derives the gait phase from distance via walkPhase and emits strideU (0 = legacy clock, byte-identical)",
+     "name": "speed",
+     "range": [
+      0,
+      6
+     ],
+     "type": "number",
+     "unit": "m/s"
+    },
+    {
+     "default": 0.62,
+     "desc": "step length in metres for the speed coupling (walkPhase guidance default)",
+     "name": "stride",
+     "range": [
+      0.03,
+      2.5
+     ],
+     "type": "number",
+     "unit": "m"
     }
    ],
    "preview": "library/previews/clip-pushClip.jpg",
@@ -11168,7 +11939,7 @@
    ]
   },
   {
-   "call": "pullClip({ rate, load, reach, sync }) -> ClipFn",
+   "call": "pullClip({ rate, load, reach, sync, speed, stride }) -> ClipFn",
    "captionSafe": "Braced pull: body leans AWAY as a counterweight, forearms fold as the load comes, step-backs between heaves. Same shared heave wave as pushClip — sync the prop/rope to heavePulse with identical rate/sync.",
    "category": "movement",
    "depends": [
@@ -11221,6 +11992,28 @@
      ],
      "type": "number",
      "unit": "rad"
+    },
+    {
+     "default": 0,
+     "desc": "root travel speed; >0 derives the gait phase from distance via walkPhase and emits strideU (0 = legacy clock, byte-identical)",
+     "name": "speed",
+     "range": [
+      0,
+      6
+     ],
+     "type": "number",
+     "unit": "m/s"
+    },
+    {
+     "default": 0.62,
+     "desc": "step length in metres for the speed coupling (walkPhase guidance default)",
+     "name": "stride",
+     "range": [
+      0.03,
+      2.5
+     ],
+     "type": "number",
+     "unit": "m"
     }
    ],
    "preview": "library/previews/clip-pullClip.jpg",
@@ -11297,7 +12090,7 @@
    "rigs": [
     "toon"
    ],
-   "rootMotion": "external",
+   "rootMotion": "inplace",
    "since": "6.0",
    "snippet": "p.set({ ...base, ...carryClip(walkCycle('normal', { speed: 1.1 }), { hold: 'front', load: 0.5 })(lt) });",
    "tags": [
@@ -11318,6 +12111,9 @@
    "transitions": [
     "cut",
     "blend"
+   ],
+   "composesWith": [
+    "recipe:carryTogether"
    ]
   },
   {
@@ -15168,7 +15964,10 @@
     "cut",
     "blend"
    ],
-   "optIn": false
+   "optIn": false,
+   "composesWith": [
+    "clip:carryClip"
+   ]
   },
   {
    "call": "pointTogether({ a, b, target, targetAt, duration, raiseAt, raiseSecs, releaseSecs, pointReach, leanDeg })",
@@ -21296,6 +22095,52 @@
    "optIn": false
   },
   {
+   "call": "overlay script.json + src/shots.ts + data/ onto a template copy; buildShots(E) -> { shots, cues }",
+   "captionSafe": "yes — standard capture caption audit applies; no example draws into the caption band",
+   "category": "recipe",
+   "file": "library/examples/ex07-trip-and-thanks/src/shots.ts",
+   "id": "example_trip_and_thanks",
+   "kind": "example",
+   "name": "EX07 The Trip — tripFall post-fix held lie + kneelClip + tailChain/earFlicks (Finn & Pip)",
+   "optIn": false,
+   "pairsWith": "ex06 (berry pairing), ex03 (two-character staging)",
+   "params": [],
+   "preview": "library/previews/example-example_trip_and_thanks.jpg",
+   "provides": [
+    "teaching:trip-fall",
+    "teaching:kneel",
+    "teaching:appendage-acting"
+   ],
+   "requires": [
+    "words-timing"
+   ],
+   "returns": "a complete runnable miniature production (3 shots, ~13 s)",
+   "rigs": [
+    "toon"
+   ],
+   "rootMotion": "external",
+   "since": "6.0",
+   "snippet": "const TRIP = tripFall({ dir: 1 }); finn.set({ ...TRIP.fn(lt), tailSegs: tailChain(motion, 3, {}, t), earA: earFlicks(t, hits) })",
+   "tags": [
+    "example",
+    "fall",
+    "trip",
+    "kneel",
+    "tail",
+    "ears",
+    "secondary-motion"
+   ],
+   "timing": {
+    "loop": false,
+    "mode": "track",
+    "seconds": 13.07
+   },
+   "transitions": [
+    "cut",
+    "blend"
+   ]
+  },
+  {
    "call": "drawButterfly(g, x, y, { palette, size, flapPhase, perchFold, bank, dir, seed })",
    "captionSafe": "Small on the canvas (paints within a ≈110-unit disc at size 1, ≈125 at the story size 1.15) — it can cross the caption zone without covering text, but keep PERCH points and held gaze beats in the upper two-thirds so the noticing read stays clear of captions",
    "category": "prop",
@@ -22774,8 +23619,704 @@
     "kneel",
     "hold"
    ],
+   "rootMotion": "none",
    "tests": [
     "tests/07/kneel.test.mjs"
+   ]
+  },
+  {
+   "id": "beanie",
+   "kind": "hat",
+   "name": "Beanie",
+   "snippet": "registerCast('hero', { hat: 'beanie' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-beanie.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'beanie' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "beanie",
+    "winter",
+    "wool"
+   ],
+   "optInSwitch": "hat: 'beanie'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "boater",
+   "kind": "hat",
+   "name": "Boater",
+   "snippet": "registerCast('hero', { hat: 'boater' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-boater.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'boater' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "boater",
+    "straw",
+    "summer"
+   ],
+   "optInSwitch": "hat: 'boater'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "bow",
+   "kind": "hat",
+   "name": "Bow",
+   "snippet": "registerCast('hero', { hat: 'bow' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-bow.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'bow' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "bow",
+    "ribbon"
+   ],
+   "optInSwitch": "hat: 'bow'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "bowler",
+   "kind": "hat",
+   "name": "Bowler",
+   "snippet": "registerCast('hero', { hat: 'bowler' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-bowler.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'bowler' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "bowler",
+    "formal"
+   ],
+   "optInSwitch": "hat: 'bowler'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "bun",
+   "kind": "hat",
+   "name": "Bun",
+   "snippet": "registerCast('hero', { hat: 'bun' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-bun.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'bun' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "bun",
+    "hair"
+   ],
+   "optInSwitch": "hat: 'bun'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "cap",
+   "kind": "hat",
+   "name": "Cap",
+   "snippet": "registerCast('hero', { hat: 'cap' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-cap.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'cap' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "cap",
+    "baseball"
+   ],
+   "optInSwitch": "hat: 'cap'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "flower",
+   "kind": "hat",
+   "name": "Flower",
+   "snippet": "registerCast('hero', { hat: 'flower' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-flower.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'flower' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "flower",
+    "decoration"
+   ],
+   "optInSwitch": "hat: 'flower'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "mailcap",
+   "kind": "hat",
+   "name": "Mailcap",
+   "snippet": "registerCast('hero', { hat: 'mailcap' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-mailcap.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'mailcap' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "mailcap",
+    "postman",
+    "uniform"
+   ],
+   "optInSwitch": "hat: 'mailcap'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "none",
+   "kind": "hat",
+   "name": "None",
+   "snippet": "registerCast('hero', { hat: 'none' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-none.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'none' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "none",
+    "bare-head",
+    "no-hat"
+   ],
+   "optInSwitch": "hat: 'none'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "tophat",
+   "kind": "hat",
+   "name": "Tophat",
+   "snippet": "registerCast('hero', { hat: 'tophat' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-tophat.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'tophat' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "tophat",
+    "top-hat",
+    "formal"
+   ],
+   "optInSwitch": "hat: 'tophat'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "visor",
+   "kind": "hat",
+   "name": "Visor",
+   "snippet": "registerCast('hero', { hat: 'visor' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/hat-visor.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "hat: 'visor' (ToonLook.hat, HatKind)",
+   "category": "character",
+   "tags": [
+    "hat",
+    "visor",
+    "sun"
+   ],
+   "optInSwitch": "hat: 'visor'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "bowtie",
+   "kind": "neck",
+   "name": "Bowtie",
+   "snippet": "registerCast('hero', { neck: 'bowtie' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/neck-bowtie.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "neck: 'bowtie' (ToonLook.neck, NeckKind)",
+   "category": "character",
+   "tags": [
+    "neck",
+    "bowtie",
+    "bow-tie",
+    "formal"
+   ],
+   "optInSwitch": "neck: 'bowtie'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "collar",
+   "kind": "neck",
+   "name": "Collar",
+   "snippet": "registerCast('hero', { neck: 'collar' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/neck-collar.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "neck: 'collar' (ToonLook.neck, NeckKind)",
+   "category": "character",
+   "tags": [
+    "neck",
+    "collar",
+    "shirt"
+   ],
+   "optInSwitch": "neck: 'collar'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "none",
+   "kind": "neck",
+   "name": "None",
+   "snippet": "registerCast('hero', { neck: 'none' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/neck-none.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "neck: 'none' (ToonLook.neck, NeckKind)",
+   "category": "character",
+   "tags": [
+    "neck",
+    "none",
+    "bare-neck"
+   ],
+   "optInSwitch": "neck: 'none'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "scarf",
+   "kind": "neck",
+   "name": "Scarf",
+   "snippet": "registerCast('hero', { neck: 'scarf' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/neck-scarf.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "neck: 'scarf' (ToonLook.neck, NeckKind)",
+   "category": "character",
+   "tags": [
+    "neck",
+    "scarf",
+    "winter",
+    "warm"
+   ],
+   "optInSwitch": "neck: 'scarf'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "tie",
+   "kind": "neck",
+   "name": "Tie",
+   "snippet": "registerCast('hero', { neck: 'tie' })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/neck-tie.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "neck: 'tie' (ToonLook.neck, NeckKind)",
+   "category": "character",
+   "tags": [
+    "neck",
+    "tie",
+    "formal",
+    "office"
+   ],
+   "optInSwitch": "neck: 'tie'",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "blush",
+   "kind": "extra",
+   "name": "Blush",
+   "snippet": "registerCast('hero', { extra: ['blush'] })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/extra-blush.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "extra: ['blush'] (ToonLook.extra)",
+   "category": "character",
+   "tags": [
+    "extra",
+    "blush",
+    "cheeks",
+    "embarrassed"
+   ],
+   "optInSwitch": "extra: ['blush']",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "freckles",
+   "kind": "extra",
+   "name": "Freckles",
+   "snippet": "registerCast('hero', { extra: ['freckles'] })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/extra-freckles.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "extra: ['freckles'] (ToonLook.extra)",
+   "category": "character",
+   "tags": [
+    "extra",
+    "freckles",
+    "face"
+   ],
+   "optInSwitch": "extra: ['freckles']",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "glasses",
+   "kind": "extra",
+   "name": "Glasses",
+   "snippet": "registerCast('hero', { extra: ['glasses'] })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/extra-glasses.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "extra: ['glasses'] (ToonLook.extra)",
+   "category": "character",
+   "tags": [
+    "extra",
+    "glasses",
+    "spectacles",
+    "eyes"
+   ],
+   "optInSwitch": "extra: ['glasses']",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "monocle",
+   "kind": "extra",
+   "name": "Monocle",
+   "snippet": "registerCast('hero', { extra: ['monocle'] })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/extra-monocle.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "extra: ['monocle'] (ToonLook.extra)",
+   "category": "character",
+   "tags": [
+    "extra",
+    "monocle",
+    "eye",
+    "formal"
+   ],
+   "optInSwitch": "extra: ['monocle']",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "mustache",
+   "kind": "extra",
+   "name": "Mustache",
+   "snippet": "registerCast('hero', { extra: ['mustache'] })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/extra-mustache.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "extra: ['mustache'] (ToonLook.extra)",
+   "category": "character",
+   "tags": [
+    "extra",
+    "mustache",
+    "moustache",
+    "face"
+   ],
+   "optInSwitch": "extra: ['mustache']",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
+   ]
+  },
+  {
+   "id": "pencil",
+   "kind": "extra",
+   "name": "Pencil",
+   "snippet": "registerCast('hero', { extra: ['pencil'] })",
+   "captionSafe": "identity field (lookSignature) — choose at registerCast time, never swap mid-film",
+   "preview": "library/previews/extra-pencil.jpg",
+   "optIn": false,
+   "since": "4.0",
+   "file": "template/src/core/toon.ts",
+   "call": "extra: ['pencil'] (ToonLook.extra)",
+   "category": "character",
+   "tags": [
+    "extra",
+    "pencil",
+    "ear",
+    "writer"
+   ],
+   "optInSwitch": "extra: ['pencil']",
+   "rigs": [
+    "toon"
+   ],
+   "timing": {
+    "mode": "state",
+    "seconds": null,
+    "loop": false
+   },
+   "rootMotion": "none",
+   "transitions": [
+    "cut"
    ]
   }
  ]

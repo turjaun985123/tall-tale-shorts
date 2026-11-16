@@ -2,8 +2,10 @@
 """poster_stage.py — R1-08 production poster generator (R-A1..R-A5).
 
 CHROME-REPLACEMENT REMEDIATION wave, Batch 1, Seat R1-08.
-Productionises the B3-07 prototype poster rule
-(~/workspace/chrome-replacement/batch3/B3-07/world_stage.py) under
+Productionises the B3-07 prototype poster rule (the prototype's
+world_stage.py; its tables and poster_time are vendored verbatim
+below — v7 P2 removed the runtime dependency on the wave working
+directory) under
 the APPROVED rulings (user approval 2026-11-16; DESIGN.md §5 seat
 recommendations; REMEDIATION-CONTRACTS.md §6):
 
@@ -16,8 +18,8 @@ recommendations; REMEDIATION-CONTRACTS.md §6):
         canonical-probe-fixtures.json), authored once, reused for
         every T2-PROBE item
 
-For every animated item (shot / motion / clip — 243) in B3-07's
-ACCOUNTING.json this emits exactly one of:
+For every animated item (shot / motion / clip — 243) in the
+ACCOUNTING.json supplied via --accounting this emits exactly one of:
 
   GENERATED    poster record + a staged scene file. Only where the
                item's state at tau is FULLY transcribed as literal
@@ -64,11 +66,16 @@ No render is attempted or claimed (UNVERIFIED-ENV for renders;
 scenes are CPU-validated by validate_posters.py).
 
 Usage:
-  python3 poster_stage.py --out out
-  python3 poster_stage.py --out out --item clip-nod
+  python3 poster_stage.py --out out --accounting ACCOUNTING.json [--skill DIR]
+  python3 poster_stage.py --out out --accounting ACCOUNTING.json --item clip-nod
+
+The skill root (for library/index.json) comes from the ONE shared
+resolver (tools/skill_root.py). The accounting file is an explicit
+input: it is wave-generated data that does not ship in the skill,
+so there is no default path for it (v7 P2 killed the B307 wave-path
+constant that used to supply both).
 """
 import argparse
-import importlib.util
 import json
 import math
 import struct
@@ -76,9 +83,13 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+try:
+    from skill_root import SkillRootError, resolve_skill_root
+except ImportError:  # invoked in a way that lost this file's directory
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from skill_root import SkillRootError, resolve_skill_root
+
 HERE = Path(__file__).resolve().parent
-SKILL = Path.home() / "workspace/custom-skills/tall-tale-shorts"
-B307 = Path.home() / "workspace/chrome-replacement/batch3/B3-07"
 DEFAULT_FIXTURES = HERE / "fixtures" / "canonical-probe-fixtures.json"
 
 RULE_CITATIONS = {
@@ -212,14 +223,51 @@ def duration_param(item):
     return None
 
 
+# The prototype's own duration table (B3-07 world_stage.py, verbatim;
+# the production DEFAULT_DURATIONS above adds clip-balanceClip, so the
+# reconciliation delta must use THIS table, not the production one).
+PROTOTYPE_DEFAULT_DURATIONS = {
+    "shot-pushIn": 2.5, "shot-pullOut": 2.5, "shot-tiltReveal": 1.8,
+    "shot-arcMove": 3.0, "shot-whipPanMove": 0.28, "shot-rackFocus": 0.9,
+    "shot-focusPullScale": 0.9, "shot-attentionCue": 1.2,
+    "shot-smashIn": 0.5, "shot-whipPan": 0.25, "shot-reveal": 0.55,
+    "shot-punchIn": 0.28,
+}
+
+
+def prototype_poster_time(item):
+    """The B3-07 prototype's poster_time, vendored verbatim (v7 P2 —
+    it used to be imported at runtime from the wave working directory;
+    K_NORMALISED / STATIC_FRAME / duration_param are the prototype's
+    own, identical to the copies above). Used ONLY for the
+    reconciliation delta report (never for output).
+    -> (D, tau, rule) or (None, None, reason)."""
+    key = "%s-%s" % (item["kind"], item["id"])
+    timing = item.get("timing") or {}
+    mode = timing.get("mode")
+    secs = timing.get("seconds")
+    if key in STATIC_FRAME:
+        return 0, 0, "static-frame (the item IS one frame; tau n/a)"
+    if key in K_NORMALISED:
+        return 1, 0.5, "k-normalised (poster at k=0.5, D:=1 by rule)"
+    if mode == "state":
+        return 0, 0, "state (poster is the returned state at rest, tau=0)"
+    if secs:
+        return secs, secs / 2.0, "index timing.seconds; tau = D/2 (%s)" % (
+            "loop wrap" if mode == "loop" else "clamp")
+    dp = duration_param(item)
+    if dp:
+        return dp, dp / 2.0, "index duration-param default; tau = D/2 (clamp)"
+    if key in PROTOTYPE_DEFAULT_DURATIONS:
+        d = PROTOTYPE_DEFAULT_DURATIONS[key]
+        return d, d / 2.0, "source default duration; tau = D/2 (clamp)"
+    return None, None, "NO-DURATION: no index seconds and no source default"
+
+
 def load_prototype_poster_time():
-    """The B3-07 prototype's poster_time, imported read-only, used
-    ONLY for the reconciliation delta report (never for output)."""
-    spec = importlib.util.spec_from_file_location(
-        "b307_world_stage", B307 / "world_stage.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.poster_time
+    """Kept name for the reconciliation call site; returns the
+    vendored prototype_poster_time above (no external file is read)."""
+    return prototype_poster_time
 
 
 # ---------------------------------------------------------------------------
@@ -529,11 +577,21 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--fixtures", default=str(DEFAULT_FIXTURES))
     ap.add_argument("--item", default="", help="emit one item only")
+    ap.add_argument("--skill", default=None,
+                    help="explicit skill root (shared resolver step 1)")
+    ap.add_argument("--accounting", required=True,
+                    help="ACCOUNTING.json (wave-generated; not shipped "
+                         "in the skill, so no default — v7 P2)")
     a = ap.parse_args(argv)
     out = Path(a.out)
     fx = json.loads(Path(a.fixtures).read_text())
-    index = json.loads((SKILL / "library/index.json").read_text())
-    acct = json.loads((B307 / "ACCOUNTING.json").read_text())
+    try:
+        skill = resolve_skill_root(explicit=a.skill, tool_file=__file__)
+    except SkillRootError as exc:
+        print("poster_stage: %s" % exc, file=sys.stderr)
+        return 2
+    index = json.loads((skill / "library/index.json").read_text())
+    acct = json.loads(Path(a.accounting).read_text())
     items = {(i["kind"], i["id"]): i for i in index["items"]}
     acct_rows = {r["item"]: r for r in acct["items"]}
 

@@ -1,0 +1,281 @@
+{
+ "_about": "CLAIMS REGISTRY — every approximation / stand-in / pending label the shipped docs and catalog metadata currently carry, plus the landed-claims whose regression would re-create the D5 class (docs claiming what the code does not do). Seeded by P2 Seat 5 (2026-11-16) from a full sweep of SKILL.md, STYLE.md, README.md, QUICKSTART.md, library/*.md, library/examples/*/*.md, library/index.json and the template/src honesty headers. Checked by scripts/docs_check.py: anchors must stay verbatim in their files, retire_check tripwires fire when the retiring evidence appears (or vanishes), and any label-vocabulary line in the standing doc set that no entry or reviewed exclusion covers FAILS the gate. An entry is removed only in the same commit that removes/rewrites its label in the docs. CHANGELOG.md is append-only release history and is NOT scanned for new labels; entries may anchor there for the record. Entries of class 'stale-claim' carry no live label: they record text already proven false against the code (tracked_stale) so its fix, when it lands, is forced to update this registry in the same commit.",
+ "entries": [
+  {
+   "anchors": [
+    {
+     "file": "template/src/core/moves.ts",
+     "quote": "The descent bob uses the ADULT solve"
+    },
+    {
+     "file": "template/src/core/moves.ts",
+     "quote": "hand-stage { legs: 'kneel' } for an exact kid kneel."
+    }
+   ],
+   "claim": "The 'kneel' LegPose HAS landed (toon.ts LegPose union + solveKneelBody) and kneelClip steps the legs to 'kneel'; the held pose is exact for kid proportions too. What remains approximate is only the descent: its bob uses the ADULT solve, so a kid descent staged through the clip is adult-tuned (<=32 units mid-descent, settling exact); hand-staging { legs: 'kneel' } gives an exact kid kneel.",
+   "class": "approximation",
+   "id": "kneelclip-kid-descent-tuning",
+   "index_items": [
+    "kneelClip"
+   ],
+   "label": "kneelClip's descent is adult-solved; kid descents through the clip are adult-tuned mid-descent",
+   "owner_phase": "P3 (not explicitly roadmapped; recorded here so the label has an owner)",
+   "retire": "kneelClip's descent solve becomes proportion-aware (kid-exact descent through the clip, not only in the held pose).",
+   "retire_check": {
+    "type": "manual"
+   },
+   "tracked_stale": [
+    {
+     "file": "template/src/core/moves.ts",
+     "note": "STALE code-comment in the moves.ts CHANNEL HONESTY header; contradicted by the KNEEL block in the same file ('landed the kneel LegPose this clip asked for'). Comment fix owned by the animation seats; recorded by P2 Seat 5.",
+     "quote": "kneelClip has no kneel LegPose either: it is a deep one-knee drop"
+    }
+   ]
+  },
+  {
+   "anchors": [
+    {
+     "file": "SKILL.md",
+     "quote": "Everything in this module is an APPROXIMATION layered on word spans"
+    },
+    {
+     "file": "template/src/core/dialogue.ts",
+     "quote": "Everything in this module is an APPROXIMATION layered on word spans"
+    },
+    {
+     "file": "STYLE.md",
+     "quote": "APPROXIMATION from the word's letters"
+    },
+    {
+     "file": "STYLE.md",
+     "quote": "Both are **labelled approximations**"
+    },
+    {
+     "file": "library/acting.md",
+     "quote": "spelling-based approximation"
+    }
+   ],
+   "claim": "words.json carries WORD timings only — no phonemes, no audio energy. visemeTrack/talkTrack shape mouth openness by viseme CLASSES guessed from a word's letters; it reads as speech rhythm at cartoon scale and is NOT phonetic truth. The verbatim honesty statement ships in SKILL.md §5 item 6 and template/src/core/dialogue.ts's header.",
+   "class": "approximation",
+   "id": "viseme-approximation",
+   "index_items": [
+    "analyzeWord",
+    "visemeTrack",
+    "dialogue_plan"
+   ],
+   "label": "viseme / talk tracks are labelled approximations (letter-class guessing, not phonetics)",
+   "owner_phase": "P3 (audio/dialogue core)",
+   "retire": "A phoneme-timing source lands (words.json or a companion carrying per-phoneme timings / measured phonetics) and the dialogue module consumes it instead of letter classes.",
+   "retire_check": {
+    "type": "manual"
+   }
+  },
+  {
+   "anchors": [
+    {
+     "file": "library/LIBRARY.md",
+     "quote": "reports them as exempt, not pending"
+    },
+    {
+     "file": "library/LIBRARY.md",
+     "quote": "is PENDING: `library_check.py` lists it by name in the"
+    },
+    {
+     "file": "library/LIBRARY.md",
+     "quote": "pending is a reported state,"
+    },
+    {
+     "file": "library/LIBRARY.md",
+     "quote": "**rendered / exempt / pending**"
+    },
+    {
+     "file": "library/LIBRARY.md",
+     "quote": "pending, listed), exempt kinds"
+    },
+    {
+     "file": "library/LIBRARY.md",
+     "quote": "turns pending *visual* previews into failures"
+    }
+   ],
+   "census": {
+    "items": 502,
+    "rendered": 114,
+    "exempt_nonvisual": 75,
+    "exempt_with_reason": 60,
+    "pending": 253,
+    "preview_sheets": "0/183"
+   },
+   "claim": "Visual-kind catalog items owe a preview file; unrendered ones are PENDING and listed by name in library_check.py's census. The numbers below are the registry snapshot; scripts/docs_check.py recounts via library_check.py on every run and FAILS if the recount disagrees, so this snapshot cannot silently rot the way the v6 CHANGELOG snapshot (291 pending) did.",
+   "class": "census",
+   "id": "preview-census-pending",
+   "index_items": [],
+   "label": "preview census: a reported pending state (rendered / exempt / pending), never a silent pass",
+   "owner_phase": "P2 Seat 9 (M-A denominator) / P6 (render batches)",
+   "retire": "Pending reaches 0 via the preview batches (M-B to M-D, P6) under the M-A convention frozen in P2 (Seat 9); until then this entry is refreshed — numbers only — whenever the recount legitimately moves.",
+   "retire_check": {
+    "type": "census"
+   }
+  },
+  {
+   "anchors": [
+    {
+     "file": "template/src/core/gestures.ts",
+     "quote": "count_on_fingers is therefore an honest approximation"
+    },
+    {
+     "file": "library/index.json",
+     "quote": "finger detail does not exist; reads via arm beats"
+    }
+   ],
+   "claim": "Fingers do not exist in this rig — there is no finger channel in ToonState. count_on_fingers reads via a 5-step arm ladder (shoulder/elbow steps) + gaze tracking, not digits; the catalog name says so ('finger detail does not exist; reads via arm beats').",
+   "class": "approximation",
+   "id": "count-on-fingers-approximation",
+   "index_items": [
+    "count_on_fingers"
+   ],
+   "label": "count_on_fingers is an honest approximation (no finger channel exists in the rig)",
+   "owner_phase": "none assigned in ROADMAP-V7 (recorded; retirement is a future roadmap decision)",
+   "retire": "A finger channel enters ToonState (template/src/core/toon.ts) and the gesture is re-authored on it.",
+   "retire_check": {
+    "files": [
+     "template/src/core/toon.ts"
+    ],
+    "symbol": "finger",
+    "type": "symbol-absent"
+   }
+  },
+  {
+   "anchors": [
+    {
+     "file": "STYLE.md",
+     "quote": "a multiply approximation that can mute a character toward the scene"
+    },
+    {
+     "file": "template/src/core/env.ts",
+     "quote": "matchEnv is a MULTIPLY approximation"
+    }
+   ],
+   "claim": "The env-match tint mixes channels toward grey by (1 - sat) x 0.25 — a multiply approximation that can mute a character toward the scene but cannot truly desaturate a painted colour, and does not account for directional light.",
+   "class": "approximation",
+   "id": "envmatch-multiply-approximation",
+   "index_items": [],
+   "label": "envMatch / matchEnv tint is a multiply approximation",
+   "owner_phase": "none assigned in ROADMAP-V7 (look phases P4/P5 are the natural home; recorded)",
+   "retire": "envMatch gains a true desaturation path and/or a directional-light term, and STYLE.md §env-match is rewritten to match.",
+   "retire_check": {
+    "type": "manual"
+   }
+  },
+  {
+   "anchors": [
+    {
+     "file": "template/src/core/cinema.ts",
+     "quote": "this is the honest stand-in"
+    }
+   ],
+   "claim": "subjectPath builds the panFollow subject position from an authored from->to lerp; a locomotion seat's root-motion function is the intended long-term source. The stand-in is function-shaped ((t) => CamVec) so the swap is drop-in when that source exists.",
+   "class": "approximation",
+   "id": "subjectpath-standin",
+   "index_items": [],
+   "label": "cinema.subjectPath is an honest stand-in for a root-motion subject source",
+   "owner_phase": "none assigned in ROADMAP-V7 (recorded)",
+   "retire": "panFollow's subject is sourced from a locomotion root-motion function and subjectPath is removed or re-based on it.",
+   "retire_check": {
+    "type": "manual"
+   }
+  },
+  {
+   "anchors": [
+    {
+     "file": "library/examples/ex06-finn-pip/README.md",
+     "quote": "The wing appendage painter HAS landed"
+    },
+    {
+     "file": "library/examples/ex06-finn-pip/CHECKS.md",
+     "quote": "The wing painter itself has landed"
+    },
+    {
+     "file": "QUICKSTART.md",
+     "quote": "the shipped engine paints"
+    }
+   ],
+   "claim": "ex06's README/CHECKS and QUICKSTART state the wing painter has landed and rotates the wing on wingA; ex06's S05 simply never drives wingA. This entry guards the P0 D5 fix: if the painter or the corrected text regresses, the gate fails.",
+   "class": "landed-claim",
+   "id": "ex06-wing-painter-landed",
+   "index_items": [],
+   "label": "GUARD: ex06 docs state the wing appendage painter HAS landed (the P0 D5 correction)",
+   "owner_phase": "guard (P0 D5 fix, regression watch)",
+   "retire": "Never retires while the claim stands in the docs; removed only in the same commit that removes the claim.",
+   "retire_check": {
+    "files": [
+     "template/src/core/toon.ts"
+    ],
+    "symbol": "wingA",
+    "type": "symbol-present"
+   }
+  },
+  {
+   "anchors": [
+    {
+     "file": "library/examples/ex04-weather-mood/README.md",
+     "quote": "The ear appendage painter HAS landed"
+    }
+   ],
+   "claim": "ex04's README states the ear appendage painter has landed (fox ears drawn in toon.ts, tilted per ear by earA/earAL/earAR); ex04 routes its earFlick impulse into headTilt as a staging choice. Guards the P0 D5 fix the same way as ex06-wing-painter-landed.",
+   "class": "landed-claim",
+   "id": "ex04-ear-painter-landed",
+   "index_items": [],
+   "label": "GUARD: ex04 docs state the ear appendage painter HAS landed (the P0 D5 correction)",
+   "owner_phase": "guard (P0 D5 fix, regression watch)",
+   "retire": "Never retires while the claim stands in the docs; removed only in the same commit that removes the claim.",
+   "retire_check": {
+    "files": [
+     "template/src/core/toon.ts"
+    ],
+    "symbol": "earA",
+    "type": "symbol-present"
+   }
+  },
+  {
+   "anchors": [],
+   "claim": "template/src/core/interact.ts EXISTS and is a full grip/carry module (shared anchor functions, grip targets, carry reads). The physics.ts grip-contract header's premise ('Agent 19's interact.ts has not landed — when it does, its carry/grip shapes should satisfy this interface') is false as written; whether interact.ts satisfies or supersedes the CarryPath contract is a judgement its owner must record when the comment is fixed.",
+   "class": "stale-claim",
+   "id": "physics-grip-contract-interact-stale",
+   "index_items": [],
+   "label": "STALE: physics.ts grip-contract comment says interact.ts 'has not landed'",
+   "owner_phase": "animation/prop seats (code comment; recorded by P2 Seat 5, not edited — outside the docs set)",
+   "retire": "The physics.ts grip-contract header is rewritten to state interact.ts's actual relationship to the CarryPath contract.",
+   "retire_check": {
+    "type": "manual"
+   },
+   "tracked_stale": [
+    {
+     "file": "template/src/core/physics.ts",
+     "note": "STALE code comment (D5 class, in-code): interact.ts has landed (template/src/core/interact.ts). While present the gate reports TRACKED-STALE; when the comment is fixed the gate FAILS until this record is removed.",
+     "quote": "not landed — when it does, its carry/grip shapes should satisfy"
+    }
+   ]
+  },
+  {
+   "anchors": [],
+   "claim": "mechanics.ts's squashStretch NOTE says today's drawToon approximates the horizontal response inside its squash painter (1 - 0.3*squash) and that scaleX is the factor 'the rig seam consumes for exact work'. toon.ts's squash block states the opposite and the code beneath it agrees: drawToon uses mechanics' EXACT squashStretchFactors (scaleX * scaleY = 1) and calls 1 - 0.3*squash 'the pre-v6 approximation'. The mechanics.ts NOTE is the stale one.",
+   "class": "stale-claim",
+   "id": "mechanics-drawtoon-squash-note-stale",
+   "index_items": [],
+   "label": "STALE: mechanics.ts NOTE says drawToon approximates squash horizontal response 'today'",
+   "owner_phase": "animation/mechanics seats (code comment; recorded by P2 Seat 5, not edited — outside the docs set)",
+   "retire": "The mechanics.ts NOTE is rewritten to state that drawToon consumes squashStretchFactors exactly.",
+   "retire_check": {
+    "type": "manual"
+   },
+   "tracked_stale": [
+    {
+     "file": "template/src/core/mechanics.ts",
+     "note": "STALE code comment (D5 class, in-code): contradicted by template/src/core/toon.ts's squash block + code (squashStretchFactors consumed exactly). While present the gate reports TRACKED-STALE; when fixed the gate FAILS until this record is removed.",
+     "quote": "today's drawToon approximates the horizontal response inside its"
+    }
+   ]
+  }
+ ],
+ "version": 1
+}

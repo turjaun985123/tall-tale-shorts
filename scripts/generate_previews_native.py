@@ -60,10 +60,12 @@ not re-transcribed — from the skill's own castsheet_native.py):
                     motion / clip items are camera moves, animation
                     clips and evaluator functions — a single still
                     is undefined without a staging convention
-                    (library previewSheet census: 0/166 animated
-                    items carry one). No such convention exists in
-                    Batch 1 machinery, so this script names them
-                    instead of inventing frames.
+                    (library previewSheet census: 0/183 sheet-owed
+                    items carry one - FROZEN denominator, v7 P2:
+                    library/preview-manifest.json +
+                    docs/PREVIEW-CONVENTION.md). No such convention
+                    existed in Batch 1 machinery, so this script
+                    names them instead of inventing frames.
   EXEMPT            sfx / music / tool / doc / recipe / example
                     (74): non-visual per library_check.py; no
                     preview file is owed, ever.
@@ -173,9 +175,10 @@ def classify(item, tables, plates_dir):
     if kind in ("shot", "motion", "clip"):
         return ("BLOCKED-NO-STAGING",
                 "kind '%s' is a camera move / animation / evaluator "
-                "function; a single-still preview needs a staging "
-                "convention that does not exist yet (previewSheet "
-                "census 0/166)" % kind)
+                "function; a single-still preview needs the staging "
+                "convention frozen at v7 P2 (docs/PREVIEW-CONVENTION.md; "
+                "previewSheet census 0/183 sheet-owed, FROZEN - "
+                "library/preview-manifest.json)" % kind)
     return "BLOCKED-NO-STAGING", "unclassified kind '%s'" % kind
 
 

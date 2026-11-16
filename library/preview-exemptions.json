@@ -1,6 +1,6 @@
 {
  "version": 1,
- "comment": "R-A6 per-item preview exemptions for tall-tale-shorts library_check.py. Each entry exempts exactly ONE catalog item (kind+id) from owing a preview file, for the reason in its previewExempt string. Source of the item set: B3-07 ACCOUNTING.json, tier T4-NO-FRAME (53 items). Kind-level or wildcard entries are rejected by the checker. Consumed by scripts/library_check.py as library/preview-exemptions.json.",
+ "comment": "R-A6 per-item preview exemptions for tall-tale-shorts library_check.py. Each entry exempts exactly ONE catalog item (kind+id) from owing a preview file, for the reason in its previewExempt string. Source of the item set: B3-07 ACCOUNTING.json, tier T4-NO-FRAME (53 items), plus 7 items reclassified by the v7 P2 Seat 9 T4 audit (finding p2-09-preview-denominator.md; each such reason cites 'p2-09 audit' and the item's source-verified return type) = 60 items. Kind-level or wildcard entries are rejected by the checker. Consumed by scripts/library_check.py as library/preview-exemptions.json.",
  "exemptions": [
   {
    "kind": "motion",
@@ -266,6 +266,41 @@
    "kind": "shot",
    "id": "planMatchCut",
    "previewExempt": "planMatchCut(a, subjectA, subjectB) is a match-cut planner returning a camera pose for the second of two shots. T4-NO-FRAME per B3-07 ACCOUNTING: 'a planner returning two poses; a single still would show neither the match nor the cut'."
+  },
+  {
+   "kind": "motion",
+   "id": "appendageLook",
+   "previewExempt": "look-definition data: appendageLook(def) -> Partial<ToonLook> (template/src/core/characters.ts:419) - it has no time parameter and produces no motion; it returns the appendage fields of a character look definition, whose frame (if any) is a castsheet/look frame, not a motion sheet. T4-NO-FRAME per p2-09 audit: returns data (a look definition), not a staged figure state. (Was also T3-BLOCKED in the B3-07 accounting on the appendage channel; the T4 ground is the stronger one - no time axis exists to tile.)"
+  },
+  {
+   "kind": "motion",
+   "id": "blendEnvStates",
+   "previewExempt": "state blender: blendEnvStates(a, b, w) -> EnvState (template/src/core/envanim.ts:679) - returns a blended environment-state value; a staged frame of a blend is a frame of motion:envStateAt / motion:evalEnvClip at the blended state, which own the env staging. T4-NO-FRAME per p2-09 audit: returns data (a state value), not a staged frame of its own (direct analogue: exempt motion:blendCamStates)."
+  },
+  {
+   "kind": "motion",
+   "id": "gaitSweep",
+   "previewExempt": "scalar factor: gaitSweep(theta) -> number in [-1, 1] (template/src/core/lib.ts:56) - the stance-linear foot-sweep factor the gait evaluator and the leg painter share; it is an internal factor of the gaits, never a state channel. Its staged frames are owned by the gait clips. T4-NO-FRAME per p2-09 audit: returns data (a number), not a staged figure state (analogue: exempt motion:walkPhase)."
+  },
+  {
+   "kind": "motion",
+   "id": "heavePulse",
+   "previewExempt": "scalar wave: heavePulse(t, {rate, sync}) -> number 0..1 (template/src/core/moves.ts:441) - the shared effort pulse read by the push/pull clips; its staged frames are owned by clip:pushClip / clip:pullClip. T4-NO-FRAME per p2-09 audit: returns data (a number), not a staged figure state (analogue: exempt motion:walkPhase / motion:walkBob)."
+  },
+  {
+   "kind": "motion",
+   "id": "kneelBodyDrop",
+   "previewExempt": "scalar value: kneelBodyDrop(kid) -> number (template/src/core/lib.ts:40) - the kneeling body-drop channel value consumed by moves.ts kneelClip and by motion:solveKneelBody. Its staged frames are owned by clip:kneelClip. T4-NO-FRAME per p2-09 audit: returns data (a number), not a staged figure state (analogue: exempt motion:fallY / motion:jumpY)."
+  },
+  {
+   "kind": "motion",
+   "id": "sitBodyDrop",
+   "previewExempt": "scalar value: sitBodyDrop(sitDrop) -> number (template/src/core/lib.ts:32, (400 - sitDrop) / 0.98) - the seated body-drop channel value consumed by moves.ts sit/stand clips and by motion:solveSitBody. Its staged frames are owned by clip:sitDownClip / clip:standUpClip. T4-NO-FRAME per p2-09 audit: returns data (a number), not a staged figure state (analogue: exempt motion:fallY / motion:jumpY)."
+  },
+  {
+   "kind": "motion",
+   "id": "speakingAt",
+   "previewExempt": "boolean predicate: speakingAt(words, t) -> boolean (template/src/core/motion.ts:555) - true while t is inside a word span; it gates the talk channel, it produces no staged state. The frame is owned by the dialogue tracks (motion:visemeTrack / motion:talkTrack). T4-NO-FRAME per p2-09 audit: returns data (a boolean), not a staged figure state."
   }
  ]
 }

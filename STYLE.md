@@ -41,7 +41,7 @@ Example: `template/` = **THE GIRL WHO WAS MAILED TO GRANDMA** (1914; 52 s, 21 sh
 | `core/lib.ts` | shared context + math helpers every core module imports (`ctx`, `clamp`, `lerp`, `seg`, the easings) |
 | `core/timing.ts` | the voice's clock: `T` (loaded timing), `L(i)` / `Le(i)` (line start/end), `Wd(prefix, line?, 's'\|'e')` (first word in a line whose text starts with the prefix — throws when nothing matches), `lineWords(i)`, `loadTiming()` |
 | `core/board.ts` | the pose/mood style-sheet board (QA surface only — never shipped in a film) |
-| `core/library.ts` | `LibraryItemMeta` — the in-code catalog metadata type the `*_LIBRARY` exports use (the machine catalog itself is `library/index.json`) |
+| — | Catalog metadata has ONE home: `library/index.json` (v7 P2 retired the former in-code meta type and its per-module meta arrays; the code keeps only the runtime registries — `POSES`, the mood/hat/neck unions, `EXTRAS`, `LOOK_PRESETS` — whose id sets `library_check.py` gates against the index) |
 | `core/looks.ts` | `LOOK_PRESETS` (v5): `kid` (h 1.35), `adult` (h 1.75, the default), `tall` (h 1.95), `elder` (h 1.68 + `POSES.elderStoop` — age is posture, never a new face), `stocky` (h 1.66); `crowdLook(i, palette)` — seeded per-member crowd variation (hat / neck / kid flag / body colour) |
 | `core/shots.ts` | the shot engine (v5 factoring — `template/src/shots.ts` re-exports it): `cut`, `createShoot`, `Cue`, `ShotLook` (adds `roll` for dutch), `SHOT_CATALOG` + the named shot helpers (`library/cameras.md`): `smashIn`, `slowPush`, `whipPan`, `reveal`, `punchIn`, `overShoulder`, `dutch`, `orbitShot`, `craneDown`, `craneUp`, `cutIn`, `wideGag`, `anchored` |
 | `core/toon.ts` | `drawToon(g, look, st)` (2D drawing), `new Toon(look, { height, res })` (3D cut-out: `.at(x,y,z)`, `.set(st)`, `.face(cam)`, `.tint(col)`, `.restyle(patch)`), `PROPS` held in hands — all 36: `parcels, book, ticket, purse, letters, rubberStamp, stamp, cash, bill, stack, paper, mirror, cup, key, sign` + v5 `axe, hammer, wrench, shovel, apple, bottle, sandwich, fish, flower, egg, feather, ball, trophy, phone, camera, radio, umbrella, lantern, map, rope, medal`; since v3 the character canvas has a wide safety margin around the logical box (see the prop-reach contract below); v4 adds head control (`headTilt` / `headTurn` state, §8), perspective (`{ perspective: true }` + `camPitchOf(toon, camPos)`, §9), multi-plane heads (`{ multiPlane: true }`, §9), ground contact (`groundY`, `sitOn`, §10), environment matching (`{ envMatch: true }` + `.matchEnv(tint)`, §11) and attach3D (`.attach(obj, hand, opts)` / `.detach(obj?)`, §2 prop contract + §12) |
@@ -257,9 +257,11 @@ any props — can rely on **without re-testing**:
   The capture tooling is the native adapter under Node (`node tools/capture_native.mjs`).
   Without Bun, only the template's shipped prebuilt bundle runs — edited sources need a build
   (SKILL.md §0 states the limit plainly).
-- **Golden sheet procedure.** The regression golden sheet is made with
-  `RENDERER=native node tools/capture_native.mjs sheet <file> 0.5 9` (0.5 s step, 9 columns). `selftest.sh`'s own sheet
-  step uses **1 s / 8 cols** — it does **not** reproduce the golden; don't compare them.
+- **Golden.** A sheet is a review deliverable, never a golden; what "golden"
+  means — and every baseline, namespace and ceremony — is owned by
+  `docs/GOLDEN.md`, which see. (Sampling note: `selftest.sh`'s own sheet step
+  uses **1 s / 8 cols**; a sheet's sampling is a review choice, not a golden
+  procedure.)
 
 ## 8. Poses & expressions (v4)
 

@@ -143,7 +143,7 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
   { const st = cut(1);
     add({ id: 'S02', at: st, note: 'wind swells on the clip curve: trees bend, clouds hurry, rain starts; Finn leans in a half-beat behind the gusts, ear flicks at the first blast', draw(lt, d, t, blit) {
       const env = stageWeather(t);
-      shoot(MD.scene, [finn, pip], V3(0.1, 1.8, 7.4), V3(0.2, 1.75, 6.8), V3(0.2, 1.3, 0.3), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
+      shoot(MD.scene, [finn, pip], V3(0.1, 1.6, 7.4), V3(0.2, 1.55, 6.8), V3(0.2, 1.1, 0.3), null, Math.min(1, lt / Math.max(d, 0.01)), FIELD);
       blit(); drawRain(t, env.wind, env.rainAmt);
     } });
     cue(L(1) + 0.4, 'whoosh', { gain: 0.7 }); }

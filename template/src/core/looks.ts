@@ -7,8 +7,7 @@
 // (channel identity rule: a character keeps their face and proportions; only age, height,
 // clothing and posture evolve).
 import { rnd } from './lib';
-import { HATS, NECKS, type ToonLook } from './toon';
-import type { LibraryItemMeta } from './library';
+import { HATS, NECKS, CROWD_HEAD_CONTOURS, type HeadContour, type ToonLook } from './toon';
 
 export interface LookPreset { look: Partial<ToonLook>; height?: number; pose?: string; note: string }
 
@@ -48,19 +47,25 @@ export function crowdLook(i: number, palette: string[]): Partial<ToonLook> {
     hat: HATS[Math.floor(rnd(i * 3 + 1) * HATS.length) % HATS.length],
     neck: NECKS[Math.floor(rnd(i * 3 + 2) * NECKS.length) % NECKS.length],
     kid: rnd(i * 3 + 3) < 0.2,
+    headContour: crowdContour(i),
   };
   if (palette && palette.length) look.body = palette[((i % palette.length) + palette.length) % palette.length];
   return look;
 }
 
-// Skill-library metadata (D4 §5.1): one row per preset, declared next to the data.
-export const LOOKS_LIBRARY: LibraryItemMeta[] = (Object.keys(LOOK_PRESETS) as Array<keyof typeof LOOK_PRESETS>).map((name) => {
-  const p = LOOK_PRESETS[name];
-  return {
-    id: `look.${name}`, kind: 'look' as const, name: `${name} — ${p.note}`,
-    snippet: `new Toon({ ...look, ...LOOK_PRESETS.${name}.look }, { height: LOOK_PRESETS.${name}.height })`,
-    captionSafe: 'height changes headroom vs the caption zone — tall presets need the framing checked',
-    preview: `library/previews/look-${name}.jpg`,
-    optIn: `LOOK_PRESETS.${name} (look + height${p.pose ? ` + POSES.${p.pose}` : ''})`, since: '5.0',
-  };
-});
+/**
+ * crowdContour(i) — the crowd's head-shape rationing (v7 P3, Seat 2; R1):
+ * a 7-shape seed cycle over CROWD_HEAD_CONTOURS (toon.ts), drawn from the
+ * CROWD sub-envelope — strictly tighter than the lead envelope on every
+ * axis, deviations ≤ half the lead budget. Member i and i + 7 share a head
+ * shape (variety is rationed, not random); the shapes are identity-free
+ * crowd dressing, never a named character's contour.
+ */
+export function crowdContour(i: number): HeadContour {
+  const n = CROWD_HEAD_CONTOURS.length;
+  return { ...CROWD_HEAD_CONTOURS[((i % n) + n) % n] };
+}
+
+// Catalog metadata lives ONLY in library/index.json (the single source
+// of truth; scripts/library_check.py gates it). LOOK_PRESETS above is
+// the code registry the catalog's existence check greps.

@@ -1,5 +1,6 @@
 // secondary.ts — v6 secondary motion (Phase 2, Agent 14): tails, ears, hair,
 // scarves and attached accessories, evaluated ANALYTICALLY from t.
+// (v7 P3 adds the wing channel — wingFlap / wingChain / wingPose, §wing.)
 //
 // Seam S5 (findings6/p0-01.md §3): secondary motion is closed-form springs in
 // the motion.ts settle/springStep family, driven by the character's motion
@@ -572,4 +573,180 @@ export function accessorySettle(t: number, tLand: number, opts: AccessorySettleO
   const swing = (opts.dir ?? 1) * (opts.swing ?? 0.5) * springImpulsePeakAt(tau, s);
   const bounce = (opts.bounce ?? 0.35) * (1 - springStepAt(tau, s));
   return { swing: Number.isFinite(swing) ? swing : 0, bounce: Number.isFinite(bounce) ? bounce : 0 };
+}
+
+// ------------------------------------------------------------------ wing
+// The wing channel (v7 P3, D6 Pip third): the last appendage to get an
+// evaluator. A wing is a SHORT chain (BIRD_RIG declares 2 segments) whose
+// POSE is the channel: a fold amount interpolates two genuinely different
+// silhouettes — folded, the outer segments tuck BACK along the body
+// (per-joint bend −foldBend, a compact layered teardrop at the torso);
+// spread, the chain straightens and lifts toward horizontal (base →
+// spreadBase, bend → spreadBend). It is NOT one shape rotated: fold
+// changes the bend between segments, spread changes both the base angle
+// and the bend, and flap (phase-driven, amplitude ∝ spread — a folded
+// wing does not flap) rides on top with a per-segment lag. Angles are
+// the file's chain convention: 0 = straight down, + toward +x (facing);
+// the painter's wing root sits on the torso's facing side.
+//
+// Composition mirrors tailChain: spring terms come from springResponse
+// on the house spring (params.spring, else the AppendageDef's via
+// springFromAppendage, else the house default), the authored fold may be
+// a FUNCTION of t — spring-tracked the same way, so a fold→spread beat
+// rings like every other secondary channel instead of snapping.
+
+export interface WingParams {
+  /** the appendage's spring; wins over `def` when both are given */
+  spring?: SpringParams;
+  /** the AppendageDef this wing was declared with — supplies the spring
+   *  (via the header mapping) when `spring` is absent */
+  def?: AppendageDef;
+  /** authored fold amount 0..1: 1 = fully folded along the body,
+   *  0 = fully spread. A function is spring-tracked; a number is taken
+   *  as-is. Default 1 (folded — the resting bird). */
+  fold?: number | ((t: number) => number);
+  /** segment-0 absolute angle at full fold (rad). Default 1.25 — down
+   *  the body's flank, tipped toward horizontal (the legacy ellipse's
+   *  long axis sat at 0.72 in chain convention, but at 0.72 — and even
+   *  at 1.0 — the tucked outer segment collapses INTO the torso
+   *  silhouette and the fold stops reading: proof-still iterations in
+   *  findings/p3-05-wing-channel.md. At 1.25 the base segment's joint
+   *  protrudes past the body edge, the fold-back layers ON the flank,
+   *  and the far wing's base panel crescents out behind the body —
+   *  the folded profile the R12 acceptance wording is judged against). */
+  foldBase?: number;
+  /** segment-0 absolute angle at full spread (rad). Default 1.5 —
+   *  near-horizontal, tipped fractionally up. */
+  spreadBase?: number;
+  /** fold-back bend magnitude per joint at full fold (rad, subtracted:
+   *  outer segments tuck back toward the body). Default 2.0 */
+  foldBend?: number;
+  /** per-joint bend at full spread (rad). Default 0.18 — nearly
+   *  straight, a slight continuation past the base direction. */
+  spreadBend?: number;
+  /** flap amplitude (rad) at full spread, driven by motion.phase
+   *  (flight beats key phase = 2π·flapHz·t in shot code). Default 0.5 */
+  flapAmp?: number;
+  /** flap phase lag per segment (rad) — the tip trails the base through
+   *  a flap, the travelling wave that makes it read as a wing. Default 0.6 */
+  flapLag?: number;
+  /** the speed (driver units) at which the speed response saturates.
+   *  Default 1.6 (the tail's reference). */
+  speedRef?: number;
+  /** how much anchor speed opens an authored fold: at speed = speedRef
+   *  the effective fold is multiplied by (1 − speedSpread), so fast
+   *  motion (flight, a dive) spreads the wing even when the shot
+   *  authored it folded; an authored spread (fold 0) is unaffected.
+   *  Default 0.65 */
+  speedSpread?: number;
+  /** idle breathing amplitude (rad) at standstill, faded as speed
+   *  rises. Default 0.03 — a folded wing barely breathes; 0 = still. */
+  idleAmp?: number;
+  /** idle breathing frequency (Hz). Default 0.25 */
+  idleFreq?: number;
+  /** max bend between neighbouring segments (rad). Default 2.2 — a
+   *  wing fold is a deep tuck, far past the tail's 0.85. */
+  maxBend?: number;
+}
+
+/** The wing's evaluated pose at t: the effective fold/spread after the
+ *  speed response, the base flap angle, and the per-segment ABSOLUTE
+ *  angles the painter consumes as state `wingSegs` (root first). */
+export interface WingPose {
+  /** effective fold 0..1 (authored fold after the speed response) */
+  fold: number;
+  /** 1 − fold */
+  spread: number;
+  /** base-segment flap angle at t (rad) — wingFlap's value */
+  flap: number;
+  /** segment 0's absolute angle (= segs[0] when segments > 0) */
+  base: number;
+  /** the per-joint bend applied (rad, signed) */
+  bend: number;
+  /** per-segment absolute angles, root first */
+  segs: number[];
+}
+
+interface WingResolved {
+  s: Spring;
+  foldBase: number; spreadBase: number; foldBend: number; spreadBend: number;
+  flapAmp: number; flapLag: number; speedSpread: number;
+  idleAmp: number; idleFreq: number; maxBend: number;
+  effFold: number; speedResp: number;
+}
+
+function resolveWing(motion: AnchorMotion, params: WingParams, t: number): WingResolved {
+  const s = chainSpring(params);
+  const speedRef = params.speedRef ?? 1.6;
+  const speedFn = motion.speed;
+  const norm = (tt: number) => (speedFn ? speedFn(tt) / speedRef : 0);
+  const speedResp = speedFn ? clamp(springResponse(norm, t, s), 0, 1) : 0;
+  const authored = typeof params.fold === 'function'
+    ? springResponse(params.fold, t, s)
+    : (params.fold ?? 1);
+  const speedSpread = params.speedSpread ?? 0.65;
+  const effFold = clamp((Number.isFinite(authored) ? authored : 1) * (1 - speedSpread * speedResp), 0, 1);
+  return {
+    s,
+    foldBase: params.foldBase ?? 1.25, spreadBase: params.spreadBase ?? 1.5,
+    foldBend: params.foldBend ?? 2.0, spreadBend: params.spreadBend ?? 0.18,
+    flapAmp: params.flapAmp ?? 0.5, flapLag: params.flapLag ?? 0.6,
+    speedSpread, idleAmp: params.idleAmp ?? 0.03, idleFreq: params.idleFreq ?? 0.25,
+    maxBend: params.maxBend ?? 2.2,
+    effFold, speedResp,
+  };
+}
+
+/** wingFlap(motion, params, t) → the wing's base flap angle at t (rad):
+ *  flapAmp · spread · sin(phase(t)) — exactly 0 with no phase driver,
+ *  and exactly 0 at full fold whatever the phase does (a folded wing
+ *  does not flap). Shot code that only needs the scalar (e.g. to add
+ *  onto wingA for a legacy one-off) uses this; painters should take
+ *  wingPose's segs. */
+export function wingFlap(motion: AnchorMotion, params: WingParams = {}, t: number): number {
+  const r = resolveWing(motion, params, t);
+  const phaseFn = motion.phase;
+  if (!phaseFn) return 0;
+  const v = r.flapAmp * (1 - r.effFold) * Math.sin(phaseFn(t));
+  return Number.isFinite(v) ? v : 0;
+}
+
+/** wingChain(motion, segments, params, t) → the wing's per-segment
+ *  ABSOLUTE angles at t (chain convention, root first) for a chain of
+ *  `segments` segments — ANY wing appendage def's declared count, not
+ *  a fixed two. Per segment k:
+ *    base = foldBase + (spreadBase − foldBase) · spread
+ *    bend = −foldBend + (foldBend + spreadBend) · spread   (per joint)
+ *    a_k  = base + bend·k
+ *         + flapAmp · spread · sin(phase − k·flapLag)     — if phased
+ *         + idleAmp · sin(2π·idleFreq·t − k·flapLag) · (1 − speedResp)
+ *  then shapeChain's bend/absolute clamps. At rest (fold 1, no drivers,
+ *  idleAmp 0) the chain is exactly [foldBase, foldBase − foldBend, …]:
+ *  the folded profile. At fold 0 it is the straight lifted spread. */
+export function wingChain(motion: AnchorMotion, segments: number, params: WingParams = {}, t: number): number[] {
+  const r = resolveWing(motion, params, t);
+  const spread = 1 - r.effFold;
+  const base = r.foldBase + (r.spreadBase - r.foldBase) * spread;
+  const bend = -r.foldBend + (r.foldBend + r.spreadBend) * spread;
+  const phaseFn = motion.phase;
+  const raw: number[] = [];
+  for (let k = 0; k < segments; k++) {
+    let a = base + bend * k;
+    if (phaseFn) a += r.flapAmp * spread * Math.sin(phaseFn(t) - k * r.flapLag);
+    a += r.idleAmp * Math.sin(TAU * r.idleFreq * t - k * r.flapLag) * (1 - r.speedResp);
+    raw.push(a);
+  }
+  return shapeChain(raw, r.maxBend);
+}
+
+/** wingPose(motion, segments, params, t) → the full WingPose: the
+ *  chain plus the fold/spread/flap summary, for painters and for shot
+ *  code that wants to know HOW folded the wing currently reads. */
+export function wingPose(motion: AnchorMotion, segments: number, params: WingParams = {}, t: number): WingPose {
+  const r = resolveWing(motion, params, t);
+  const spread = 1 - r.effFold;
+  const segs = wingChain(motion, segments, params, t);
+  const bend = -r.foldBend + (r.foldBend + r.spreadBend) * spread;
+  const base = segs.length ? segs[0] : r.foldBase + (r.spreadBase - r.foldBase) * spread;
+  return { fold: r.effFold, spread, flap: wingFlap(motion, params, t), base, bend, segs };
 }

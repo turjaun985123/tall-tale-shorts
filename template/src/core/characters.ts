@@ -31,14 +31,15 @@
 // until those land, instantiate() builds the character with the current
 // engine (a v5 stickman in the def's palette). The returned instance
 // carries the def, so downstream consumers read the rig from data.
-import { Toon, HATS, NECKS, EXTRAS, type ToonLook, type ToonOptions, type PatternKind } from './toon';
+import { Toon, HATS, NECKS, EXTRAS, validateHeadContour, validateOutlineWidths, resolveHeadContour, resolveOutlineWidths, OUTLINE_WIDTHS, type HeadContour, type PartialOutlineWidths, type ToonLook, type ToonOptions, type PatternKind } from './toon';
 import { registerCast, castLook, lookSignature } from './cast';
 import { LOOK_PRESETS } from './looks';
-import { DEFAULT_RIG, type RigDef, type AppendageDef } from './rig';
+import { DEFAULT_RIG, buildProblems, resolveBuildRig, BuildError, type RigDef, type AppendageDef, type BuildSpec } from './rig';
 import type { CharacterDef } from './character';
 
 export type { CharacterDef, CharacterCapability } from './character';
-export type { RigDef, AppendageDef } from './rig';
+export type { RigDef, AppendageDef, BuildSpec, BuildRatios, BuildName } from './rig';
+export { BUILDS, BUILD_ENVELOPE, BUILD_FIELDS, buildProblems, resolveBuildRatios, resolveBuildRig, BuildError } from './rig';
 
 // ---------------------------------------------------------------------------
 // vocabularies (each mirrors its source of truth; drift is a test failure)
@@ -59,7 +60,7 @@ const PATTERNS: readonly PatternKind[] = ['plain', 'check', 'stripes', 'overalls
 const LOOK_KEYS: ReadonlySet<string> = new Set([
   'name', 'body', 'shade', 'pattern', 'patCol', 'patCol2', 'hat', 'hatCol',
   'band', 'neck', 'neckCol', 'dots', 'extra', 'head', 'kid', 'stamps',
-  'mustacheCol', 'hairCol',
+  'mustacheCol', 'hairCol', 'headContour', 'outline',
 ]);
 
 /** The identity fields — cast.ts lookSignature's signed set, verbatim.
@@ -67,7 +68,7 @@ const LOOK_KEYS: ReadonlySet<string> = new Set([
  *  is used only to NAME differing fields in error messages. */
 const IDENTITY_FIELDS = [
   'body', 'pattern', 'patCol', 'hat', 'hatCol', 'band', 'neck', 'neckCol',
-  'head', 'kid', 'extra',
+  'head', 'kid', 'extra', 'headContour', 'outline',
 ] as const;
 
 /** Appendage kinds a capability token can claim (rig.ts AppendageDef kinds
@@ -162,6 +163,9 @@ export function validateCharacterDef(def: unknown): string[] {
   if (def.preset !== undefined && !(typeof def.preset === 'string' && def.preset in LOOK_PRESETS)) {
     at(`preset ${JSON.stringify(def.preset)} is not a LOOK_PRESETS key (${Object.keys(LOOK_PRESETS).join(', ')})`);
   }
+  // ---- build: named or custom length-ratio set (rig.ts buildProblems is
+  // the R5 lock: only head/torso/legs fields, all inside the envelope) ----
+  if (def.build !== undefined) for (const bp of buildProblems(def.build)) at(bp);
 
   // ---- look integrity ----
   const look = def.look;
@@ -177,6 +181,10 @@ export function validateCharacterDef(def: unknown): string[] {
       else for (const e of look.extra) if (!(EXTRAS as readonly string[]).includes(e)) at(`look.extra '${e}' is not a drawFace extra (${EXTRAS.join(', ')})`);
     }
     if (look.kid !== undefined && typeof look.kid !== 'boolean') at('look.kid must be a boolean');
+    // v7 P3 (Seat 2): head contour + outline widths validate with the look —
+    // per-parameter clamps AND the R1 joint deviation budget (toon.ts).
+    if (look.headContour !== undefined) for (const s of validateHeadContour(look.headContour)) at(`look.headContour: ${s}`);
+    if (look.outline !== undefined) for (const s of validateOutlineWidths(look.outline)) at(`look.${s}`);
     for (const k of ['body', 'shade', 'patCol', 'patCol2', 'hatCol', 'band', 'neckCol', 'head', 'mustacheCol', 'hairCol', 'name'] as const) {
       if (look[k] !== undefined && typeof look[k] !== 'string') at(`look.${k} must be a string`);
     }
@@ -303,10 +311,29 @@ export const CHARACTERS = new Map<string, CharacterDef>();
  * the stored def); re-defining it with DIFFERENT data throws — take a
  * variant under a new id instead (see variantOf).
  */
+/**
+ * resolveDefBuild(def) — the defineCharacter-time build resolution
+ * (v7 P3): the def's `build` — or, as sugar, the 'kid' build selected by
+ * a `look.kid` def that states no build — is resolved into the stored
+ * def's `rig` proportions via rig.ts resolveBuildRig (ratios applied to
+ * DEFAULT_RIG's proportions; the def's own rig supplies id, joints and
+ * appendages). The stored def records the build it was resolved from.
+ * A def with neither a build nor the kid flag is returned untouched, so
+ * the shipped adult/Finn defs store byte-identically to before. Because
+ * resolution always derives from DEFAULT_RIG, resolving an
+ * already-resolved def reproduces it exactly (idempotent).
+ */
+function resolveDefBuild(def: CharacterDef): CharacterDef {
+  const spec: BuildSpec | undefined = def.build ?? (def.look?.kid ? 'kid' : undefined);
+  if (spec === undefined) return def;
+  const template = def.rig ?? rigFromDefault(DEFAULT_RIG.id, []);
+  return { ...def, build: spec, rig: resolveBuildRig(template, spec) };
+}
+
 export function defineCharacter(def: CharacterDef): CharacterDef {
   const problems = validateCharacterDef(def);
   if (problems.length) throw new CharacterDefError(problems);
-  const frozen = deepFreeze(cloneData(def));
+  const frozen = deepFreeze(cloneData(resolveDefBuild(def)));
   const existing = CHARACTERS.get(def.id);
   if (existing) {
     if (canonical(existing) === canonical(frozen)) return existing;
@@ -413,7 +440,8 @@ export interface InstantiateOptions {
  * explicitly (including `tail: false`) always wins. Tail segment lengths
  * scale the spike's proven [54, 50, 44] pattern to the def's segLen
  * (pattern reference 50: FINN_RIG's value, which reproduces the spike
- * geometry exactly). Appendage fields are NOT in cast.ts's
+ * geometry exactly); wing segment lengths do the same for the wing
+ * pattern [58, 46, 34, …] (reference 58: BIRD_RIG's value). Appendage fields are NOT in cast.ts's
  * lookSignature, so deriving them cannot trip the continuity gate.
  */
 export function appendageLook(def: CharacterDef): Partial<ToonLook> {
@@ -426,7 +454,18 @@ export function appendageLook(def: CharacterDef): Partial<ToonLook> {
       const k = a.segLen / 50;
       out.tailLens = [54, 50, 44].map((v) => Math.round(v * k * 10) / 10);
     }
-    else if (a.kind === 'wing' && out.wing === undefined) out.wing = true;
+    else if (a.kind === 'wing' && out.wing === undefined) {
+      out.wing = true;
+      if (a.palette) out.wingCol = a.palette;
+      // Wing segment lengths scale the BIRD_RIG pattern [58, 46, 34, …]
+      // (−12/segment, floor 24) to the def's segLen (pattern reference 58:
+      // BIRD_RIG's value, which reproduces the pattern exactly), one entry
+      // per DECLARED segment — the v7 P3 wing channel's painter consumes
+      // wingLens + the wingSegs channel the evaluator fills at the def's
+      // own segment count.
+      const k = a.segLen / 58;
+      out.wingLens = Array.from({ length: Math.max(1, a.segments) }, (_, i) => Math.round(Math.max(24, 58 - 12 * i) * k * 10) / 10);
+    }
     else if (a.kind === 'hair' && out.hair === undefined) out.hair = true;
     else if (a.kind === 'scarf' && out.scarf === undefined) out.scarf = true;
   }
@@ -452,6 +491,14 @@ export interface VariantSpec {
   name?: string;
   /** scale/age lever #1: overall height in metres */
   heightM?: number;
+  /** scale/age lever #2 (v7 P3): the variant's body build — a named build
+   *  or a custom length-ratio set, resolved into the variant's rig
+   *  proportions (rig.ts resolveBuildRig). An out-of-envelope or
+   *  otherwise invalid build throws BuildError, and the variant still
+   *  passes the lookSignature identity check below: a build changes the
+   *  rig's segment lengths, never the signed look — in particular it
+   *  never flips `look.kid`, which is an identity field. */
+  build?: BuildSpec;
   /** surface-only look overrides: any field cast.ts lookSignature EXCLUDES
    *  (shade, patCol2, hairCol, mustacheCol, dots, stamps). Setting an
    *  identity field to a DIFFERENT value throws; to its current value is a
@@ -463,9 +510,10 @@ export interface VariantSpec {
 
 /**
  * variantOf(base, spec) → a NEW validated CharacterDef (NOT registered —
- * pass it to defineCharacter to adopt it). capabilities, rig and preset are
- * carried over untouched: a variant is the same character at another age or
- * scale, so it keeps its abilities and skeleton. Identity preservation is
+ * pass it to defineCharacter to adopt it). capabilities and preset are
+ * carried over untouched, and the rig too unless spec.build re-proportions
+ * it: a variant is the same character at another age or scale, so it keeps
+ * its abilities and skeleton. Identity preservation is
  * judged by cast.ts's own lookSignature: if the merged look's signature
  * differs from the base's, the differing identity fields are named and the
  * transform throws.
@@ -478,6 +526,15 @@ export function variantOf(base: string | CharacterDef, spec: VariantSpec): Chara
       const v = (l as Record<string, unknown>)[k];
       if (k === 'kid') return Boolean(v);
       if (k === 'extra') return [...((v as string[] | undefined) ?? [])].sort();
+      // v7 P3 (Seat 2): judge contour/outline by their RESOLVED canonical
+      // forms, exactly as lookSignature does — { seed: 3 } and
+      // { seed: 3, egg: 0 } are the same identity and must not be named.
+      if (k === 'headContour') return v ? resolveHeadContour(v as HeadContour) : null;
+      if (k === 'outline') {
+        if (!v) return null;
+        const r = resolveOutlineWidths(v as PartialOutlineWidths);
+        return JSON.stringify(r) === JSON.stringify(OUTLINE_WIDTHS) ? null : r;
+      }
       return v ?? null;
     };
     const fields = IDENTITY_FIELDS.filter((k) => JSON.stringify(norm(look, k)) !== JSON.stringify(norm(b.look, k)));
@@ -489,6 +546,12 @@ export function variantOf(base: string | CharacterDef, spec: VariantSpec): Chara
   def.id = spec.id;
   if (spec.name !== undefined) def.name = spec.name;
   if (spec.heightM !== undefined) def.heightM = spec.heightM;
+  if (spec.build !== undefined) {
+    const bp = buildProblems(spec.build);
+    if (bp.length) throw new BuildError(bp);
+    def.build = spec.build;
+    def.rig = resolveBuildRig(def.rig ?? rigFromDefault(DEFAULT_RIG.id, []), spec.build);
+  }
   if (spec.since !== undefined) def.since = spec.since;
   def.look = look;
   const problems = validateCharacterDef(def);

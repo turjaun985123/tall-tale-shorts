@@ -7,6 +7,13 @@ each structural risk firing on its crafted bad fixture and staying
 silent on the good ones, annotation override, the shopping list citing
 only registered ids, and byte-exact text preservation (the planner
 labels and flags only — it never rewrites a line).
+
+FIXTURE NOTE (v7 P3, D3 refit): the fixture scripts' line texts were
+re-timed (clauses lengthened) when the duration model was refit to
+spoken-form pricing (b2-15 M1+L1) — plain bm_george prose prices ~16%
+faster under the refit, so the original texts no longer filled their
+targets and every line landed a band early. EXPECTED assignments and
+the BAD risk codes are UNCHANGED; only the synthetic line texts grew.
 """
 import hashlib, json, subprocess, sys, tempfile, unittest
 from pathlib import Path

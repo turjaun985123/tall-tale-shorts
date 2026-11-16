@@ -48,9 +48,9 @@ Rendered comparison against Chrome is NOT claimed: this VM has no
 Vulkan ICD; the audit is recipe-level (numbers), and pixel A/B
 rides the PC/CI session (see CR-B2-10-PLATES.md).
 
-Usage: python3 prop_plates.py [--out DIR] [--audit-only]
+Usage: python3 prop_plates.py [--out DIR] [--audit-only] [--skill DIR]
 Requires: Pillow, numpy (audit winding fill), and the skill's
-template/fonts/Inter-Black.otf.
+template/fonts/Inter-Black.otf (skill root via tools/skill_root.py).
 """
 import json
 import math
@@ -59,11 +59,28 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+try:
+    from skill_root import SkillRootError, resolve_skill_root
+except ImportError:  # invoked in a way that lost this file's directory
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from skill_root import SkillRootError, resolve_skill_root
+
 RES = 2.0
 INK_HEX = "#1F1C33"
-FONT_CANDIDATES = [
-    Path.home() / "workspace/custom-skills/tall-tale-shorts/template/fonts/Inter-Black.otf",
-]
+# The font is the resolved skill root's template/fonts/Inter-Black.otf,
+# found through the ONE shared resolver (tools/skill_root.py) — v7 P2
+# deleted the hard-coded home-directory FONT_CANDIDATES list this tool
+# used to carry. _SKILL_FLAG is main()'s --skill value (resolver step 1).
+_SKILL_FLAG = None
+_FONT_PATH = None
+
+
+def _font_path():
+    global _FONT_PATH
+    if _FONT_PATH is None:
+        root = resolve_skill_root(explicit=_SKILL_FLAG, tool_file=__file__)
+        _FONT_PATH = root / "template" / "fonts" / "Inter-Black.otf"
+    return _FONT_PATH
 CANVAS_UNITS = 720.0  # working canvas, hand at centre; every recipe's
 # authored reach (<= 253 units: sign board top) fits with margin.
 
@@ -77,10 +94,14 @@ INK = hx(INK_HEX)
 
 
 def _font(size_units):
-    for p in FONT_CANDIDATES:
-        if p.exists():
-            return ImageFont.truetype(str(p), int(round(size_units * RES)))
-    raise FileNotFoundError("Inter-Black.otf not found in %s" % FONT_CANDIDATES)
+    try:
+        p = _font_path()
+    except SkillRootError as exc:
+        raise FileNotFoundError(
+            "Inter-Black.otf: could not resolve the skill root — %s" % exc)
+    if p.exists():
+        return ImageFont.truetype(str(p), int(round(size_units * RES)))
+    raise FileNotFoundError("Inter-Black.otf not found at %s" % p)
 
 
 def quad(p0, p1, p2, n=24):
@@ -882,10 +903,13 @@ def audit_plate(pid, img, ox, oy):
 
 
 def main(argv=None):
+    global _SKILL_FLAG
     argv = list(sys.argv[1:] if argv is None else argv)
     out = Path(__file__).parent
     if "--out" in argv:
         out = Path(argv[argv.index("--out") + 1])
+    if "--skill" in argv:
+        _SKILL_FLAG = argv[argv.index("--skill") + 1]
     plates_dir = out / "plates"
     plates_dir.mkdir(parents=True, exist_ok=True)
     audit_only = "--audit-only" in argv

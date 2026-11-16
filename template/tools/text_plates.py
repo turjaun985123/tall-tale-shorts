@@ -62,9 +62,12 @@ Fonts (the skill's own, template/fonts/): Inter weight 900 ->
 Inter-Black.otf, Inter 800 -> Inter-ExtraBold.otf, Caladea 700 ->
 Caladea-Bold.ttf — the same files gen_assets.py / prop_plates.py
 typeset with. Resolution order: --font-dir, $TEXT_PLATES_FONT_DIR,
-<tool>/../../fonts (the skill landing layout: template/tools/
-text_plates.py -> template/fonts/), then
-~/workspace/custom-skills/tall-tale-shorts/template/fonts/.
+then <skill root>/template/fonts with the skill root found by the
+ONE shared resolver (tools/skill_root.py: --skill flag, else
+$TALL_TALE_SKILL, else $SKILL, else marker walk-up, else scaffold
+stamp, else fail naming every location tried). (v7 P2: the dead
+<skill>/fonts candidate and the hard-coded home-directory fallback
+this used to carry are gone — see find_font_dir.)
 
 Determinism: fixed op order, no timestamps (PIL writes no tIME
 chunk), manifest plates sorted by name, JSON written with
@@ -145,20 +148,39 @@ class Fonts:
         return f
 
 
-def find_font_dir(cli_dir):
+try:
+    from skill_root import SkillRootError, resolve_skill_root
+except ImportError:  # invoked in a way that lost this file's directory
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from skill_root import SkillRootError, resolve_skill_root
+
+
+def find_font_dir(cli_dir, skill_flag=None):
+    """Font dir: an explicit font dir (--font-dir / $TEXT_PLATES_FONT_DIR)
+    names the directory itself and wins; otherwise the fonts are the
+    resolved skill root's template/fonts (shared resolver, skill_root.py).
+    Pre-v7 this tried Path(__file__).parents[3]/"fonts" — <skill>/fonts,
+    a directory that has never existed (fonts live in template/fonts) —
+    and fell back to a hard-coded home-directory path; both are deleted."""
     cands = []
     if cli_dir:
         cands.append(Path(cli_dir))
     import os
     if os.environ.get("TEXT_PLATES_FONT_DIR"):
         cands.append(Path(os.environ["TEXT_PLATES_FONT_DIR"]))
-    cands.append(Path(__file__).resolve().parent.parent.parent / "fonts")
-    cands.append(Path.home() / "workspace/custom-skills/tall-tale-shorts"
-                 "/template/fonts")
     for c in cands:
         if (c / "Inter-Black.otf").exists():
             return c
-    die("no font dir found (tried %s); pass --font-dir" % cands)
+    try:
+        root = resolve_skill_root(explicit=skill_flag, tool_file=__file__)
+    except SkillRootError as exc:
+        die("no font dir found (explicit candidates tried %s); %s; "
+            "or pass --font-dir" % (cands, exc))
+    font_dir = root / "template" / "fonts"
+    if (font_dir / "Inter-Black.otf").exists():
+        return font_dir
+    die("no font dir found: resolved skill root %s has no %s; "
+        "pass --font-dir" % (root, font_dir))
 
 
 # ---------------------------------------------------------------------
@@ -397,8 +419,10 @@ def main(argv=None):
     ap.add_argument("specs", nargs="+", help="spec JSON files or dirs")
     ap.add_argument("--out", required=True)
     ap.add_argument("--font-dir", default="")
+    ap.add_argument("--skill", default=None,
+                    help="explicit skill root (shared resolver step 1)")
     a = ap.parse_args(argv)
-    fonts = Fonts(find_font_dir(a.font_dir))
+    fonts = Fonts(find_font_dir(a.font_dir, skill_flag=a.skill))
     return build(load_specs(a.specs), Path(a.out), fonts)
 
 

@@ -68,9 +68,29 @@
 #                    seconds (default "2 6" — the old selftest's
 #                    range; 120 frames at 30 fps).
 #   SELFTEST_CAST_KIND        castsheet kind filter (default mood —
-#                    a bounded subset; the full catalog is 77 items
-#                    and belongs to the library-preview job, not a
-#                    selftest).
+#                    a bounded subset; the full catalog belongs to
+#                    the library-preview job, not a selftest).
+#   SELFTEST_JOURNAL          verdict-journal path (P2 Seat 4, S2).
+#                    Default: ${FACELESS_HOME:-~/.faceless-shorts}/
+#                    selftest-journal.log — the skill's existing
+#                    state home (setup.sh/voice.py convention). It
+#                    is OUTSIDE the throwaway work dir ($WORK is
+#                    rm -rf'd at every run start) and outside the
+#                    project dir (deleted on exit), and it is
+#                    APPEND-only across runs: a killed run leaves
+#                    every completed leg's verdict readable there.
+#   SELFTEST_MASTER_MP4       master-profile MP4 for the Gate V leg
+#                    (leg 16). Default: ~/workspace/your_files/
+#                    onoda-native-f021991.mp4 (the delivered native
+#                    Onoda master, CRF 18 master profile).
+#   SELFTEST_VIDEO_QA_TIMEOUT leg 16 timeout, seconds (default 900;
+#                    measured Gate V full-res scan of the 60 s master
+#                    on this VM class: 70-133 s, P1a Seat 2).
+#   SELFTEST_EXAMPLES_TIMEOUT legs 17/18 timeout, seconds (default
+#                    1200; a clean full gate run is ~5 s, but a
+#                    scaffold can stall under parallel load).
+#   SELFTEST_D2_TIMEOUT       leg 19 timeout, seconds (default
+#                    1200; measured ~3 s clean, two real scaffolds).
 #   SELFTEST_SKILL   skill root (default: the script's parent dir —
 #                    correct once installed as scripts/selftest.sh;
 #                    the override exists so a STAGED copy can be
@@ -133,6 +153,20 @@
 #                    NOT what a selftest renders)
 #   leg 13 mix (full 60 s)      ~1-2 min  (CPU; numpy/scipy)
 #   leg 14 metadata gate        < 10 s    (CPU)
+#   leg 2b docs gate            ~1-3 s    (CPU; P2 Seat 5 spec —
+#                    docs_check.py beside the library leg)
+#   leg 15 golden OBSERVED      ~2 s      (CPU; geometry gated,
+#                    look record-only with drift reported)
+#   leg 16 Gate V master scan   ~70-133 s (CPU decode of the 60 s
+#                    master at full res on this VM class, P1a)
+#   leg 17 rotating examples    ~2-5 s    (CPU; ONE example per
+#                    smoke                 run, day-of-year rotation)
+#   leg 18 examples gate (full) ~5 s      (CPU; all shipped
+#                    examples under the E1 harness)
+#   leg 19 D2 discovery matrix  ~3 s      (CPU; 4 contexts +
+#                    removed-root, two real scaffolds)
+#   leg 20 discovery probes     ~21 s     (CPU; frozen probe
+#                    corpus gate, P2 Seat 8 spec p2-08 §4)
 #   Total: CPU-only ~5-15 min; full run on lavapipe ~15-35 min;
 #   on RADV (user PC) a few minutes.
 #
@@ -172,11 +206,31 @@ rm -rf "$WORK"; mkdir -p "$WORK"
 LOG="$WORK/selftest.log"; : > "$LOG"
 P="$WORK/tall-tale-selftest"
 
+# ---- verdict journal (P2 Seat 4, b2-18 S2) ---------------------------
+# Every say() line is ALSO appended, timestamped and run-tagged, to a
+# journal OUTSIDE the throwaway work dir: $WORK is rm -rf'd at the
+# start of every run and $P is deleted on exit, so neither can hold
+# the verdict record. The journal lives in the skill's state home
+# (${FACELESS_HOME:-~/.faceless-shorts}, the setup.sh/voice.py
+# convention), is append-only across runs, and is written line by
+# line as each leg ENDS (pass/fail/blocked lines are emitted only at
+# leg end) — a run killed mid-leg therefore leaves every completed
+# leg's verdict readable, the killed leg present as a LEG START with
+# no verdict line after it, and never a 0-byte log (the v6 B1
+# failure). Journal writes are best-effort: a journal failure must
+# never break the selftest itself.
+JOURNAL="${SELFTEST_JOURNAL:-${FACELESS_HOME:-$HOME/.faceless-shorts}/selftest-journal.log}"
+mkdir -p "$(dirname "$JOURNAL")" 2>/dev/null || true
+RUN_ID="$(date +%Y%m%dT%H%M%S)-$$"
+journal() { printf '[%s] [run %s] %s\n' "$(date +%Y-%m-%dT%H:%M:%S%z)" "$RUN_ID" "$*" >> "$JOURNAL" 2>/dev/null || true; }
+
 FAIL=0; BLOCKED=0
-say()  { printf '%s\n' "$*" | tee -a "$LOG"; }
+say()  { printf '%s\n' "$*" | tee -a "$LOG"; journal "$*"; }
 pass() { say "ok: $*"; }
+observed() { say "OBSERVED: $*"; }
 fail_leg() { say "SELFTEST FAIL: $*"; FAIL=1; }
 blocked_leg() { say "SELFTEST ENV-BLOCKED: $*"; BLOCKED=1; }
+leg_start() { say "--- LEG START: $*"; }
 run_logged() { # run_logged <cmd...> — append output to $LOG, return rc
   "$@" >> "$LOG" 2>&1; return $?
 }
@@ -184,13 +238,14 @@ run_logged() { # run_logged <cmd...> — append output to $LOG, return rc
 cleanup() { [ $KEEP -eq 1 ] || rm -rf "$P"; }
 trap cleanup EXIT
 
-say "SELFTEST (native): skill=$SKILL repo=$REPO work=$WORK"
+say "SELFTEST (native): skill=$SKILL repo=$REPO work=$WORK journal=$JOURNAL run=$RUN_ID"
 
 # =====================================================================
 # Leg 0 — environment probe (CPU). Everything later depends on what
 # is found here; a miss is classified now, not discovered mid-chain.
 # =====================================================================
 # Node / ffmpeg / python env / tsc: hard prerequisites (FAIL).
+leg_start "leg 0: environment probe"
 command -v node >/dev/null 2>&1 || fail_leg "leg 0: node not found — remedy: install Node.js 22+ (setup.sh checks this)"
 NODE_V=$(node -v 2>/dev/null | sed 's/v//' | cut -d. -f1)
 [ -n "$NODE_V" ] && [ "$NODE_V" -ge 22 ] || fail_leg "leg 0: node $(node -v 2>/dev/null) is older than 22 — remedy: install Node.js 22+"
@@ -243,12 +298,13 @@ elif [ -n "$BIN" ]; then
     blocked_leg "leg 0: render canary produced no frame — $(tail -n 1 "$CANARY_LOG" 2>/dev/null). No usable Vulkan adapter in this environment (ICD sources:${ICD_FOUND:- none found on standard paths}). Render legs (frames/sheet/castsheet/video) are ENV-BLOCKED here; the proving grounds are the TaleRender CI render workflow (lavapipe) and a RADV machine. Remedy on this machine: install a Vulkan ICD (e.g. mesa-vulkan-drivers, which provides lavapipe) and re-run."
   fi
 fi
-[ $FAIL -eq 1 ] && { say "SELFTEST FAILED (leg 0 prerequisites — see FAIL lines above; log: $LOG)"; exit 1; }
+[ $FAIL -eq 1 ] && { say "SELFTEST FAILED (leg 0 prerequisites — see FAIL lines above; log: $LOG; journal: $JOURNAL run $RUN_ID)"; exit 1; }
 
 # =====================================================================
 # Leg 1 — typecheck (CPU). Same gate as the old selftest: the skill's
 # template TypeScript must compile clean.
 # =====================================================================
+leg_start "leg 1: typecheck"
 if run_logged "$SKILL/node_modules/.bin/tsc" -p "$SKILL/template/tsconfig.json"; then
   pass "leg 1: typecheck clean (tsc -p template/tsconfig.json)"
 else
@@ -257,16 +313,46 @@ fi
 
 # =====================================================================
 # Leg 2 — library gate (CPU). Any skill-tree change must keep the
-# catalog in sync: LIBRARY OK (479 items).
+# catalog in sync. DE-BRITTLED (P2 Seat 4, b2-18 S4): this leg used
+# to hard-fail unless the count was literally "479 items" — every
+# deliberate library addition turned the selftest red until this
+# script was edited in the same commit. It now gates on the
+# checker's own verdict line and READS the count (and the preview
+# census, whose sheet denominator library_check.py itself derives
+# from library/preview-manifest.json) from library_check.py's
+# output — the authoritative source. Count changes are journal
+# facts recorded below, owned by the wave report, not by a literal
+# buried in this script.
 # =====================================================================
+leg_start "leg 2: library gate"
 LIB_OUT="$("$PY" "$SKILL/scripts/library_check.py" 2>&1)"; LIB_RC=$?
 printf '%s\n' "$LIB_OUT" >> "$LOG"
-if [ $LIB_RC -eq 0 ] && printf '%s\n' "$LIB_OUT" | grep -q "LIBRARY OK (479 items)"; then
-  pass "leg 2: LIBRARY OK (479 items)"
-elif [ $LIB_RC -eq 0 ] && printf '%s\n' "$LIB_OUT" | grep -q "LIBRARY OK"; then
-  fail_leg "leg 2: library item count changed ($(printf '%s\n' "$LIB_OUT" | grep 'LIBRARY OK')) — expected 479 at the v6 baseline; remedy: if the change is deliberate, record the new count in the wave report and update this leg at integration"
+LIB_OK_LINE="$(printf '%s\n' "$LIB_OUT" | grep -o 'LIBRARY OK ([0-9][0-9]* items)' | head -n 1 || true)"
+LIB_PREVIEWS_LINE="$(printf '%s\n' "$LIB_OUT" | grep '^PREVIEWS:' | head -n 1 || true)"
+LIB_SHEETS_LINE="$(printf '%s\n' "$LIB_OUT" | grep '^PREVIEW SHEETS:' | head -n 1 || true)"
+if [ $LIB_RC -eq 0 ] && [ -n "$LIB_OK_LINE" ]; then
+  pass "leg 2: $LIB_OK_LINE (count read from library_check.py output — no hard-coded census in this leg)"
+  [ -n "$LIB_PREVIEWS_LINE" ] && say "leg 2 census (from library_check.py): $LIB_PREVIEWS_LINE"
+  [ -n "$LIB_SHEETS_LINE" ] && say "leg 2 census (from library_check.py / library/preview-manifest.json): $LIB_SHEETS_LINE"
 else
   fail_leg "leg 2: library_check.py failed (exit $LIB_RC; see $LOG) — remedy: fix the catalog drift it names"
+fi
+
+# =====================================================================
+# Leg 2b — docs gate (CPU). Wired per P2 Seat 5's invocation spec
+# (finding p2-05 §4a): beside the library_check leg, command
+# `python3 scripts/docs_check.py` via the skill python, exit
+# semantics 0 = DOCS_CHECK: PASS (TRACKED-STALE / MANUAL lines may
+# print — report lines, not failures), 1 = FAIL with each failure
+# named by the gate.
+# =====================================================================
+leg_start "leg 2b: docs gate (docs_check.py)"
+DOCS_OUT="$("$PY" "$SKILL/scripts/docs_check.py" 2>&1)"; DOCS_RC=$?
+printf '%s\n' "$DOCS_OUT" >> "$LOG"
+if [ $DOCS_RC -eq 0 ]; then
+  pass "leg 2b: docs gate — DOCS_CHECK: PASS ($(printf '%s\n' "$DOCS_OUT" | grep -c 'TRACKED-STALE' || true) tracked-stale lines printed, counted in $LOG)"
+else
+  fail_leg "leg 2b: docs_check.py failed (exit $DOCS_RC) — remedy: fix the doc/registry drift it names"
 fi
 
 # =====================================================================
@@ -274,6 +360,7 @@ fi
 # retired tools/selftest_native.sh: a gate that only ever prints
 # green is not a gate, so the deliberate-overflow variant must FAIL.
 # =====================================================================
+leg_start "leg 3: binary telemetry, both directions"
 if [ -n "$BIN" ]; then
   tele() { # tele <label> <want_rc> <want_line> <args...>
     local label=$1 want_rc=$2 want_line=$3; shift 3
@@ -298,6 +385,7 @@ fi
 # template's shipped prebuilt build/ — the old selftest's fallback),
 # then overlaid with the fixture film's timing + narration.
 # =====================================================================
+leg_start "leg 4: scaffold + build + fixture overlay"
 SCAFFOLD_OK=1
 if ! run_logged bash "$SKILL/scripts/new_video.sh" tall-tale-selftest --dir "$WORK"; then
   fail_leg "leg 4: new_video.sh failed to scaffold the template project (see $LOG) — remedy: fix the template/scaffolder; nothing downstream can run"
@@ -336,6 +424,7 @@ fi
 # native cues emitter must fail loudly, naming the bridge step
 # (exit 2). A silent pass here would mean cues can be fabricated.
 # =====================================================================
+leg_start "leg 5: cues negative leg"
 if [ $SCAFFOLD_OK -eq 1 ] && [ $FIXTURE_OK -eq 1 ]; then
   CUES_NEG_OUT="$(cd "$P" && python3 tools/cues_native.py . 2>&1)"; CUES_NEG_RC=$?
   printf '%s\n' "$CUES_NEG_OUT" >> "$LOG"
@@ -355,6 +444,7 @@ fi
 # known-divergent on the current plates.json shape, (c) the
 # binary's film telemetry is strictest but era/speed-bound.
 # =====================================================================
+leg_start "leg 6: bridge build"
 BRIDGE_OK=0; BRIDGE_DATA_OK=0
 if [ $SCAFFOLD_OK -eq 1 ] && [ $FIXTURE_OK -eq 1 ]; then
   if [ ! -f "$REPO/tools/bridge/build_bridge.py" ]; then
@@ -434,6 +524,7 @@ fi
 # mode means the telemetry itself could not run (era/data) —
 # ENV-BLOCKED, distinct from a CHECK FAILED verdict (FAIL).
 # =====================================================================
+leg_start "leg 7: native check"
 if [ $BRIDGE_OK -eq 1 ]; then
   mkdir -p "$P/review"
   CHECK_TXT="$(cd "$P" && timeout "$RTIMEOUT" env -u CHROME RENDERER=native TALERENDER_BIN="$BIN" node tools/capture_native.mjs check 2>&1)"; CHECK_RC=$?
@@ -459,6 +550,7 @@ fi
 # them: capture_native.mjs cues exits 1 naming the skill-side
 # emitter. (b) The emitter writes data/cues.json in mix.py's shape.
 # =====================================================================
+leg_start "leg 8: cues routing + emitter"
 if [ $BRIDGE_DATA_OK -eq 1 ]; then
   CUES_ROUTE_OUT="$(cd "$P" && env -u CHROME RENDERER=native TALERENDER_BIN="$BIN" node tools/capture_native.mjs cues 2>&1)"; CUES_ROUTE_RC=$?
   printf '%s\n' "$CUES_ROUTE_OUT" >> "$LOG"
@@ -501,6 +593,7 @@ render_leg_note() { # $1 = leg label
 }
 
 # ---- Leg 9: frames — two clean PNG frames at fixed times ----------
+leg_start "leg 9: frames (render)"
 if [ $RENDER_OK -eq 1 ] && [ $BRIDGE_OK -eq 1 ]; then
   timeout "$RTIMEOUT" bash -c 'cd "$1" && env -u CHROME RENDERER=native TALERENDER_BIN="$2" node tools/capture_native.mjs frames review/frames "0,2.95"' _ "$P" "$BIN" >> "$LOG" 2>&1; FR_RC=$?
   FR_N=$(ls "$P"/review/frames/t*.png 2>/dev/null | wc -l)
@@ -510,6 +603,7 @@ if [ $RENDER_OK -eq 1 ] && [ $BRIDGE_OK -eq 1 ]; then
 else render_leg_note "leg 9: frames"; fi
 
 # ---- Leg 10: sheet — review contact sheet (step 8 s, 9 cols) -------
+leg_start "leg 10: sheet (render)"
 if [ $RENDER_OK -eq 1 ] && [ $BRIDGE_OK -eq 1 ]; then
   timeout "$RTIMEOUT" bash -c 'cd "$1" && env -u CHROME RENDERER=native TALERENDER_BIN="$2" node tools/capture_native.mjs sheet review/all.jpg 8 9' _ "$P" "$BIN" >> "$LOG" 2>&1; SH_RC=$?
   if [ $SH_RC -eq 0 ] && [ -s "$P/review/all.jpg" ]; then pass "leg 10: sheet — review/all.jpg written (with telemetry audit)"
@@ -518,6 +612,7 @@ if [ $RENDER_OK -eq 1 ] && [ $BRIDGE_OK -eq 1 ]; then
 else render_leg_note "leg 10: sheet"; fi
 
 # ---- Leg 11: castsheet — one kind of the catalog --------------------
+leg_start "leg 11: castsheet (render)"
 if [ $RENDER_OK -eq 1 ] && [ $BRIDGE_OK -eq 1 ]; then
   timeout "$RTIMEOUT" bash -c 'cd "$1" && env -u CHROME RENDERER=native TALERENDER_BIN="$2" node tools/capture_native.mjs castsheet review/cast "$3"' _ "$P" "$BIN" "$CAST_KIND" >> "$LOG" 2>&1; CS_RC=$?
   CS_N=$(ls "$P"/review/cast/"$CAST_KIND"-*.jpg 2>/dev/null | wc -l)
@@ -527,6 +622,7 @@ if [ $RENDER_OK -eq 1 ] && [ $BRIDGE_OK -eq 1 ]; then
 else render_leg_note "leg 11: castsheet"; fi
 
 # ---- Leg 12: video, DRAFT profile — the adapter's own draft encode -
+leg_start "leg 12: video, draft profile (render)"
 if [ $RENDER_OK -eq 1 ] && [ $BRIDGE_OK -eq 1 ]; then
   set -- $VIDEO_RANGE; V0=${1:-2}; V1=${2:-6}
   timeout "$RTIMEOUT" bash -c 'cd "$1" && env -u CHROME RENDERER=native TALERENDER_BIN="$2" node tools/capture_native.mjs video renders/selftest.mp4 "$3" "$4" --draft' _ "$P" "$BIN" "$V0" "$V1" >> "$LOG" 2>&1; VD_RC=$?
@@ -542,6 +638,7 @@ else render_leg_note "leg 12: video (draft)"; fi
 # narration; mix.py's own loudness gate is the verdict
 # (-14 ± 0.5 LUFS, TP <= -1 dBTP; exit 0 + "loudness: PASS").
 # =====================================================================
+leg_start "leg 13: mix"
 if [ $BRIDGE_DATA_OK -eq 1 ] && [ -f "$P/data/cues.json" ]; then
   MIX_OUT="$(cd "$P" && "$PY" tools/mix.py . 2>&1)"; MIX_RC=$?
   printf '%s\n' "$MIX_OUT" >> "$LOG"
@@ -567,6 +664,7 @@ fi
 # the preview's dimensions mechanically — it does NOT claim a human
 # read — sets the attestation, and pass 2 must print METADATA: PASS.
 # =====================================================================
+leg_start "leg 14: metadata gate"
 if [ $SCAFFOLD_OK -eq 1 ]; then
   MD_OK=1
   ( cd "$P" && ffmpeg -v error -y -f lavfi -i "testsrc2=size=1080x1920:duration=1" -frames:v 1 -q:v 3 renders/SelftestNative-cover.jpg ) >> "$LOG" 2>&1 || MD_OK=0
@@ -615,23 +713,200 @@ MDEOF
 fi
 
 # =====================================================================
+# Leg 15 — golden OBSERVED (CPU; P0 split, docs/GOLDEN.md §§3/7).
+# (a) The GEOMETRY golden is GATED: relational (cold frame N ≡
+# sequential frame N), carries no stored hash; a FAIL here fails
+# this leg. (b) The LOOK golden is RECORD-ONLY during a wave:
+# pack-verify reports each look entry as ARCHIVE (never run) or
+# OBSERVED with drift vs lastObservedMd5, and never fails on a look
+# entry — this leg journals the observed line exactly as reported
+# (including an ERROR observation, e.g. a Chrome-era record-only
+# project this renderer cannot render here: visible, non-gating).
+# =====================================================================
+leg_start "leg 15: golden OBSERVED (geometry gated; look record-only)"
+GEO_OUT="$("$PY" "$SKILL/template/tools/qa_visual.py" geometry-verify --pack "$SKILL/template/tools/qa-pack.json" 2>&1)"; GEO_RC=$?
+printf '%s\n' "$GEO_OUT" >> "$LOG"
+GEO_LINE="$(printf '%s\n' "$GEO_OUT" | grep '^GEOMETRY GOLDEN:' | head -n 1 || true)"
+if [ $GEO_RC -eq 0 ] && printf '%s\n' "$GEO_LINE" | grep -q '^GEOMETRY GOLDEN: PASS'; then
+  pass "leg 15a: $GEO_LINE (gated, relational — no stored hash)"
+else
+  fail_leg "leg 15a: geometry golden — ${GEO_LINE:-no GEOMETRY GOLDEN verdict line} (exit $GEO_RC; see $LOG) — remedy: fix the staging/state-layer regression it names; a red geometry golden is a stop, never a re-baseline item (docs/GOLDEN.md §3.1)"
+fi
+PACK_OUT="$("$PY" "$SKILL/template/tools/qa_visual.py" pack-verify --pack "$SKILL/template/tools/qa-pack.json" 2>&1)"; PACK_RC=$?
+printf '%s\n' "$PACK_OUT" >> "$LOG"
+PACK_LINE="$(printf '%s\n' "$PACK_OUT" | grep '^REGRESSION PACK:' | head -n 1 || true)"
+SPIKE_LINE="$(printf '%s\n' "$PACK_OUT" | grep 'spike-fox' | head -n 1 | cut -c1-220 || true)"
+if [ $PACK_RC -eq 0 ]; then
+  observed "leg 15b: look golden record-only — $PACK_LINE; record-only entry as reported: ${SPIKE_LINE:-none in pack} — observed/drift reported, NOT gated (docs/GOLDEN.md §3.3); the two chrome-sheet archive entries are never run"
+elif [ $GEO_RC -eq 0 ]; then
+  fail_leg "leg 15b: pack-verify failed (exit $PACK_RC; $PACK_LINE) while geometry-verify passed — pack/registry divergence; remedy: reconcile template/tools/qa-pack.json with docs/GOLDEN.md (the mirror rule, GOLDEN.md §7)"
+else
+  say "leg 15b: pack-verify also failed (exit $PACK_RC) — already failed at leg 15a above"
+fi
+
+# =====================================================================
+# Leg 16 — master-profile video leg through Gate V (CPU decode;
+# b2-18 S1/V1, P1a Seat 2). Gate V scans a MASTER-profile MP4 only
+# (never the leg-12 draft — a draft scan certifies a file nobody
+# ships). The leg RECORDS Gate V's quoted verdict line in the
+# journal. Disposition, stated plainly: the detector thresholds are
+# REF-PROVISIONAL (frozen b2-18 starting values, uncalibrated on
+# our films — calibration debt T-29-1), so a VIDEO QA: FAIL against
+# them is a journal fact, NOT folded into the selftest verdict; a
+# PASS is likewise recorded, not celebrated. What DOES fail/block
+# this leg: Gate V cannot run at all (exit 3 / timeout / missing
+# master = ENV-BLOCKED), or it exits without its verdict line
+# (exit code and verdict disagree = FAIL, the house rule).
+# planned.json is generated from the fixture project's staged data
+# into the throwaway work dir (never written into the project);
+# if generation is impossible the scan runs with exemptions
+# ABSENT — stricter, and the journal says so.
+# =====================================================================
+leg_start "leg 16: master-profile video leg (Gate V)"
+MASTER_MP4="${SELFTEST_MASTER_MP4:-$HOME/workspace/your_files/onoda-native-f021991.mp4}"
+VQ_TIMEOUT="${SELFTEST_VIDEO_QA_TIMEOUT:-900}"
+if [ ! -f "$MASTER_MP4" ]; then
+  blocked_leg "leg 16: master MP4 not found at $MASTER_MP4 — remedy: set SELFTEST_MASTER_MP4 to a delivered master-profile MP4 (Gate V scans masters only, never drafts)"
+else
+  VQ_ARGS=("$MASTER_MP4" --out "$WORK/video-qa-report.json")
+  VQ_PLAN_DESC="exemptions ABSENT — scan ran stricter (no planned.json)"
+  if [ -d "$FIXTURE_PROJECT" ]; then
+    if "$PY" "$SKILL/scripts/video_qa.py" --generate-planned "$FIXTURE_PROJECT" --planned-out "$WORK/planned-selftest.json" >> "$LOG" 2>&1; then
+      VQ_ARGS+=(--planned "$WORK/planned-selftest.json")
+      VQ_PLAN_DESC="exemptions: generated planned.json (from $FIXTURE_PROJECT staged data, written to the throwaway work dir)"
+    else
+      VQ_PLAN_DESC="exemptions ABSENT — planned.json generation failed (see $LOG); scan ran stricter"
+    fi
+  fi
+  VQ_OUT="$(timeout "$VQ_TIMEOUT" "$PY" "$SKILL/scripts/video_qa.py" "${VQ_ARGS[@]}" 2>&1)"; VQ_RC=$?
+  printf '%s\n' "$VQ_OUT" >> "$LOG"
+  VQ_VERDICT="$(printf '%s\n' "$VQ_OUT" | grep -x 'VIDEO QA: PASS\|VIDEO QA: FAIL' | head -n 1 || true)"
+  VQ_SCAN_LINE="$(printf '%s\n' "$VQ_OUT" | grep '^frames scanned:' | head -n 1 || true)"
+  VQ_DET_LINE="$(printf '%s\n' "$VQ_OUT" | grep '^detectors:' | head -n 1 || true)"
+  if [ $VQ_RC -eq 124 ]; then
+    blocked_leg "leg 16: Gate V scan timed out after ${VQ_TIMEOUT}s on $MASTER_MP4 — remedy: raise SELFTEST_VIDEO_QA_TIMEOUT or run on a faster machine; no verdict was produced"
+  elif [ -n "$VQ_VERDICT" ] && { [ $VQ_RC -eq 0 ] || [ $VQ_RC -eq 1 ]; }; then
+    observed "leg 16: Gate V master scan — quoted verdict: '$VQ_VERDICT' (exit $VQ_RC) on $MASTER_MP4; $VQ_SCAN_LINE; $VQ_DET_LINE; $VQ_PLAN_DESC. REF-PROVISIONAL thresholds are uncalibrated (T-29-1): this verdict is recorded as a journal fact and is NOT folded into the selftest verdict — a FAIL here is a measurement against frozen starting values, not a calibrated judgement on the film"
+  elif [ $VQ_RC -eq 3 ]; then
+    blocked_leg "leg 16: Gate V could not run (exit 3) on $MASTER_MP4 — remedy: fix the decode/environment problem it names in $LOG"
+  else
+    fail_leg "leg 16: Gate V exited $VQ_RC without a 'VIDEO QA:' verdict line (see $LOG) — exit code and verdict disagree"
+  fi
+fi
+
+# =====================================================================
+# Leg 17 — rotating examples smoke (CPU; b2-18 S1). ONE shipped
+# example per run under the E1 harness (Seat 1's examples_gate.py
+# --only), chosen by day-of-year rotation over the sorted example
+# list, so successive runs cover successive examples and the pick
+# is reproducible from the journal line. The full gate is leg 18;
+# this leg is the cheap per-run smoke. Its verdict folds into the
+# selftest verdict exactly as leg 18's does (p2-01 §6: exit 1 =
+# FAIL leg) — red-by-design until the examples are bridged
+# (coordinator ruling CD-1), and journaled either way.
+# =====================================================================
+leg_start "leg 17: rotating examples smoke"
+EX_TIMEOUT="${SELFTEST_EXAMPLES_TIMEOUT:-1200}"
+mapfile -t EX_LIST < <(ls "$SKILL/library/examples" 2>/dev/null | grep '^ex' | sort)
+if [ "${#EX_LIST[@]}" -eq 0 ]; then
+  fail_leg "leg 17: no examples found under $SKILL/library/examples — remedy: fix the shipped examples tree"
+else
+  EX_IDX=$(( 10#$(date +%j) % ${#EX_LIST[@]} ))
+  SMOKE_EX="${EX_LIST[$EX_IDX]}"
+  SMOKE_OUT="$(timeout "$EX_TIMEOUT" python3 "$SKILL/scripts/examples_gate.py" --only "$SMOKE_EX" 2>&1)"; SMOKE_RC=$?
+  printf '%s\n' "$SMOKE_OUT" >> "$LOG"
+  SMOKE_LINE="$(printf '%s\n' "$SMOKE_OUT" | grep '^EXAMPLES GATE:' | head -n 1 || true)"
+  SMOKE_DETAIL="$(printf '%s\n' "$SMOKE_OUT" | grep "^$SMOKE_EX:" | head -n 1 | cut -c1-220 || true)"
+  if [ $SMOKE_RC -eq 0 ] && printf '%s\n' "$SMOKE_LINE" | grep -q 'EXAMPLES GATE: PASS'; then
+    pass "leg 17: rotating smoke picked $SMOKE_EX (day-of-year $(date +%j) mod ${#EX_LIST[@]} = $EX_IDX) — $SMOKE_LINE"
+  elif [ $SMOKE_RC -eq 1 ] && [ -n "$SMOKE_LINE" ]; then
+    fail_leg "leg 17: rotating smoke picked $SMOKE_EX (day-of-year $(date +%j) mod ${#EX_LIST[@]} = $EX_IDX) — $SMOKE_LINE; $SMOKE_DETAIL — red-by-design until the examples are bridged (CD-1); remedy: bridge the examples (Seats 2/6, this phase) and fix the staging the gate names"
+  else
+    fail_leg "leg 17: examples_gate.py --only $SMOKE_EX exited $SMOKE_RC without an EXAMPLES GATE verdict line (tool error — last output line: $(printf '%s' "$SMOKE_OUT" | tail -n 1 | cut -c1-160)) — remedy: fix the gate tool; a gate that crashes is a FAIL, never a skip"
+  fi
+fi
+
+# =====================================================================
+# Leg 18 — examples gate, full (CPU; E1, P2 Seat 1). Wired exactly
+# per finding p2-01 §6 "For Seat 4": the command is
+#   python3 "$SKILL/scripts/examples_gate.py"
+# PASS line = `EXAMPLES GATE: PASS`; exit 1 = FAIL leg; exit 2 =
+# tool error (also a FAIL leg here — a gate that cannot run has
+# not passed). Red-by-design on the pre-bridging tree (CD-1): the
+# verdict is journaled truthfully whatever it is at run time.
+# =====================================================================
+leg_start "leg 18: examples gate (full, E1)"
+EG_OUT="$(timeout "$EX_TIMEOUT" python3 "$SKILL/scripts/examples_gate.py" 2>&1)"; EG_RC=$?
+printf '%s\n' "$EG_OUT" >> "$LOG"
+EG_LINE="$(printf '%s\n' "$EG_OUT" | grep '^EXAMPLES GATE:' | head -n 1 || true)"
+if [ $EG_RC -eq 0 ] && printf '%s\n' "$EG_LINE" | grep -q 'EXAMPLES GATE: PASS'; then
+  pass "leg 18: examples gate — $EG_LINE"
+elif [ $EG_RC -eq 1 ] && [ -n "$EG_LINE" ]; then
+  fail_leg "leg 18: examples gate — $EG_LINE (exit 1) — red-by-design until the examples are bridged (CD-1); per-example failure reasons are in $LOG; remedy: Seats 2/6 bridging + staging fixes, this phase"
+else
+  fail_leg "leg 18: examples_gate.py exited $EG_RC without an EXAMPLES GATE verdict line (tool error — last output line: $(printf '%s' "$EG_OUT" | tail -n 1 | cut -c1-160)) — remedy: fix the gate tool; a gate that crashes is a FAIL, never a skip"
+fi
+
+# =====================================================================
+# Leg 19 — D2 discovery regression matrix (CPU; P2 Seat 7 spec,
+# finding p2-07 §6). Wired exactly as specified:
+#   python3 "$SKILL/tests/d2-matrix/test_discovery_matrix.py"
+# Exit 0 = matrix green (unittest prints OK): identical catalog
+# header + top hit in skill-dir / fresh scaffold / unrelated cwd /
+# renamed skill; removed root exits 2 naming all tried paths. The
+# test scrubs its own env, builds under a tmp dir and cleans up.
+# =====================================================================
+leg_start "leg 19: D2 discovery regression matrix"
+D2_TIMEOUT="${SELFTEST_D2_TIMEOUT:-1200}"
+D2_OUT="$(timeout "$D2_TIMEOUT" python3 "$SKILL/tests/d2-matrix/test_discovery_matrix.py" 2>&1)"; D2_RC=$?
+printf '%s\n' "$D2_OUT" >> "$LOG"
+D2_RAN="$(printf '%s\n' "$D2_OUT" | grep '^Ran [0-9]' | head -n 1 || true)"
+if [ $D2_RC -eq 0 ] && printf '%s\n' "$D2_OUT" | grep -qx 'OK'; then
+  pass "leg 19: D2 discovery matrix — $D2_RAN, unittest OK (4 contexts identical header + top hit; removed root exits 2 naming tried paths)"
+else
+  fail_leg "leg 19: D2 discovery matrix exited $D2_RC without unittest OK (see $LOG) — remedy: fix the resolver/context divergence it names"
+fi
+
+# =====================================================================
+# Leg 20 — discovery probe corpus gate (CPU; P2 Seat 8 spec,
+# finding p2-08 §4). Wired exactly as specified:
+#   python3 "$SKILL/tests/discovery-probes/test_discovery_probes.py"
+# Exit 0 = corpus green (the gate prints its own
+# `DISCOVERY PROBES: n/n PASS` line — this leg quotes the line it
+# actually read rather than hard-coding the count, so a corpus
+# that grows by design does not turn this leg red); non-zero =
+# leg fail. No arguments, no network; ~21 s measured, allow ~60 s
+# under load (SELFTEST_PROBES_TIMEOUT, default 300).
+# =====================================================================
+leg_start "leg 20: discovery probe corpus gate"
+PROBES_TIMEOUT="${SELFTEST_PROBES_TIMEOUT:-300}"
+PROBES_OUT="$(timeout "$PROBES_TIMEOUT" python3 "$SKILL/tests/discovery-probes/test_discovery_probes.py" 2>&1)"; PROBES_RC=$?
+printf '%s\n' "$PROBES_OUT" >> "$LOG"
+PROBES_LINE="$(printf '%s\n' "$PROBES_OUT" | grep '^DISCOVERY PROBES:' | head -n 1 || true)"
+if [ $PROBES_RC -eq 0 ] && printf '%s\n' "$PROBES_LINE" | grep -q 'PASS'; then
+  pass "leg 20: discovery probe corpus — $PROBES_LINE (frozen corpus of storyteller needs + check cases against the shipped discover.py; count read from the gate's own verdict line)"
+else
+  fail_leg "leg 20: discovery probe corpus exited $PROBES_RC (verdict line: ${PROBES_LINE:-none}; see $LOG) — remedy: fix the discovery regression it names (a need whose expected ref fell out of the top 3, or a check case whose disclosed match set changed)"
+fi
+
+# =====================================================================
 # Verdict. FAIL beats ENV-BLOCKED beats PASS — a blocked run is
 # never reported as a pass, and a failed leg is never laundered
 # into an environment excuse.
 # =====================================================================
 if [ $FAIL -eq 1 ]; then
-  say "SELFTEST FAILED (see SELFTEST FAIL lines above; log kept at $LOG)"
+  say "RUN VERDICT: SELFTEST FAILED (see SELFTEST FAIL lines above; log kept at $LOG; journal: $JOURNAL run $RUN_ID)"
   exit 1
 fi
 if [ $BLOCKED -eq 1 ]; then
-  say "SELFTEST ENV-BLOCKED (all CPU legs that could run passed; at least one leg rendered no verdict in this environment — see ENV-BLOCKED lines above; log kept at $LOG)"
+  say "RUN VERDICT: SELFTEST ENV-BLOCKED (all CPU legs that could run passed; at least one leg rendered no verdict in this environment — see ENV-BLOCKED lines above; log kept at $LOG; journal: $JOURNAL run $RUN_ID)"
   exit 3
 fi
 if [ $CPU_ONLY -eq 1 ]; then
-  say "SELFTEST PASSED (CPU legs; render legs skipped by --cpu-only) · project kept at: $P (log: $LOG)"
+  say "RUN VERDICT: SELFTEST PASSED (CPU legs; render legs skipped by --cpu-only) · project kept at: $P (log: $LOG; journal: $JOURNAL run $RUN_ID)"
   KEEP=1
   exit 0
 fi
-say "SELFTEST PASSED · sheet: $P/review/all.jpg · castsheet: $P/review/cast/castsheet.jpg · clip: $P/renders/selftest.mp4 · mix: $P/data/mix.wav"
+say "RUN VERDICT: SELFTEST PASSED · sheet: $P/review/all.jpg · castsheet: $P/review/cast/castsheet.jpg · clip: $P/renders/selftest.mp4 · mix: $P/data/mix.wav · journal: $JOURNAL run $RUN_ID"
 KEEP=1
 exit 0

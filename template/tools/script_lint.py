@@ -7,35 +7,89 @@
 Reads <project>/script.json (required) and, when BOTH exist, <project>/data/words.json +
 data/lines.json (full mode, exact timings). Otherwise script mode: timings are estimated
 internally with estimate.py's letter-weight model at the per-voice rate of the shared
-VOICE_WPS table (identical numbers to scripts/estimate.py §4.2 — cross-referenced copy,
-no shared module, so both tools stay standalone-copyable). Timing-dependent results are
-suffixed (EST) in script mode. The tool only reads; it never writes to the project.
+VOICE_WPS table (canonical home: scripts/voice_rates.json — v7 P0 D3-contract S3; the
+copy below is the standalone fallback, guarded by scripts/check_voice_rates.py).
+Timing-dependent results are suffixed (EST) in script mode. The tool only reads; it
+never writes to the project.
+
+MODES (v7 P0 D3-contract, b2-15 S1/S2 — a FAIL rests on measured evidence):
+  full mode   = BOTH data files exist AND neither is estimate-grade (no
+                "estimated": true flag in lines.json, nor in an object-form
+                words.json). The duration verdict is DUR-TARGET on the measured
+                take ALONE; the model estimate is reported as a WORDS-MODEL
+                comparison line (with the model error %) and can NEVER FAIL.
+  script mode = no data files, or the data files are estimate-grade (the flag
+                above — e.g. estimate.py was run after voice.py). The estimate
+                is the only evidence that exists, so WORDS-TARGET keeps its
+                FAIL authority, results are suffixed (EST), and no duration is
+                ever claimed as an "actual".
 
 Exit codes: 0 = no FAILs (WARNs allowed) · 1 = at least one FAIL · 2 = input error.
 Python 3.10+, standard library only.
 """
-import argparse, json, re, sys
+import argparse, json, os, re, sys
 from pathlib import Path
 
-# --- shared per-voice rate table: words/sec AT SPEED 1.0 (D3 §4.2; identical numbers
-# --- must live in scripts/estimate.py — keep the two copies in sync by hand).
+# --- shared per-voice rate table: words/sec AT SPEED 1.0 (D3 §4.2).
+# --- CANONICAL HOME (v7 P0 D3-contract, b2-15 S3): scripts/voice_rates.json —
+# --- the loader below reads it when reachable. These literals are the
+# --- standalone fallback (this tool is copied into projects without the skill
+# --- tree); scripts/check_voice_rates.py FAILs on any divergence.
 VOICE_WPS = {
-    'am_michael': 2.67, 'am_puck': 2.75, 'am_fenrir': 2.60, 'am_onyx': 2.55,
+    'am_michael': 2.723, 'am_puck': 2.75, 'am_fenrir': 2.60, 'am_onyx': 2.55,
     'af_heart': 2.60, 'af_bella': 2.70, 'af_nicole': 2.55,
-    'bm_george': 2.30, 'bm_fable': 2.35, 'bf_emma': 2.40,
+    'bm_george': 2.738, 'bm_fable': 2.35, 'bf_emma': 2.40,
 }
 VOICE_WPS_FAMILY = {'am_': 2.67, 'af_': 2.60, 'bm_': 2.32, 'bf_': 2.40}
-# Reference word weight for the estimator below — must match scripts/estimate.py's
-# REF_W (v5 calibration, Phase 3 seat 3B: (letters + 2.5) of an average word over the
-# six delivered scripts, pooled mean 7.05). Speech seconds = Σ(len + 2.5) / (wps ×
-# speed × REF_W), with NO per-punctuation pause charges (the measured rate already
-# contains them; charging again was the old model's systematic over-read).
-REF_W = 7.05
+VOICE_WPS_UNKNOWN = 2.60
+# Reference word weight + shape constants for the estimator below — canonical
+# home as above. v7 P3 D3 refit (b2-15 M1 + L1; scripts/calibrate_d3.py):
+# the model prices the SPOKEN stream (digit tokens expanded to number words
+# before weighing, via spoken_stream below — the routine this file already
+# carried). Speech seconds = Σ(len + WORD_OVERHEAD) × factor / (wps × speed ×
+# REF_W), factor = DIGIT_REGISTER_FACTOR for a sentence group containing a
+# digit token else 1.0; REF_W = pooled mean spoken (len + WORD_OVERHEAD) over
+# the calibration corpus (8 projects / 94 sentence groups / 1,137 written
+# words). NO per-punctuation pause charges (the measured rate already
+# contains them; charging again was the pre-v5 systematic over-read).
+WORD_OVERHEAD = 0.9
+DIGIT_REGISTER_FACTOR = 1.15
+REF_W = 5.466
+
+def _canonical_rates():
+    """scripts/voice_rates.json, when reachable from this file (skill tree or
+    $TALL_TALE_SKILL/$SKILL root); None when running as a standalone copy."""
+    here = Path(__file__).resolve()
+    cands = []
+    env = os.environ.get('TALL_TALE_SKILL') or os.environ.get('SKILL')
+    if env:
+        cands.append(Path(env) / 'scripts' / 'voice_rates.json')
+    cands.append(here.parent / 'voice_rates.json')
+    try:
+        cands.append(here.parents[2] / 'scripts' / 'voice_rates.json')
+    except IndexError:
+        pass
+    for c in cands:
+        try:
+            if c.is_file():
+                return json.loads(c.read_text())
+        except Exception:
+            continue
+    return None
+
+_RATES = _canonical_rates()
+if _RATES:
+    VOICE_WPS = {k: float(v) for k, v in _RATES['voice_wps'].items()}
+    VOICE_WPS_FAMILY = {k: float(v) for k, v in _RATES['voice_wps_family'].items()}
+    VOICE_WPS_UNKNOWN = float(_RATES['voice_wps_unknown'])
+    REF_W = float(_RATES['ref_w'])
+    if 'word_overhead' in _RATES: WORD_OVERHEAD = float(_RATES['word_overhead'])
+    if 'digit_register_factor' in _RATES: DIGIT_REGISTER_FACTOR = float(_RATES['digit_register_factor'])
 
 def wps_for(voice):
     if voice in VOICE_WPS:
         return VOICE_WPS[voice]
-    return VOICE_WPS_FAMILY.get((voice or '')[:3], 2.60)
+    return VOICE_WPS_FAMILY.get((voice or '')[:3], VOICE_WPS_UNKNOWN)
 
 # --- vocabularies (D3 §2.3 / §2.5, concrete) ---
 UNITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
@@ -71,8 +125,10 @@ CODES = [
     ('CLOSE-PAIR',   'FAIL', 'two consecutive closing lines (the line before the punchline stays open)'),
     ('REHOOK-GAP',   'FAIL/WARN', 'an open (re-hook) line at least every 15 s (WARN at 13-15 s)'),
     ('LOOP-WORDS',   'FAIL/WARN', 'final line loops: 2-3 shared content words with line 1, or a seeded callback word'),
-    ('WORDS-TARGET', 'FAIL', 'estimated duration within target ± max(10%, 3 s)'),
-    ('DUR-TARGET',   'FAIL', 'actual (full-mode) duration within the same band'),
+    ('TIMING-EST',   'INFO', 'data files are estimate-grade ("estimated" flag) — judged in script mode; no "actual" claimed'),
+    ('WORDS-TARGET', 'FAIL', 'script mode only: estimated duration within target ± max(10%, 3 s) — in full mode the estimate is a comparison (WORDS-MODEL), never a FAIL'),
+    ('WORDS-MODEL',  'INFO', 'full mode: model estimate vs measured actual, with model error % — comparison only, never a FAIL'),
+    ('DUR-TARGET',   'FAIL', 'actual (full-mode) duration within the same band — the sole duration verdict in full mode'),
     ('WORDS-BAND',   'WARN', 'no target declared and estimate outside the 40-60 s band'),
     ('LINE-LONG',    'WARN', 'a line over 5.5 s, or median line over 3.5 s (cadence risk)'),
     ('SRC-MISSING',  'FAIL', 'script.json needs a non-empty "sources" list (hard law 4)'),
@@ -81,6 +137,7 @@ CODES = [
     ('CAPS-TYPE',    'FAIL', '"caps" must be a pipe-joined string, never an array/number'),
     ('CAPS-CHUNK',   'FAIL/WARN', 'no chunk over 3 words (4-word proper-name chunk = WARN)'),
     ('CAPS-MISMATCH', 'FAIL', 'caps words must equal the line text words (digit <-> number-word allowed)'),
+    ('CAPS-ANCHOR',  'FAIL', 'every chunk\'s first word anchors under the engine rule (captions.ts sequential first-word search on the line\'s spoken stream) — the ONE anchoring truth, simulated by this lint; digit-led chunks FAIL when the spoken token is the number word (the CAPS-MISMATCH digit equivalence does not anchor)'),
     ('CAPS-POP',     'FAIL/WARN', 'one-word chunks outside line 1 / final line: FAIL over 25%, WARN over 15%'),
     ('TONE-MUSIC',   'FAIL', 'music must match the declared tone (the silent wrong-tone kill-switch)'),
     ('TONE-VOICE',   'WARN', 'voice outside the tone table row for the declared/inferred tone'),
@@ -149,6 +206,28 @@ def spoken_stream(text):
             out.append(re.sub(r"[^a-z0-9']", '', t))
     return [w for w in out if w]
 
+def token_spoken_weight(tok):
+    """(len + WORD_OVERHEAD) summed over the spoken words of ONE written token
+    (a digit token weighs as its whole number phrase; an unspoken token such
+    as a standalone em dash weighs 0). Same helper as scripts/estimate.py."""
+    return sum(len(w) + WORD_OVERHEAD for w in spoken_stream(tok))
+
+def sentence_digit_flags(S):
+    """Per line index: True when the line's sentence group (voice.py grouping,
+    via sentence_closing) contains a digit token — the L1 register term
+    applies to the whole group. Same helper as scripts/estimate.py."""
+    flags = [False] * len(S['lines'])
+    group = []
+    def flush():
+        has = any(any(ch.isdigit() for ch in tok)
+                  for i in group for tok in S['lines'][i]['text'].split())
+        for i in group: flags[i] = has
+    for i, ln in enumerate(S['lines']):
+        group.append(i)
+        if sentence_closing(ln, i == len(S['lines']) - 1):
+            flush(); group = []
+    return flags
+
 def strip_trailing(text):
     s = text.strip()
     while s and s[-1] in '"\')]}”’':
@@ -180,23 +259,27 @@ def sentence_closing(ln, is_last):
 
 # ---------------------------------------------------------------- timing model
 def estimate_timeline(S):
-    """estimate.py's calibrated letter-weight model (v5, Phase 3 seat 3B): a line's
-    speech seconds = Σ(len + 2.5) / (wps × speed × REF_W), word durations pro-rata
-    by weight, NO pause charges, per-sentence gap rule. Kept in lock-step with
-    scripts/estimate.py — same formula, same constants."""
+    """estimate.py's spoken-form model (v7 P3 D3 refit, b2-15 M1 + L1): a line's
+    speech seconds = Σ(len + WORD_OVERHEAD) over its SPOKEN words × the L1
+    register factor of its sentence group / (wps × speed × REF_W), word
+    durations pro-rata by spoken weight, NO pause charges, per-sentence gap
+    rule. Kept in lock-step with scripts/estimate.py — same formula, same
+    constants (guarded by scripts/check_voice_rates.py)."""
     speed = float(S.get('speed', 1.0))
     wps = wps_for(S.get('voice'))
     t = float(S.get('lead', 0.4))
     lines, words = [], []
     n = len(S['lines'])
+    digit_flags = sentence_digit_flags(S)
     for i, ln in enumerate(S['lines']):
         toks = ln['text'].split()
-        letters = [len(re.sub(r'[^A-Za-z0-9]', '', w)) or 1 for w in toks]
-        base = sum(l + 2.5 for l in letters) / (wps * speed * REF_W)
-        unit = base / sum(l + 2.5 for l in letters) if toks else 0.0
+        weights = [token_spoken_weight(w) for w in toks]
+        factor = DIGIT_REGISTER_FACTOR if digit_flags[i] else 1.0
+        base = sum(weights) * factor / (wps * speed * REF_W)
+        unit = base / sum(weights) if sum(weights) else 0.0
         start = t
-        for j, (w, l) in enumerate(zip(toks, letters)):
-            d = (l + 2.5) * unit
+        for w, wt in zip(toks, weights):
+            d = wt * unit
             words.append({'w': w, 'line': i, 's': t, 'e': t + d * 0.92})
             t += d
             # NO per-punctuation pause charges — see REF_W note above.
@@ -206,16 +289,16 @@ def estimate_timeline(S):
     return lines, words
 
 def expected_seconds(S):
-    weight = sum(sum((len(re.sub(r'[^A-Za-z0-9]', '', w)) or 1) + 2.5
-                     for w in ln['text'].split())
-                 for ln in S['lines'])
-    eff = wps_for(S.get('voice')) * float(S.get('speed', 1.0)) * REF_W
-    gaps = sum(float(ln.get('gap', S.get('gap', 0.30)))
-               for i, ln in enumerate(S['lines']) if sentence_closing(ln, i == len(S['lines']) - 1))
-    return weight / eff + gaps + float(S.get('lead', 0.4)) + float(S.get('outro', 0.9))
+    # Derived from estimate_timeline so the total can never drift from the
+    # per-line model (the register factor is sentence-group level, so a flat
+    # whole-script weight no longer suffices).
+    lines, _ = estimate_timeline(S)
+    return float(lines[-1]['end']) + float(S.get('outro', 0.9)) if lines else \
+        float(S.get('lead', 0.4)) + float(S.get('outro', 0.9))
 
 # ---------------------------------------------------------------- main lint
-def run_lint(S, mode, tl_lines, tl_words, actual_dur, target_override, lenient_caps):
+def run_lint(S, mode, tl_lines, tl_words, actual_dur, target_override, lenient_caps,
+             data_estimated=False):
     R = []  # result dicts: code, level, line (1-based|None), msg
     def add(code, level, line, msg):
         R.append({'code': code, 'level': level, 'line': line, 'msg': msg})
@@ -378,12 +461,34 @@ def run_lint(S, mode, tl_lines, tl_words, actual_dur, target_override, lenient_c
             '(serious tone: WARN only — the flip matters more than the words)')
 
     # ---- DURATION ----
+    # Contract (v7 P0 D3-contract, b2-15 S1/S2): a FAIL rests on measured
+    # evidence. FULL mode (measured, non-estimated data): the verdict is
+    # DUR-TARGET on the measured take ALONE — WORDS-TARGET never FAILs; the
+    # model estimate is printed as a WORDS-MODEL comparison with its error %.
+    # SCRIPT mode (no data, or estimate-grade data per the `estimated` flag):
+    # the estimate is the only evidence that exists, so WORDS-TARGET keeps
+    # FAIL authority there. (Pre-fix, full mode FAILed on abs(expected −
+    # target) with `expected` always the model — Finn's on-target 58.37 s
+    # take FAILed against its own 70.7 s estimate. tests/d3-contract guards it.)
     expected = expected_seconds(S)
     target = target_override if target_override is not None else S.get('target')
+    if data_estimated:
+        add('TIMING-EST', 'INFO', None,
+            'data/lines.json + data/words.json are estimate-grade '
+            '("estimated": true — estimate.py output, not a voice take) — '
+            'judged in script mode and no duration is claimed as actual; '
+            'run voice.py + words.py for measured timings')
+    if mode == 'full' and actual_dur is not None:
+        err_pct = (expected - actual_dur) / actual_dur * 100.0 if actual_dur else 0.0
+        add('WORDS-MODEL', 'INFO', None,
+            f'model estimate {expected:.1f} s (EST) vs measured actual '
+            f'{actual_dur:.2f} s — model error {err_pct:+.1f}% '
+            '(comparison only: in full mode the duration verdict is DUR-TARGET '
+            'on the measured take; an on-target take cannot FAIL on the estimate)')
     if target is not None:
         target = float(target)
         tol = max(0.10 * target, 3.0)
-        if abs(expected - target) > tol:
+        if mode != 'full' and abs(expected - target) > tol:
             eff = wps_for(S.get('voice')) * float(S.get('speed', 1.0))
             dw = int(round((target - expected) * eff))
             add('WORDS-TARGET', 'FAIL', None,
@@ -471,6 +576,53 @@ def run_lint(S, mode, tl_lines, tl_words, actual_dur, target_override, lenient_c
                     f'line {i + 1}: caps diverge from text at word {k + 1} '
                     f'(caps "{a}" vs text "{b}") — captions.ts anchors each chunk by '
                     'its first word and silently misanchors on divergence')
+    # ---- CAPS-ANCHOR (v7 P2, b2-15 S5): the ONE anchoring truth ----
+    # captions.ts buildCaptions anchors each authored chunk by its FIRST
+    # word: chunk 0 sits at word 0; chunk j>0 sits at the first word AFTER
+    # the previous chunk's anchor whose norm() equals the chunk's first
+    # word (norm: lowercase, keep only [a-z0-9']). A miss is SILENT in the
+    # engine — it falls back to one word after the previous anchor and the
+    # chunk displays a word late. This check simulates that search exactly,
+    # on the line's spoken stream = its text tokens (words.py writes
+    # words.json with the SCRIPT's spelling — "The words keep the SCRIPT's
+    # spelling with the times Whisper heard" — so the text stream IS the
+    # stream the engine searches, in script mode and full mode alike).
+    # The digit<->number-word equivalence CAPS-MISMATCH allows does NOT
+    # apply here: the engine has no such equivalence, so a chunk opening
+    # "48" cannot anchor to the spoken token "forty-eight". (A chunk
+    # opening on a digit DOES anchor when the line's own text writes the
+    # digit — the stream is the line's, not a blanket ban.) Every other
+    # statement of this rule (the captions.ts header, library/captions.md
+    # §1) is a summary pointing here; this simulation is the contract.
+    chunks_by_line = {}
+    for i, c in all_chunks:
+        chunks_by_line.setdefault(i, []).append(c)
+    for i, chunks in chunks_by_line.items():
+        ws = [norm(w) for w in texts[i].split()]
+        if not ws:
+            continue
+        frm = 0  # engine: chunk 0 is forced to word 0 — it cannot miss
+        for j, c in enumerate(chunks):
+            if j == 0:
+                continue
+            ctoks = c.split()
+            if not ctoks:
+                continue
+            first = norm(ctoks[0])
+            hit = next((k for k in range(frm + 1, len(ws)) if ws[k] == first), None)
+            if hit is None:
+                add('CAPS-ANCHOR', 'FAIL', i + 1,
+                    f'line {i + 1} chunk "{c}": first word "{ctoks[0]}" cannot anchor '
+                    f'— no spoken word after word {frm + 1} of the line normalises to '
+                    f'"{first}" under the engine rule (captions.ts searches the spoken '
+                    'stream exactly; the digit<->number-word equivalence is '
+                    'CAPS-MISMATCH-only). The engine would silently fall back to one '
+                    'word after the previous chunk, displaying this chunk a word late '
+                    '— re-chunk so the chunk opens on a spoken word (digits ride '
+                    'mid-chunk, or the chunk opens on the number word itself)')
+                frm = min(len(ws) - 1, frm + 1)  # the engine's fallback position
+            else:
+                frm = hit
     if all_chunks:
         one_out = sum(1 for i, c in all_chunks
                       if len(c.split()) == 1 and (i + 1) not in (1, n))
@@ -551,21 +703,39 @@ def main(argv=None):
             except Exception as e:
                 print(f'ERROR: {path} present but malformed: {e}', file=sys.stderr)
                 return 2
+    data_estimated = False
     if 'words' in parsed and 'lines' in parsed:
-        try:
-            tl_words = parsed['words']
-            tl_lines = parsed['lines']['lines']
-            actual = float(parsed['lines']['duration'])
-            if len(tl_lines) != len(S['lines']):
-                raise ValueError('lines.json line count != script.json')
-            mode = 'full'
-        except Exception as e:
-            print(f'ERROR: data/words.json + data/lines.json unusable: {e}', file=sys.stderr)
-            return 2
+        # S2: honour the `estimated` flag in BOTH data files. estimate.py
+        # writes the flag into lines.json (its words.json is a bare list by
+        # renderer contract — see scripts/estimate.py); an object-form
+        # words.json carrying the flag is honoured too. EITHER file flagged
+        # taints the pair: the project stays in script mode, the estimate is
+        # never reported as an "actual", and DUR-TARGET cannot judge the
+        # model against itself. (Pre-fix the flag was never read, so running
+        # estimate.py after voice.py silently demoted a measured project.)
+        raw_lines, raw_words = parsed['lines'], parsed['words']
+        lines_est = isinstance(raw_lines, dict) and raw_lines.get('estimated') is True
+        words_est = isinstance(raw_words, dict) and raw_words.get('estimated') is True
+        data_estimated = lines_est or words_est
+        if not data_estimated:
+            try:
+                tl_words = raw_words.get('words') if isinstance(raw_words, dict) \
+                    else raw_words
+                if tl_words is None:
+                    raise ValueError('words.json object form has no "words" list')
+                tl_lines = raw_lines['lines']
+                actual = float(raw_lines['duration'])
+                if len(tl_lines) != len(S['lines']):
+                    raise ValueError('lines.json line count != script.json')
+                mode = 'full'
+            except Exception as e:
+                print(f'ERROR: data/words.json + data/lines.json unusable: {e}', file=sys.stderr)
+                return 2
     if mode == 'script':
         tl_lines, tl_words = estimate_timeline(S)
     try:
-        R, meta = run_lint(S, mode, tl_lines, tl_words, actual, a.target, a.lenient_caps)
+        R, meta = run_lint(S, mode, tl_lines, tl_words, actual, a.target, a.lenient_caps,
+                           data_estimated=data_estimated)
     except (KeyError, TypeError, ValueError) as e:
         print(f'ERROR: script.json shape not understood: {e!r}', file=sys.stderr)
         return 2
@@ -592,12 +762,18 @@ def main(argv=None):
         for r in shown:
             loc = f' line {r["line"]}' if r['line'] else ''
             print(f'{r["level"]} {r["code"]}{loc}: {r["msg"]}')
+        # the estimate is labelled as an estimate in BOTH modes (b2-15 S1c —
+        # pre-fix the full-mode summary printed a bare "est." beside a FAIL
+        # whose "expected" was the model, undisclosed)
         summ = f'SCRIPT LINT: {fails} FAIL, {warns} WARN · mode {mode} · ' \
-               f'est. {meta["expected"]:.1f} s'
+               f'model est. {meta["expected"]:.1f} s'
         if meta['target'] is not None:
             summ += f' / target {meta["target"]:g} s'
         if mode == 'full' and meta['actual'] is not None:
             summ += f' · actual {meta["actual"]:.2f} s'
+            if meta['actual']:
+                summ += f' · model error ' \
+                        f'{(meta["expected"] - meta["actual"]) / meta["actual"] * 100:+.1f}%'
         summ += f' · verdict {verdict}'
         print(summ)
     if a.warn_only:

@@ -27,6 +27,13 @@ DST="$PARENT/$NAME"
 [ -e "$DST" ] && { echo "$DST already exists: pick another name" >&2; exit 2; }
 mkdir -p "$PARENT"; cp -R "$SRC" "$DST"; mkdir -p "$DST/renders" "$DST/review"
 
+# Skill-root stamp (v7 P0, D2-core): record the resolved skill root in the
+# project so the project's own tool copies (tools/discover.py et al.) can
+# find the catalog through the shared resolver (template/tools/skill_root.py,
+# step 5) even if the project is later moved or the skill tree renamed.
+# $SKILL above is already the resolved absolute skill root.
+mkdir -p "$DST/.tall-tale"; printf '%s\n' "$SKILL" > "$DST/.tall-tale/skill-root"
+
 # Quarantine enforcement: the legacy browser capture files and the browser
 # pages that only existed to be served to one must never reach a fresh
 # project, even if the template copy on disk predates their removal.

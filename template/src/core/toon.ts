@@ -35,8 +35,7 @@
 //          legs: 'stand'|'walk'|'run'|'sit'|'jump', phase (walk cycle, radians), lean°, bob (px), squash,
 //          holdL / holdR: (g, x, y, angle) => draws a prop in that hand,  flip (mirror left/right) }
 import * as THREE from 'three';
-import type { LibraryItemMeta } from './library';
-import { DEFAULT_RIG, DEFAULT_RIG_GEOMETRY as GEO } from './rig';
+import { DEFAULT_RIG, DEFAULT_RIG_GEOMETRY as GEO, type RigDef } from './rig';
 import { squashStretchFactors } from './mechanics';
 
 export const INK = '#1F1C33';
@@ -83,12 +82,227 @@ export interface ToonLook {
   tail?: boolean; tailCol?: string;
   /** per-segment tail lengths (stage units); default the spike's [54, 50, 44] pattern (extended −6/segment) */
   tailLens?: number[];
-  /** a side wing drawn over the body, under the arms (the bird), rotating on state wingA */
+  /** a segmented wing chain (v7 P3 wing channel): the near wing drawn over
+   *  the body, under the arms; the far wing behind the body in shade tone.
+   *  Segment angles come from state wingSegs (secondary.ts wingPose /
+   *  wingChain), lengths from wingLens. */
   wing?: boolean;
+  /** wing fill colour; default the body colour (characters.ts derives it from the wing appendage's palette) */
+  wingCol?: string;
+  /** per-segment wing lengths (stage units); default the BIRD_RIG pattern [58, 46, 34, …] (−12/segment, floor 24) */
+  wingLens?: number[];
   /** hair strands on the head, swayed per-strand by state hairSegs (Agent 14's channel) */
   hair?: boolean;
   /** a scarf streamer flowing from the neck, waved per-segment by state scarfSegs (pair with neck: 'scarf' for the wrap) */
   scarf?: boolean; scarfCol?: string;
+  // ── v7 P3 (Seat 2): head contour + per-part outline widths — ONE change.
+  //    headContour ABSENT = today's exact ellipse() head path, byte-identical
+  //    (proven by op-stream A/B in tests/29). Present = a bounded seeded
+  //    superellipse contour (HeadContour below) stroked with the thick–thin
+  //    ink ring; the body bean takes the ring in the same change. Seed +
+  //    params are IDENTITY: cast.ts lookSignature signs the resolved
+  //    contour, and characters.ts validates it, in this same change. ──
+  /** bounded seeded head contour (superellipse bean); absent = plain ellipse */
+  headContour?: HeadContour;
+  /** per-part outline-width overrides over OUTLINE_WIDTHS; the limb entry
+   *  is hard-capped in the painter (R6: limbs are strokes, not tubes) */
+  outline?: PartialOutlineWidths;
+}
+
+// ---------- head contour + ink ring (v7 P3, Seat 2; ROADMAP §4.8 + R1/R6) ----------
+// Adapted — bounded — from the reference skill's blobPts/headBlob (b2-13 §1):
+// a superellipse with separate crown/jaw exponents, egg chin taper, one-side
+// bulge, small rotation and seeded harmonic noise. The reference medians sit
+// INSIDE the envelope below; the envelope itself is charter law, because an
+// unbounded version sculpts a cartoon head and breaks the stickman read.
+//
+// R1 JOINT DEVIATION BUDGET: per-parameter clamps alone do NOT satisfy R1 —
+// the corner where every parameter sits at its limit compounds. So validation
+// ALSO computes one scalar metric, headContourDeviation (the max radial
+// distance from today's ellipse, in units of head radius, over 360 samples),
+// and rejects any contour whose metric exceeds HEAD_DEVIATION_BUDGET. The
+// envelope was calibrated so the worst corner measures inside the budget:
+// corner enumeration (every parameter at a limit, both egg signs, seeds
+// 0..99, n = 6,400) → max D = 0.1577 ≤ 0.16 (tests/29 re-runs the census).
+export interface HeadContour {
+  /** identity seed (integer ≥ 0): drives the noise phases; same seed + params = same head, forever */
+  seed: number;
+  /** crown superellipse exponent (2 = ellipse); envelope [1.80, 2.20] */
+  nTop?: number;
+  /** jaw superellipse exponent (2 = ellipse); envelope [1.80, 2.30] */
+  nBot?: number;
+  /** chin taper: X *= 1 + egg·Y (negative = narrower chin); envelope [−0.10, +0.10] */
+  egg?: number;
+  /** one-side bulge: X *= 1 + asym·sign(X); envelope [−0.06, +0.06] */
+  asym?: number;
+  /** whole-contour rotation, degrees; envelope [−4, +4] */
+  rot?: number;
+  /** seeded harmonic wobble amplitude; envelope [0, 0.008] */
+  noise?: number;
+  /** height/width ratio of the contour (today's ellipse is 0.97); envelope [0.93, 1.00] */
+  hw?: number;
+}
+export interface ResolvedHeadContour { seed: number; nTop: number; nBot: number; egg: number; asym: number; rot: number; noise: number; hw: number }
+export const HEAD_CONTOUR_ENVELOPE = {
+  nTop: [1.80, 2.20], nBot: [1.80, 2.30], egg: [-0.10, 0.10], asym: [-0.06, 0.06],
+  rot: [-4, 4], noise: [0, 0.008], hw: [0.93, 1.00],
+} as const;
+/** R1 budget: max radial deviation from the plain ellipse, in head radii */
+export const HEAD_DEVIATION_BUDGET = 0.16;
+/** crowd sub-envelope (R1): strictly tighter than the lead envelope on every axis */
+export const CROWD_CONTOUR_ENVELOPE = {
+  nTop: [1.88, 2.12], nBot: [1.88, 2.18], egg: [-0.05, 0.05], asym: [-0.03, 0.03],
+  rot: [-2, 2], noise: [0, 0.004], hw: [0.95, 0.99],
+} as const;
+/** the 7-shape crowd seed cycle (R1 rationing): crowdLook(i) draws shape i mod 7.
+ *  Every shape sits inside CROWD_CONTOUR_ENVELOPE; measured deviations ≤ 0.08
+ *  (half the lead budget) are asserted in tests/29. */
+export const CROWD_HEAD_CONTOURS: readonly ResolvedHeadContour[] = [
+  { seed: 101, nTop: 2.00, nBot: 2.00, egg: 0, asym: 0, rot: 0, noise: 0.002, hw: 0.97 },
+  { seed: 102, nTop: 1.92, nBot: 2.10, egg: -0.04, asym: 0.02, rot: 1, noise: 0.003, hw: 0.96 },
+  { seed: 103, nTop: 2.08, nBot: 1.94, egg: 0.03, asym: -0.02, rot: -1.5, noise: 0.002, hw: 0.98 },
+  { seed: 104, nTop: 1.95, nBot: 2.15, egg: -0.05, asym: 0.03, rot: 0.5, noise: 0.004, hw: 0.95 },
+  { seed: 105, nTop: 2.12, nBot: 2.05, egg: 0.05, asym: -0.03, rot: 2, noise: 0.003, hw: 0.99 },
+  { seed: 106, nTop: 1.88, nBot: 1.90, egg: -0.02, asym: 0.01, rot: -2, noise: 0.002, hw: 0.96 },
+  { seed: 107, nTop: 2.05, nBot: 2.18, egg: 0.01, asym: -0.01, rot: 1.5, noise: 0.004, hw: 0.97 },
+];
+export function resolveHeadContour(c: HeadContour): ResolvedHeadContour {
+  return {
+    seed: c.seed, nTop: c.nTop ?? 2, nBot: c.nBot ?? 2, egg: c.egg ?? 0,
+    asym: c.asym ?? 0, rot: c.rot ?? 0, noise: c.noise ?? 0, hw: c.hw ?? 0.97,
+  };
+}
+/** unit contour points (centre 0, radius 1, y down — crown is −y), clockwise from +x */
+function contourUnitPoints(c: ResolvedHeadContour, n: number): Array<[number, number]> {
+  const ph = [0, 1, 2].map((k) => rnd(c.seed * 131 + 17 + k * 7) * Math.PI * 2);
+  const cr = Math.cos(c.rot * R2D), sr = Math.sin(c.rot * R2D);
+  const pts: Array<[number, number]> = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2, co = Math.cos(t), si = Math.sin(t);
+    const e = 2 / (si < 0 ? c.nTop : c.nBot);
+    let X = Math.sign(co) * Math.abs(co) ** e;
+    const Y = Math.sign(si) * Math.abs(si) ** e;
+    X *= (1 + c.egg * Y) * (1 + c.asym * Math.sign(X));
+    const r = 1 + c.noise * (Math.cos(2 * t + ph[0]) + 0.7 * Math.cos(3 * t + ph[1]) + 0.5 * Math.cos(4 * t + ph[2]));
+    const x = X * r, y = c.hw * Y * r;
+    pts.push([x * cr - y * sr, x * sr + y * cr]);
+  }
+  return pts;
+}
+/** stage-space contour points for a head centred (hx, hy) with radius rp */
+export function headContourPoints(c: ResolvedHeadContour, hx: number, hy: number, rp: number, n = 72): Array<[number, number]> {
+  return contourUnitPoints(c, n).map(([x, y]) => [hx + x * rp, hy + y * rp]);
+}
+/** R1's single scalar: max radial deviation from today's ellipse (radii 1 × 0.97), in head radii */
+export function headContourDeviation(c: ResolvedHeadContour): number {
+  let d = 0;
+  for (const [x, y] of contourUnitPoints(c, 360)) {
+    const phi = Math.atan2(y, x);
+    const re = 1 / Math.sqrt(Math.cos(phi) ** 2 + (Math.sin(phi) / 0.97) ** 2);
+    d = Math.max(d, Math.abs(Math.hypot(x, y) - re));
+  }
+  return d;
+}
+/** validation for a headContour value: shape, per-parameter clamps, AND the R1 joint budget */
+export function validateHeadContour(c: unknown): string[] {
+  const p: string[] = [];
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return ['headContour must be an object { seed, nTop?, nBot?, egg?, asym?, rot?, noise?, hw? }'];
+  const o = c as Record<string, unknown>;
+  for (const k of Object.keys(o)) if (!(k in { seed: 1, nTop: 1, nBot: 1, egg: 1, asym: 1, rot: 1, noise: 1, hw: 1 })) p.push(`unknown field '${k}'`);
+  if (typeof o.seed !== 'number' || !Number.isInteger(o.seed) || o.seed < 0) p.push(`seed must be an integer ≥ 0, got ${JSON.stringify(o.seed)}`);
+  const env = HEAD_CONTOUR_ENVELOPE as unknown as Record<string, readonly [number, number]>;
+  for (const k of Object.keys(env)) {
+    const v = o[k];
+    if (v !== undefined && (typeof v !== 'number' || !Number.isFinite(v) || v < env[k][0] || v > env[k][1])) {
+      p.push(`${k} must be in [${env[k][0]}, ${env[k][1]}], got ${JSON.stringify(v)}`);
+    }
+  }
+  if (!p.length) {
+    const d = headContourDeviation(resolveHeadContour(o as unknown as HeadContour));
+    if (d > HEAD_DEVIATION_BUDGET) p.push(`joint deviation ${d.toFixed(4)} exceeds the R1 budget ${HEAD_DEVIATION_BUDGET} (per-parameter clamps do not bound the corner — reduce a parameter or change the seed)`);
+  }
+  return p;
+}
+
+// ---------- per-part outline widths + ink ring (R6; b1-03 P2) ----------
+// ONE outline-width parameter, expressed as a per-part table. The defaults
+// ARE today's scattered literals (head LW+1, body LW, leg/arm GEO widths,
+// ear/wing 7), so a look without `outline` paints byte-identically.
+// R6: our limbs ARE strokes — an uncapped limb entry would thicken them
+// into tubes. The limb entry is therefore capped twice: an absolute cap
+// (LIMB_WIDTH_ABS_CAP stage units) and a ratio cap (LIMB_WIDTH_RATIO_CAP ×
+// the shortest segment the stroke spans). resolveOutlineWidths applies the
+// caps in the painter itself, so even an unvalidated raw look cannot tube
+// a limb; validateOutlineWidths reports them for def authors.
+export interface OutlineWidthTable { head: number; body: number; limb: { leg: number; arm: number }; appendage: number }
+export interface PartialOutlineWidths { head?: number; body?: number; limb?: { leg?: number; arm?: number }; appendage?: number }
+export const OUTLINE_WIDTHS: OutlineWidthTable = { head: LW + 1, body: LW, limb: { leg: GEO.legWidth, arm: GEO.armWidth }, appendage: 7 };
+export const LIMB_WIDTH_ABS_CAP = 20;
+export const LIMB_WIDTH_RATIO_CAP = 0.14;
+/** the effective cap for a limb stroke spanning segments of the given shortest length */
+export function limbWidthCap(shortestSegment: number): number {
+  return Math.min(LIMB_WIDTH_ABS_CAP, LIMB_WIDTH_RATIO_CAP * shortestSegment);
+}
+export function resolveOutlineWidths(o?: PartialOutlineWidths): OutlineWidthTable {
+  const legCap = limbWidthCap(DEFAULT_RIG.proportions.thigh);
+  const armCap = limbWidthCap(DEFAULT_RIG.proportions.foreArm);
+  return {
+    head: o?.head ?? OUTLINE_WIDTHS.head,
+    body: o?.body ?? OUTLINE_WIDTHS.body,
+    limb: {
+      leg: Math.min(o?.limb?.leg ?? OUTLINE_WIDTHS.limb.leg, legCap),
+      arm: Math.min(o?.limb?.arm ?? OUTLINE_WIDTHS.limb.arm, armCap),
+    },
+    appendage: o?.appendage ?? OUTLINE_WIDTHS.appendage,
+  };
+}
+export function validateOutlineWidths(o: unknown): string[] {
+  const p: string[] = [];
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return ['outline must be an object { head?, body?, limb?: { leg?, arm? }, appendage? }'];
+  const oo = o as Record<string, unknown>;
+  for (const k of Object.keys(oo)) if (!(k in { head: 1, body: 1, limb: 1, appendage: 1 })) p.push(`unknown field '${k}'`);
+  const num = (v: unknown, name: string) => {
+    if (v !== undefined && (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > 40)) p.push(`${name} must be a number in (0, 40], got ${JSON.stringify(v)}`);
+  };
+  num(oo.head, 'outline.head'); num(oo.body, 'outline.body'); num(oo.appendage, 'outline.appendage');
+  if (oo.limb !== undefined) {
+    if (!oo.limb || typeof oo.limb !== 'object' || Array.isArray(oo.limb)) p.push('outline.limb must be an object { leg?, arm? }');
+    else {
+      const l = oo.limb as Record<string, unknown>;
+      for (const k of Object.keys(l)) if (!(k in { leg: 1, arm: 1 })) p.push(`unknown field 'limb.${k}'`);
+      num(l.leg, 'outline.limb.leg'); num(l.arm, 'outline.limb.arm');
+      if (typeof l.leg === 'number' && l.leg > limbWidthCap(DEFAULT_RIG.proportions.thigh)) p.push(`outline.limb.leg ${l.leg} exceeds the R6 limb cap ${limbWidthCap(DEFAULT_RIG.proportions.thigh)} (abs ${LIMB_WIDTH_ABS_CAP} / ratio ${LIMB_WIDTH_RATIO_CAP} × thigh ${DEFAULT_RIG.proportions.thigh}) — the painter would clamp it`);
+      if (typeof l.arm === 'number' && l.arm > limbWidthCap(DEFAULT_RIG.proportions.foreArm)) p.push(`outline.limb.arm ${l.arm} exceeds the R6 limb cap ${limbWidthCap(DEFAULT_RIG.proportions.foreArm)} (abs ${LIMB_WIDTH_ABS_CAP} / ratio ${LIMB_WIDTH_RATIO_CAP} × foreArm ${DEFAULT_RIG.proportions.foreArm}) — the painter would clamp it`);
+    }
+  }
+  return p;
+}
+/** thick–thin ring constants (reference inkRing, b1-03 §7): w(θ) = w0·(1 + K·cos(θ − THICK)) */
+export const RING_K = 0.45;
+/** thickest direction, canvas radians (y down): down-left — away from the
+ *  upper-right light, pulled toward the ground (reference measured ≈64°
+ *  in its y-up convention for an upper-left light; ours is the same read) */
+export const RING_THICK = 115 * R2D;
+/** a filled thick–thin ring (annulus polygon) around a closed point contour.
+ *  Applies to CONTOUR entries only (head contour, body bean) — never to limb
+ *  strokes, which are strokes already (R6). */
+export function inkRingPath(pts: Array<[number, number]>, cx: number, cy: number, w0: number): Path2D {
+  const n = pts.length;
+  const out: Array<[number, number]> = [], inn: Array<[number, number]> = [];
+  pts.forEach((q, i) => {
+    const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
+    let nx = b[1] - a[1], ny = a[0] - b[0];
+    const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+    if (nx * (q[0] - cx) + ny * (q[1] - cy) < 0) { nx = -nx; ny = -ny; }
+    const h = 0.5 * w0 * (1 + RING_K * Math.cos(Math.atan2(q[1] - cy, q[0] - cx) - RING_THICK));
+    out.push([q[0] + nx * h, q[1] + ny * h]); inn.push([q[0] - nx * h, q[1] - ny * h]);
+  });
+  const path = new Path2D();
+  out.forEach(([x, y], i) => { if (i) path.lineTo(x, y); else path.moveTo(x, y); });
+  path.closePath();
+  inn.reverse().forEach(([x, y]) => path.lineTo(x, y));
+  path.closePath();
+  return path;
 }
 export interface ToonState {
   mood?: Mood; look?: [number, number]; blink?: number; talk?: number; sweat?: number; tears?: number | boolean;
@@ -128,8 +342,11 @@ export interface ToonState {
   earA?: number;
   /** per-ear tilt offsets; each wins over earA for its side when present */
   earAL?: number; earAR?: number;
-  /** wing rotation offset, radians (0 = folded along the body) */
+  /** wing rotation offset, radians (0 = folded along the body); fallback when wingSegs is absent */
   wingA?: number;
+  /** per-segment ABSOLUTE wing angles (0 = straight down, + toward +x), root first; wins over wingA when present.
+   *  Produced by secondary.ts wingPose/wingChain from ANY wing appendage def (fold + spread + flap). */
+  wingSegs?: number[];
   /** per-strand hair angles (0 = hanging straight down the head's frame), root first */
   hairSegs?: number[];
   /** per-segment ABSOLUTE scarf angles (0 = straight down, + toward +x), root first */
@@ -147,6 +364,33 @@ export interface ToonState {
    *  mood brow (puzzled/suspicious/smug) keeps its asymmetry and gains
    *  the offset. Default 0. */
   browTilt?: number;
+  /** body pitch in DEGREES (v7 P3, bodyPitch Option A — ROADMAP §4.8 /
+   *  b2-12 §4): the UPPER assembly (body bean, arms, head, wing, tail and
+   *  scarf roots) rotates about the hip pivot (bx, hipY); the legs are NOT
+   *  pitched and stay in the un-pitched frame. + = the torso tips toward
+   *  screen-right (the canvas rotate() direction, the same sign sense as
+   *  `lean`); with flip the painted direction mirrors with the figure, as
+   *  lean does. 0 (the resolved default) = today's drawing EXACTLY —
+   *  byte-proven against the pre-channel painter (finding p3-04). The
+   *  hands drawToon RETURNS are the pitched positions (stage coords);
+   *  held-prop callbacks still receive figure-local coords and paint
+   *  inside the pitched frame, exactly as they do under lean. In the
+   *  Toon#set repaint key via the generic stringify (see the key audit
+   *  in p3-04). Envelope: solveCanvasAnchor models the pitch, so a
+   *  pitched figure is re-anchored inside the canvas like a lying one. */
+  bodyPitch?: number;
+  /** head counter-tilt fraction for bodyPitch (v7 P3, p3-04): the head's
+   *  effective headTilt is headTilt − bodyPitch·bodyPitchCounter, applied
+   *  about the neck pivot INSIDE the pitched frame, so the head's net
+   *  world tilt is headTilt + bodyPitch·(1 − bodyPitchCounter). b2-12 §4
+   *  requires the counter-tilt path but leaves the amount open ("likely
+   *  headTilt authored against pitch by the clip"), so the amount is
+   *  this parameter, never a hidden constant: default 1 = FULL counter
+   *  (the head keeps its un-pitched world orientation, only its position
+   *  rides the pitch — the face stays camera-readable at crawl pitch);
+   *  0 = no counter (the head pitches rigidly with the torso). Clips may
+   *  set any value in [0, 1]; values outside are used as given. */
+  bodyPitchCounter?: number;
   // shots attach extra cache-busting keys (e.g. `v: 'open1'`) that only feed the repaint key in Toon#set
   [key: string]: unknown;
 }
@@ -157,8 +401,9 @@ export interface ResolvedState {
   squash: number; holdL?: PropFn | null; holdR?: PropFn | null; flip?: boolean;
   headTilt: number; headTurn: number; camPitch: number; sitDrop?: number; strideU?: number; kneelSide?: -1 | 1; kneelDepth?: number;
   tailA: number; earA: number; wingA: number;
-  tailSegs?: number[]; earAL?: number; earAR?: number; hairSegs?: number[]; scarfSegs?: number[];
+  tailSegs?: number[]; earAL?: number; earAR?: number; hairSegs?: number[]; scarfSegs?: number[]; wingSegs?: number[];
   browLift: number; browTilt: number;
+  bodyPitch: number; bodyPitchCounter: number;
 }
 export type Hands = { L?: [number, number]; R?: [number, number] };
 export interface OverflowCounts { top: number; right: number; bottom: number; left: number }
@@ -267,11 +512,16 @@ const KID_LEG_TOTAL = GEO.feetY - (GEO.hipY + 0.98 * GEO.kidDrop);    // 239.8 �
  *  re-exported here — see its doc there. solveSitBody builds on it: bot = hipY + 26 =
  *  1000 - sitDrop (the body bottom lands exactly ON the seat surface). */
 export { sitBodyDrop } from './lib';
-import { sitBodyDrop, gaitSweep, kneelBodyDrop } from './lib';
-export function solveSitBody(sitDrop: number, kid = false): SitBody {
+import { sitBodyDrop, gaitSweep, kneelBodyDrop, rnd } from './lib';
+export function solveSitBody(sitDrop: number, kid = false, rig?: RigDef): SitBody {
   const seatY = GEO.feetY - sitDrop;
   const by = sitBodyDrop(sitDrop);
   const hipY = GEO.hipY + 0.98 * by;                // == seatY - (bodyBot - hipY) by construction
+  // v7 P3: a build-resolved rig (rig.ts BUILDS) supplies its own leg
+  // lengths directly — the build already encodes the figure's leg ratio,
+  // so no kid scaling applies on top of it. Without a rig the legacy
+  // adult/kid path below is unchanged, value for value.
+  if (rig) return { by, hipY, botY: hipY + 26, seatY, thigh: rig.proportions.thigh, shin: rig.proportions.shin };
   const scale = kid ? KID_LEG_TOTAL / (SIT_THIGH + SIT_SHIN) : 1;
   return { by, hipY, botY: hipY + 26, seatY, thigh: SIT_THIGH * scale, shin: SIT_SHIN * scale };
 }
@@ -311,11 +561,322 @@ export function solveSitLegs(hipY: number, thigh: number, shin: number): SitLegs
  *  sit, the drop IS proportion-dependent — the constraint runs through
  *  the figure's own thigh — so kid lengths scale by the sit ratio. */
 export interface KneelBody { by: number; hipY: number; thigh: number; shin: number }
-export function solveKneelBody(kid = false): KneelBody {
+export function solveKneelBody(kid = false, rig?: RigDef): KneelBody {
+  // v7 P3: with a build-resolved rig, the kneel runs through that rig's
+  // own thigh (by = (legSpan − thigh)/0.98, the kneelBodyDrop formula
+  // with the rig's thigh in place of the scaled default). Without a rig
+  // the legacy adult/kid path below is unchanged, value for value.
+  if (rig) {
+    const thigh = rig.proportions.thigh, shin = rig.proportions.shin;
+    return { by: (GEO.legSpan - thigh) / 0.98, hipY: GEO.feetY - thigh, thigh, shin };
+  }
   const scale = kid ? KID_LEG_TOTAL / (SIT_THIGH + SIT_SHIN) : 1;
   const thigh = SIT_THIGH * scale, shin = SIT_SHIN * scale;
   const hipY = GEO.feetY - thigh;
   return { by: kneelBodyDrop(kid), hipY, thigh, shin };
+}
+
+// ---------- canvas re-anchor (v7 P2, D4) ----------
+// The cut-out canvas is finite (1280×1408, stage anchored at OX/OY), and two
+// UNIVERSAL pose families paint outside it:
+//   (a) high-|lean| states — lean rotates the figure about its feet, so at
+//       the lying lean (82°) the head lands up to ~370 stage units past the
+//       side edge (measured, P2 Seat 3 scale matrix: every fall/recovery
+//       clip, every scale); and
+//   (b) high seats at small scales — sitDrop = sitOn·1024/H grows as the
+//       character shrinks, so a 0.5 m character on a 0.44 m log is lifted
+//       ~865 units and her head crosses the canvas top (ex06, 174.7 units).
+// Capping the lean or the seat would rewrite clip contracts (LIE_LEAN_DEG
+// is the sequence-join contract; the seat surface is staging truth), so
+// the painter instead RE-ANCHORS: solveCanvasAnchor rebuilds the painted
+// envelope from the painter's own geometry (the same primitives the P2
+// scale-matrix evaluator samples — bean cubics, head ellipse, arm FK,
+// every leg branch, wing/tail/ears), runs it through the painter's
+// transform stack (headTilt → lean about the feet → flip), and returns
+// the smallest whole-figure translation, in stage units, that brings the
+// envelope inside the canvas (inset by ANCHOR_INSET so antialiased paint
+// never touches the border strip scanCanvasOverflow reads). It is a pure
+// function of (look, state): deterministic (cold ≡ sequential), ZERO for
+// every state that already fits — the rest pose and every previously
+// clean clip paint byte-identically — and continuous in the state, so an
+// animated fall slides its anchor instead of popping. drawToonLayer
+// applies it as the outermost transform; Toon#set reads the same value
+// and counter-offsets the plane mesh, so a re-anchored figure keeps its
+// exact world position — only the transparent canvas margins around it
+// redistribute (the feet/ground anchor and seat contact are world-truth
+// and do not move). Held props are NOT modelled (their reach is bounded
+// by the 200-unit prop contract and they ride the hands, which are).
+export interface CanvasAnchor { ax: number; ay: number }
+const ANCHOR_INSET = 4;
+export function solveCanvasAnchor(look: ToonLook = {}, st: ToonState = {}): CanvasAnchor {
+  const L: ResolvedLook = { body: '#E8734A', head: '#F7F7FA', hat: 'none', neck: 'none', pattern: 'plain', extra: [], ...look };
+  const S: ResolvedState = { mood: 'neutral', look: [0, 0], blink: 0, talk: 0, armL: [...REST_ARM], armR: [...REST_ARM], legs: 'stand', phase: 0, lean: 0, bob: 0, squash: 0, ...st, headTilt: st.headTilt ?? 0, headTurn: st.headTurn ?? 0, camPitch: st.camPitch ?? 0, tailA: st.tailA ?? 0, earA: st.earA ?? 0, wingA: st.wingA ?? 0, browLift: st.browLift ?? 0, browTilt: st.browTilt ?? 0, bodyPitch: st.bodyPitch ?? 0, bodyPitchCounter: st.bodyPitchCounter ?? 1 };
+  const sit = S.legs === 'sit', jump = S.legs === 'jump';
+  const sitS = S.sitDrop ?? GEO.defaultSitDrop;
+  const sitBody = sit ? solveSitBody(sitS, !!L.kid) : null;
+  const kneelBody = S.legs === 'kneel' ? solveKneelBody(!!L.kid) : null;
+  const by = (sitBody ? sitBody.by : kneelBody ? kneelBody.by * (S.kneelDepth ?? 1) : (L.kid ? GEO.kidDrop : 0)) + (S.bob || 0) + (jump ? -GEO.jumpLift : 0);
+  const bx = GEO.centreX, top = GEO.bodyTop + by, bot = GEO.bodyBot + by * 0.98, bw = GEO.bodyHalfW;
+  const hipY = bot - (GEO.bodyBot - GEO.hipY);
+  const hx = GEO.centreX, hy = GEO.headCentreY + by * 0.99, r = GEO.headR, pivotY = GEO.headPivotY + by * 0.99;
+  const lean = S.lean || 0;
+  // bodyPitch (v7 P3, p3-04): upper-assembly points rotate about the hip
+  // pivot (bx, hipY) between the headTilt and lean steps — the painter's
+  // own composition order (lean ∘ pitch ∘ headTilt). Head points use the
+  // EFFECTIVE tilt (headTilt − pitch·counter) the painter passes
+  // drawHeadPart. Leg points are never pitched. At pitch 0 every rot()
+  // below is the identity, so pre-channel envelopes are unchanged.
+  const pitch = S.bodyPitch || 0;
+  const effHeadTilt = (S.headTilt || 0) - pitch * (S.bodyPitchCounter ?? 1);
+  type Pt = { x: number; y: number; r: number };
+  const pts: Pt[] = [];
+  const rot = (x: number, y: number, cx: number, cy: number, deg: number): [number, number] => {
+    if (!deg) return [x, y];
+    const c = Math.cos(deg * R2D), s = Math.sin(deg * R2D), dx = x - cx, dy = y - cy;
+    return [cx + dx * c - dy * s, cy + dx * s + dy * c];
+  };
+  const push = (x: number, y: number, rad: number, head = false, upper = false) => {
+    let px = x, py = y;
+    if (head) { const q = rot(px, py, GEO.centreX, pivotY, effHeadTilt); px = q[0]; py = q[1]; }
+    if (upper) { const q = rot(px, py, bx, hipY, pitch); px = q[0]; py = q[1]; }
+    const q = rot(px, py, GEO.centreX, GEO.feetY, lean); px = q[0]; py = q[1];
+    if (S.flip) px = GEO.stage.w - px;
+    pts.push({ x: px, y: py, r: rad });
+  };
+  const quad = (p0: number[], p1: number[], p2: number[], n: number): number[][] => {
+    const out: number[][] = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; out.push([v * v * p0[0] + 2 * v * u * p1[0] + u * u * p2[0], v * v * p0[1] + 2 * v * u * p1[1] + u * u * p2[1]]); }
+    return out;
+  };
+  const cubic = (p0: number[], p1: number[], p2: number[], p3: number[], n: number): number[][] => {
+    const out: number[][] = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; out.push([v ** 3 * p0[0] + 3 * v * v * u * p1[0] + 3 * v * u * u * p2[0] + u ** 3 * p3[0], v ** 3 * p0[1] + 3 * v * v * u * p1[1] + 3 * v * u * u * p2[1] + u ** 3 * p3[1]]); }
+    return out;
+  };
+  // body bean — the painter's four cubics
+  const bean: number[][][] = [
+    cubic([bx - 58, top + 10], [bx - 80, top + 40], [bx - bw - 6, bot - 120], [bx - bw, bot - 50], 12),
+    cubic([bx - bw, bot - 50], [bx - bw + 4, bot + 6], [bx + bw - 4, bot + 6], [bx + bw, bot - 50], 12),
+    cubic([bx + bw, bot - 50], [bx + bw + 6, bot - 120], [bx + 80, top + 40], [bx + 58, top + 10], 12),
+    cubic([bx + 58, top + 10], [bx + 30, top - 8], [bx - 30, top - 8], [bx - 58, top + 10], 12),
+  ];
+  for (const seg of bean) for (const p of seg) push(p[0], p[1], GEO.inkWidth / 2, false, true);
+  // head ellipse (squash about its centre, then headTilt via push(head))
+  {
+    const rp = r * (1 + 0.04 * (S.camPitch || 0));
+    const sqF = squashStretchFactors(1 + (S.squash || 0));
+    if (L.headContour) {
+      // v7 P3 Seat 2: envelope the REAL contour points (the painter's own
+      // sampler), padded by the ink ring's max half-width — a contoured
+      // head can reach HEAD_DEVIATION_BUDGET·rp past the ellipse model.
+      const wHead = resolveOutlineWidths(L.outline).head;
+      for (const [x, y] of headContourPoints(resolveHeadContour(L.headContour), hx, hy, rp)) {
+        push(hx + (x - hx) * sqF.scaleX, hy + (y - hy) * sqF.scaleY, (wHead * (1 + RING_K)) / 2 + 0.5, true, true);
+      }
+    } else {
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const x = hx + rp * Math.cos(a), y = hy + rp * 0.97 * Math.sin(a);
+        push(hx + (x - hx) * sqF.scaleX, hy + (y - hy) * sqF.scaleY, (GEO.inkWidth + 1) / 2, true, true);
+      }
+    }
+    // fox ears: the painter's triangles, tips included
+    if (L.ears === 'fox') {
+      [-1, 1].forEach((s) => {
+        const exx = hx + s * rp * 0.52, eyy = hy - rp * 0.74;
+        const ea = (s < 0 ? S.earAL : S.earAR) ?? S.earA;
+        const ca = Math.cos(s * 0.16 + ea), sa = Math.sin(s * 0.16 + ea);
+        for (const [lx, ly] of [[-28, 8], [0, -88], [28, 8]] as const) {
+          push(exx + lx * ca - ly * sa, eyy + lx * sa + ly * ca, 3.5, true, true);
+        }
+      });
+    }
+    // tophat crown: the one hat that reaches materially above the head disc
+    if (L.hat === 'tophat') push(hx, hy - rp - 84, 50, true, true);
+  }
+  // tail chain (behind the legs): root + segment ends, ink-pass radii
+  if (L.tail) {
+    const segs = S.tailSegs;
+    const n = segs ? segs.length : 3;
+    let px = bx + 24, py = hipY - 4;
+    push(px, py, 21.5, false, true);
+    for (let k = 0; k < n; k++) {
+      const len = L.tailLens?.[k] ?? (k < 3 ? [54, 50, 44][k] : Math.max(16, 44 - 6 * (k - 2)));
+      const a = segs ? segs[k] : (0.85 + S.tailA) + k * 0.24 + S.tailA * 0.45 * k;
+      px += Math.sin(a) * len; py += Math.cos(a) * len;
+      push(px, py, ((k < 3 ? [34, 28, 20][k] : Math.max(12, 20 - 6 * (k - 2))) + 9) / 2, false, true);
+    }
+  }
+  // scarf streamer: chain ends from the neck
+  if (L.scarf) {
+    const segs = S.scarfSegs;
+    const n = segs ? segs.length : 4;
+    let px = bx + 26, py = top + 34;
+    push(px, py, 16, false, true);
+    for (let k = 0; k < n; k++) {
+      const a = segs ? segs[k] : 0.15;
+      px += Math.sin(a) * 30; py += Math.cos(a) * 30;
+      push(px, py, 16, false, true);
+    }
+  }
+  // wing chains (near + far): the shared wingChainGeom points, radii =
+  // segment half-widths + the ink stroke (upper assembly: pitched)
+  if (L.wing) {
+    for (const far of [true, false]) {
+      const geom = wingChainGeom(L, S, bx, top, far);
+      for (let k = 0; k < geom.pts.length; k++) {
+        const rad = (k < geom.widths.length ? geom.widths[k] / 2 : geom.widths[geom.widths.length - 1] / 2) + 3.5;
+        push(geom.pts[k][0], geom.pts[k][1], rad, false, true);
+      }
+    }
+  }
+  // arms — painter FK, quadratic samples + the hand disc
+  const arm = (side: number, aE: [number, number]) => {
+    const sx = bx + side * 66, sy = top + 46;
+    const [a, e] = aE, a1 = a * R2D, a2 = (a + e) * R2D;
+    const ex = sx + side * Math.sin(a1) * 118, ey = sy + Math.cos(a1) * 118;
+    const hxp = ex + side * Math.sin(a2) * 112, hyp = ey + Math.cos(a2) * 112;
+    for (const p of quad([sx, sy], [ex, ey], [hxp, hyp], 8)) push(p[0], p[1], GEO.armWidth / 2, false, true);
+    push(hxp, hyp, GEO.handRy, false, true);
+  };
+  arm(-1, S.armL); arm(1, S.armR);
+  // legs — the painter's branches
+  const leg = (sx: number, side: number) => {
+    const footPt = (fx: number, fy: number, cxoff = 10) => push(fx + side * cxoff, fy - 4, GEO.footRx);
+    if (sit && sitBody) {
+      const sol = solveSitLegs(hipY, sitBody.thigh, sitBody.shin);
+      const kx = sx + side * (30 + 6 * Math.cos(sol.thighDeg * R2D)), ky = hipY + sol.kneeDy;
+      const fx = sx + side * (34 + sitBody.shin * Math.sin(sol.shinDeg * R2D) * 0.22), fy = hipY + sol.footDy;
+      push(sx, hipY, 7.5); push(kx, ky, 7.5); push(fx, fy, 7.5);
+      const k = sol.footTiltDeg / 62;
+      if (k > 0) push(fx + side * (10 - 6 * k), fy - 4 + 10 * k, GEO.footRx); else footPt(fx, fy);
+      return;
+    }
+    if (S.legs === 'kneel' && kneelBody) {
+      const kd = S.kneelDepth ?? 1, ks = S.kneelSide ?? -1;
+      if (side === ks) {
+        const kx = sx - ks * 20 * kd, ky = hipY + (GEO.feetY - hipY) * kd;
+        const fx = kx - kneelBody.shin * 0.9 * kd, fy = ky - 4 * kd;
+        push(sx, hipY, 7.5); push(kx, ky, 7.5); push(fx, fy, 7.5); push(fx - 6, fy, GEO.footRx);
+        return;
+      }
+      const sol = solveSitLegs(hipY, kneelBody.thigh, kneelBody.shin);
+      const kx = sx + side * (30 + 6 * Math.cos(sol.thighDeg * R2D)), ky = hipY + sol.kneeDy;
+      const fx = sx + side * (34 + kneelBody.shin * Math.sin(sol.shinDeg * R2D) * 0.22), fy = hipY + sol.footDy;
+      push(sx, hipY, 7.5); push(kx, ky, 7.5); push(fx, fy, 7.5);
+      const k = sol.footTiltDeg / 62;
+      if (k > 0) push(fx + side * (10 - 6 * k), fy - 4 + 10 * k, GEO.footRx); else footPt(fx, fy);
+      return;
+    }
+    let kx: number, ky: number, fx: number, fy: number;
+    if (S.legs === 'walk' || S.legs === 'run') {
+      const ph = S.phase + (side > 0 ? Math.PI : 0);
+      const lift = Math.max(0, -Math.cos(ph)) * (S.legs === 'run' ? GEO.runLift : GEO.walkLift);
+      if (S.strideU != null && S.strideU > 0) {
+        const sweep = gaitSweep(-ph) * (S.strideU / 2);
+        kx = sx + sweep * (22 / 34) + side * 6; ky = hipY + 200 - lift * 0.6; fx = sx + sweep + side * 8; fy = GEO.feetY - lift;
+      } else {
+        const amp = S.legs === 'run' ? GEO.runAmp : GEO.walkAmp, a = Math.sin(ph) * amp;
+        kx = sx + a * 22 + side * 6; ky = hipY + 200 - lift * 0.6; fx = sx + a * 34 + side * 8; fy = GEO.feetY - lift;
+      }
+    } else if (S.legs === 'jump') { kx = sx + side * 40; ky = hipY + 170; fx = sx + side * 18; fy = 940; }
+    else { kx = sx + side * 4; ky = hipY + 210; fx = sx + side * 10; fy = GEO.feetY; }
+    for (const p of quad([sx, hipY], [kx, ky], [fx, fy], 8)) push(p[0], p[1], GEO.legWidth / 2);
+    footPt(fx, fy);
+  };
+  leg(bx - 42, -1); leg(bx + 42, 1);
+  // excursions against the canvas bounds (stage coords), inset for paint AA
+  const BL = -GEO.stage.ox + ANCHOR_INSET, BR = GEO.stage.canvasW - GEO.stage.ox - ANCHOR_INSET;
+  const BT = -GEO.stage.oy + ANCHOR_INSET, BB = GEO.stage.canvasH - GEO.stage.oy - ANCHOR_INSET;
+  let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  for (const p of pts) {
+    minx = Math.min(minx, p.x - p.r); maxx = Math.max(maxx, p.x + p.r);
+    miny = Math.min(miny, p.y - p.r); maxy = Math.max(maxy, p.y + p.r);
+  }
+  let ax = 0, ay = 0;
+  if (maxx - minx <= BR - BL) { if (minx < BL) ax = BL - minx; else if (maxx > BR) ax = BR - maxx; }
+  else ax = (BL + BR) / 2 - (minx + maxx) / 2;
+  if (maxy - miny <= BB - BT) { if (miny < BT) ay = BT - miny; else if (maxy > BB) ay = BB - maxy; }
+  else ay = (BT + BB) / 2 - (miny + maxy) / 2;
+  return { ax, ay };
+}
+
+// ---------- wing chain geometry + painting (v7 P3, D6 Pip third) ----------
+// ONE geometry source for the wing, shared by solveCanvasAnchor's
+// envelope and both wing painters (near + far), the way the tail's chain
+// arithmetic is shared. The wing is a chain of flat segment panels from a
+// root on the torso: segment angles are ABSOLUTE in the chain convention
+// (0 = straight down, + toward +x). With state wingSegs the painter takes
+// those angles directly — secondary.ts wingPose/wingChain evaluates them
+// for ANY wing appendage def (its declared segment count is simply the
+// array's length); without them it falls back to the folded scalar
+// family — base 1.25 + wingA (the evaluator's foldBase: down the flank),
+// second segment tucked back by the evaluator's fold bend (−2.0) — so
+// wingA-era staging still reads folded, now with the declared 2 segments.
+// Segment lengths come from the look's wingLens, else the BIRD_RIG
+// pattern: segLen 58 then −12/segment, floor 24 (the tailLens idiom).
+// The FAR wing is the same chain mirrored about the vertical through its
+// own root on the body's far side, lengths ×0.88 — the ears idiom (both
+// sides drawn, far side first, behind the body) in the tail's
+// behind-the-body layer, filled with the shade tone.
+export interface WingGeom { pts: Array<[number, number]>; lens: number[]; widths: number[] }
+export function wingChainGeom(
+  look: { wingLens?: number[] },
+  st: { wingSegs?: number[]; wingA?: number },
+  bx: number, top: number, far: boolean,
+): WingGeom {
+  const segs = st.wingSegs;
+  const n = segs ? segs.length : 2;
+  const lens: number[] = [];
+  for (let k = 0; k < n; k++) lens.push((look.wingLens?.[k] ?? (k === 0 ? 58 : Math.max(24, 58 - 12 * k))) * (far ? 0.88 : 1));
+  const widths: number[] = [];
+  for (let k = 0; k < n; k++) widths.push(Math.max(20, 46 - 12 * k) * (far ? 0.88 : 1));
+  let px = bx + (far ? -38 : 46), py = top + (far ? 84 : 96);
+  const pts: Array<[number, number]> = [[px, py]];
+  for (let k = 0; k < n; k++) {
+    const a0 = segs ? segs[k] : (k === 0 ? 1.25 + (st.wingA || 0) : 1.25 + (st.wingA || 0) - 2.0);
+    const a = far ? -a0 : a0;
+    px += Math.sin(a) * lens[k]; py += Math.cos(a) * lens[k];
+    pts.push([px, py]);
+  }
+  return { pts, lens, widths };
+}
+
+/** Paint one wing chain (near or far) as flat segment panels: one filled
+ *  ellipse per segment (long axis on the segment, radii = half-length + a
+ *  joint overlap, half the segment width), ink-stroked like the legacy
+ *  wing; a shade feather line along each near segment and a shade joint
+ *  line across each internal joint, so the segment count READS. The far
+ *  wing is shade-filled and featherless — bilateral mass behind the
+ *  body, never a second detailed wing (stickman first). */
+function paintWingChain(g: CanvasRenderingContext2D, geom: WingGeom, col: string, far: boolean): void {
+  const { pts, lens, widths } = geom;
+  const n = lens.length;
+  for (let k = 0; k < n; k++) {
+    const [x0, y0] = pts[k], [x1, y1] = pts[k + 1];
+    g.save(); g.translate((x0 + x1) / 2, (y0 + y1) / 2); g.rotate(Math.atan2(y1 - y0, x1 - x0));
+    g.fillStyle = far ? shadeOf(col, 0.72) : col; g.strokeStyle = INK; g.lineWidth = far ? 6 : 7;
+    g.beginPath(); g.ellipse(0, 0, lens[k] / 2 + 7, widths[k] / 2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.restore();
+  }
+  if (far) return;
+  g.strokeStyle = shadeOf(col, 0.75); g.lineWidth = 4;
+  for (let k = 0; k < n; k++) {
+    const [x0, y0] = pts[k], [x1, y1] = pts[k + 1];
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len, ox = uy * -widths[k] * 0.18, oy = ux * widths[k] * 0.18;
+    g.beginPath();
+    g.moveTo(x0 + ux * 8 + ox, y0 + uy * 8 + oy);
+    g.quadraticCurveTo((x0 + x1) / 2 + ox * 1.6, (y0 + y1) / 2 + oy * 1.6, x1 - ux * 8 + ox, y1 - uy * 8 + oy);
+    g.stroke();
+  }
+  g.strokeStyle = shadeOf(col, 0.7); g.lineWidth = 3;
+  for (let k = 1; k < n; k++) {
+    const [x0, y0] = pts[k - 1], [x1, y1] = pts[k];
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
+    const px = -dy / len, py = dx / len, hw = widths[k] * 0.42;
+    g.beginPath(); g.moveTo(x1 - px * hw, y1 - py * hw); g.lineTo(x1 + px * hw, y1 + py * hw); g.stroke();
+  }
 }
 
 // ---------- the drawing ----------
@@ -329,9 +890,17 @@ export function drawToon(g: CanvasRenderingContext2D, look: ToonLook = {}, st: T
  */
 export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, st: ToonState = {}, layer: 'full' | 'nohead' | 'headonly'): Hands {
   const L: ResolvedLook = { body: '#E8734A', head: '#F7F7FA', hat: 'none', neck: 'none', pattern: 'plain', extra: [], ...look };
-  const S: ResolvedState = { mood: 'neutral', look: [0, 0], blink: 0, talk: 0, armL: [...REST_ARM], armR: [...REST_ARM], legs: 'stand', phase: 0, lean: 0, bob: 0, squash: 0, ...st, headTilt: st.headTilt ?? 0, headTurn: st.headTurn ?? 0, camPitch: st.camPitch ?? 0, tailA: st.tailA ?? 0, earA: st.earA ?? 0, wingA: st.wingA ?? 0, browLift: st.browLift ?? 0, browTilt: st.browTilt ?? 0 };
+  const S: ResolvedState = { mood: 'neutral', look: [0, 0], blink: 0, talk: 0, armL: [...REST_ARM], armR: [...REST_ARM], legs: 'stand', phase: 0, lean: 0, bob: 0, squash: 0, ...st, headTilt: st.headTilt ?? 0, headTurn: st.headTurn ?? 0, camPitch: st.camPitch ?? 0, tailA: st.tailA ?? 0, earA: st.earA ?? 0, wingA: st.wingA ?? 0, browLift: st.browLift ?? 0, browTilt: st.browTilt ?? 0, bodyPitch: st.bodyPitch ?? 0, bodyPitchCounter: st.bodyPitchCounter ?? 1 };
+  // per-part outline widths (v7 P3 Seat 2): defaults are the legacy literals,
+  // so an `outline`-less look emits the identical op stream.
+  const W = resolveOutlineWidths(L.outline);
   g.save();
   g.lineCap = 'round'; g.lineJoin = 'round';
+  // canvas re-anchor (v7 P2 D4, solveCanvasAnchor): the outermost
+  // transform, applied ONLY when the state's envelope leaves the canvas —
+  // every previously fitting state keeps the exact pre-v7 op stream.
+  const anchor = solveCanvasAnchor(look, st);
+  if (anchor.ax !== 0 || anchor.ay !== 0) g.translate(anchor.ax, anchor.ay);
   if (S.flip) { g.translate(GEO.stage.w, 0); g.scale(-1, 1); }
   // whole-body lean pivots at the feet
   g.translate(GEO.centreX, GEO.feetY); g.rotate((S.lean || 0) * R2D); g.translate(-GEO.centreX, -GEO.feetY);
@@ -351,8 +920,33 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
   const hipY = bot - (GEO.bodyBot - GEO.hipY);
   // head geometry (drawn later by drawHeadPart; the neck pivot drops with the body exactly like hy)
   const hx = GEO.centreX, hy = GEO.headCentreY + by * 0.99, r = GEO.headR, pivotY = GEO.headPivotY + by * 0.99;
-  if (layer === 'headonly') { drawHeadPart(g, L, S, hx, hy, r, pivotY); g.restore(); return {}; }
+  // ---- bodyPitch hip-pivot seam (v7 P3 Option A, p3-04) ----
+  // The upper assembly (tail/scarf, body bean + pattern + neckwear, wing,
+  // arms, head) paints inside a rotation about the hip pivot (bx, hipY);
+  // the legs paint OUTSIDE it, in the un-pitched frame. At pitch 0 the
+  // seam emits NO canvas ops at all (pitched === false skips both
+  // sandwiches), so the op stream is byte-identical to the pre-channel
+  // painter. The head counter-tilts inside the pitched frame: drawHeadPart
+  // receives headTilt − pitch·counter about the neck pivot, so its net
+  // world tilt is headTilt + pitch·(1 − counter). Returned hands are the
+  // PITCHED stage positions (rotPt below); held-prop callbacks keep the
+  // figure-local coords and paint inside the pitched frame, as under lean.
+  const pitch = S.bodyPitch || 0;
+  const pitched = pitch !== 0;
+  const pitchBegin = () => { g.save(); g.translate(bx, hipY); g.rotate(pitch * R2D); g.translate(-bx, -hipY); };
+  const rotPt = (x: number, y: number): [number, number] => {
+    const c = Math.cos(pitch * R2D), s = Math.sin(pitch * R2D), dx = x - bx, dy = y - hipY;
+    return [bx + dx * c - dy * s, hipY + dx * s + dy * c];
+  };
+  const SHead: ResolvedState = pitched ? { ...S, headTilt: S.headTilt - pitch * S.bodyPitchCounter } : S;
+  if (layer === 'headonly') {
+    if (pitched) { pitchBegin(); drawHeadPart(g, L, SHead, hx, hy, r, pivotY); g.restore(); }
+    else drawHeadPart(g, L, S, hx, hy, r, pivotY);
+    g.restore(); return {};
+  }
 
+  // bodyPitch: tail + scarf ride the pitched frame (roots on the upper assembly)
+  if (pitched) pitchBegin();
   // ---- appendage: tail (behind legs and body) — v6 seam b (Phase 1 spike
   // painter, landed; Agent 14's channels). A chain of segments from the hip;
   // angles are ABSOLUTE (0 = straight down, + toward +x). With state
@@ -405,8 +999,9 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
     }
   }
 
-  // ---- legs (behind the body) ----
-  g.strokeStyle = INK; g.lineWidth = GEO.legWidth;
+  if (pitched) g.restore();
+  // ---- legs (behind the body) — NOT pitched: they stay in the un-pitched frame ----
+  g.strokeStyle = INK; g.lineWidth = W.limb.leg;
   const leg = (sx: number, side: number) => {
     let kx: number, ky: number, fx: number, fy: number;
     if (sit && sitBody) {                                // seat-contact solve (v6 FIX-SIT): thigh angles so the foot plants whenever the floor is reachable; past reach the legs dangle with pointed feet
@@ -473,6 +1068,14 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
   };
   leg(bx + RIG_JOINTS.hipL.anchor!.dx, -1); leg(bx + RIG_JOINTS.hipR.anchor!.dx, 1);
 
+  // bodyPitch: body + wing + arms + head ride the pitched frame (legs did not)
+  if (pitched) pitchBegin();
+  // ---- appendage: far wing (behind the body) — v7 P3 wing channel. The
+  // same chain as the near wing, mirrored to the body's far side and
+  // shade-filled: the ears/tail behind-layer idiom (both sides drawn,
+  // far side first, behind the body disc/bean) so a folded wing has
+  // bilateral mass and a spread wing reads on both sides of the torso.
+  if (L.wing) paintWingChain(g, wingChainGeom(L, S, bx, top, true), L.wingCol || L.body, true);
   // ---- body (a bean) ----
   const body = new Path2D();
   body.moveTo(bx - 58, top + 10);
@@ -488,19 +1091,36 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
   g.beginPath(); g.ellipse(bx + bw + 40, (top + bot) / 2 + 20, 70, 260, 0, 0, Math.PI * 2); g.fill();
   g.globalAlpha = 0.25; g.fillStyle = '#FFFFFF'; g.beginPath(); g.ellipse(bx - 50, top + 90, 16, 60, 0.2, 0, Math.PI * 2); g.fill();
   g.globalAlpha = 1; g.restore();
-  g.strokeStyle = INK; g.lineWidth = LW; g.stroke(body);
+  if (L.headContour) {
+    // ink ring on the body contour entry (v7 P3 Seat 2): the ring ships WITH
+    // the head contour as one change — a contour-less look keeps the exact
+    // legacy stroke below, so existing characters are byte-identical. The
+    // ring follows a 24-step-per-curve sampling of the same bean cubics the
+    // fill uses (max deviation < 0.2 units from the true curve).
+    const cubic = (p0: number[], p1: number[], p2: number[], p3: number[], n: number): Array<[number, number]> => {
+      const out: Array<[number, number]> = [];
+      for (let i = 0; i < n; i++) { const u = i / n, v = 1 - u; out.push([v ** 3 * p0[0] + 3 * v * v * u * p1[0] + 3 * v * u * u * p2[0] + u ** 3 * p3[0], v ** 3 * p0[1] + 3 * v * v * u * p1[1] + 3 * v * u * u * p2[1] + u ** 3 * p3[1]]); }
+      return out;
+    };
+    const beanPts: Array<[number, number]> = [
+      ...cubic([bx - 58, top + 10], [bx - 80, top + 40], [bx - bw - 6, bot - 120], [bx - bw, bot - 50], 24),
+      ...cubic([bx - bw, bot - 50], [bx - bw + 4, bot + 6], [bx + bw - 4, bot + 6], [bx + bw, bot - 50], 24),
+      ...cubic([bx + bw, bot - 50], [bx + bw + 6, bot - 120], [bx + 80, top + 40], [bx + 58, top + 10], 24),
+      ...cubic([bx + 58, top + 10], [bx + 30, top - 8], [bx - 30, top - 8], [bx - 58, top + 10], 24),
+    ];
+    g.fillStyle = INK; g.fill(inkRingPath(beanPts, bx, (top + bot) / 2, W.body), 'evenodd');
+  } else {
+    g.strokeStyle = INK; g.lineWidth = W.body; g.stroke(body);
+  }
   drawNeckwear(g, L, bx, top);
 
-  // ---- appendage: wing (over the body, under the arms) — v6 seam b
-  // (Phase 1 spike painter, landed). Rotates on state wingA; 0 = folded.
-  if (L.wing) {
-    g.save(); g.translate(bx + 46, top + 96); g.rotate(0.5 + S.wingA);
-    g.fillStyle = L.body; g.strokeStyle = INK; g.lineWidth = 7;
-    g.beginPath(); g.ellipse(40, 14, 58, 23, 0.35, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.strokeStyle = shadeOf(L.body, 0.75); g.lineWidth = 4;
-    [-8, 6, 20].forEach((dy) => { g.beginPath(); g.moveTo(6, dy); g.quadraticCurveTo(44, dy + 8, 82, dy + 16); g.stroke(); });
-    g.restore();
-  }
+  // ---- appendage: near wing (over the body, under the arms) — v6 seam b
+  // painter, upgraded v7 P3 to the wing channel: a chain of flat segment
+  // panels honouring the wing def's declared segment count (state
+  // wingSegs' length; 2 at the scalar fallback) instead of the legacy
+  // single ellipse. Angles from wingSegs (secondary.ts wingPose), else
+  // the folded wingA family — see wingChainGeom.
+  if (L.wing) paintWingChain(g, wingChainGeom(L, S, bx, top, false), L.wingCol || L.body, false);
 
   // ---- arms (in front of the body) ----
   const hands: Hands = {};
@@ -517,16 +1137,19 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
     const a1 = a * R2D, a2 = (a + e) * R2D;
     const ex = sx + side * Math.sin(a1) * u, ey = sy + Math.cos(a1) * u;
     const hx = ex + side * Math.sin(a2) * lo, hy = ey + Math.cos(a2) * lo;
-    g.strokeStyle = INK; g.lineWidth = GEO.armWidth;
+    g.strokeStyle = INK; g.lineWidth = W.limb.arm;
     g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(ex, ey, hx, hy); g.stroke();
     if (hold) { g.save(); hold(g, hx, hy, side * (a + e) * R2D, side); g.restore(); }
     g.fillStyle = INK; g.beginPath(); g.ellipse(hx, hy, GEO.handRx, GEO.handRy, 0, 0, Math.PI * 2); g.fill();
-    hands[side < 0 ? 'L' : 'R'] = [hx, hy];
+    // returned hands are the PITCHED positions when pitched (attach3D /
+    // seat-contact consumers read these); at pitch 0 the exact legacy pair.
+    hands[side < 0 ? 'L' : 'R'] = pitched ? rotPt(hx, hy) : [hx, hy];
   };
   arm(-1, S.armL, S.holdL); arm(1, S.armR, S.holdR);
 
   // ---- head ----
-  if (layer === 'full') drawHeadPart(g, L, S, hx, hy, r, pivotY);
+  if (layer === 'full') drawHeadPart(g, L, SHead, hx, hy, r, pivotY);
+  if (pitched) g.restore();
   g.restore();
   return hands;
 }
@@ -544,6 +1167,14 @@ function drawHeadPart(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedS
   const turn = S.headTurn || 0;
   const rp = r * (1 + 0.04 * (S.camPitch || 0));
   const fx = hx + turn * 30;
+  // v7 P3 Seat 2: the contour + width table for THIS head. contour === null
+  // keeps every op below on the exact legacy ellipse path.
+  const contour = L.headContour ? resolveHeadContour(L.headContour) : null;
+  const W = resolveOutlineWidths(L.outline);
+  const contourPts = contour ? headContourPoints(contour, hx, hy, rp) : null;
+  // crown offset: how far the contour's crown sits from the ellipse crown —
+  // hats and the bun anchor to the CONTOUR crown, not the ellipse's.
+  const crownOff = contourPts ? Math.min(...contourPts.map((p) => p[1])) - (hy - rp * 0.97) : 0;
   g.save(); g.translate(GEO.centreX, pivotY); g.rotate((S.headTilt || 0) * R2D); g.translate(-GEO.centreX, -pivotY);
   // Squash (v6 Agent 07, seam d): the head's scale pair is mechanics.ts's
   // EXACT volume-preserving factors (scaleX · scaleY = 1) instead of the
@@ -563,7 +1194,7 @@ function drawHeadPart(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedS
       const exx = hx + s * rp * 0.52, eyy = hy - rp * 0.74;
       const ea = (s < 0 ? S.earAL : S.earAR) ?? S.earA;
       g.save(); g.translate(exx, eyy); g.rotate(s * 0.16 + ea);
-      g.fillStyle = L.body; g.strokeStyle = INK; g.lineWidth = 7;
+      g.fillStyle = L.body; g.strokeStyle = INK; g.lineWidth = W.appendage;
       g.beginPath(); g.moveTo(-28, 8); g.lineTo(0, -88); g.lineTo(28, 8); g.closePath(); g.fill(); g.stroke();
       g.fillStyle = '#F7F1E3'; g.beginPath(); g.moveTo(-14, 2); g.lineTo(0, -52); g.lineTo(14, 2); g.closePath(); g.fill();
       g.restore();
@@ -588,15 +1219,27 @@ function drawHeadPart(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedS
       g.beginPath(); g.moveTo(rx0, ry0); g.quadraticCurveTo(cx, cy, tx, ty); g.stroke();
     }
   }
-  if (L.hat === 'bun') { g.fillStyle = L.hatCol || '#6B4A3A'; g.beginPath(); g.arc(hx + 10 + turn * 18, hy - rp - 8, 46, 0, Math.PI * 2); g.fill(); g.strokeStyle = INK; g.lineWidth = LW; g.stroke(); }
-  const head = new Path2D(); head.ellipse(hx, hy, rp, rp * 0.97, 0, 0, Math.PI * 2);
+  if (L.hat === 'bun') { g.fillStyle = L.hatCol || '#6B4A3A'; g.beginPath(); g.arc(hx + 10 + turn * 18, hy - rp - 8 + crownOff, 46, 0, Math.PI * 2); g.fill(); g.strokeStyle = INK; g.lineWidth = LW; g.stroke(); }
+  const head = new Path2D();
+  if (contourPts) {
+    contourPts.forEach(([x, y], i) => { if (i) head.lineTo(x, y); else head.moveTo(x, y); });
+    head.closePath();
+  } else {
+    head.ellipse(hx, hy, rp, rp * 0.97, 0, 0, Math.PI * 2);
+  }
   g.fillStyle = L.head; g.fill(head);
   g.save(); g.clip(head);
   g.fillStyle = shadeOf(L.head, 0.9); g.beginPath(); g.arc(hx + 52 + turn * 30, hy + 44, rp, 0, Math.PI * 2); g.rect(hx - 400, hy - 400, 800, 800); g.fill('evenodd');
   g.restore();
-  g.strokeStyle = INK; g.lineWidth = LW + 1; g.stroke(head);
+  if (contourPts) {
+    // thick–thin ink ring following the NEW contour path (never the old
+    // ellipse): width varies w0·(1 + RING_K·cos(θ − RING_THICK)) around it.
+    g.fillStyle = INK; g.fill(inkRingPath(contourPts, hx, hy, W.head), 'evenodd');
+  } else {
+    g.strokeStyle = INK; g.lineWidth = W.head; g.stroke(head);
+  }
   drawFace(g, L, S, fx, hy);
-  drawHat(g, L, hx + turn * 18, hy, rp);
+  drawHat(g, L, hx + turn * 18, hy + crownOff, rp);
   g.restore();
   g.restore();
 }
@@ -656,33 +1299,147 @@ function drawNeckwear(g: CanvasRenderingContext2D, L: ResolvedLook, bx: number, 
   }
 }
 
-function eye(g: CanvasRenderingContext2D, x: number, y: number, S: ResolvedState, side: number, L: ResolvedLook) {
-  const [lx, ly] = S.look; const m = S.mood; const bl = S.blink || 0;
-  g.fillStyle = INK; g.strokeStyle = INK;
-  if (m === 'happy' || m === 'laugh' || m === 'relieved' || (m === 'proud' && side > 0 && false)) {
-    g.lineWidth = 10; g.beginPath(); g.arc(x, y + 10, 20, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); return;
-  }
-  if (m === 'dizzy') { g.lineWidth = 6; g.beginPath(); for (let a = 0; a < 12; a += 0.3) { const rr = a * 1.6; g.lineTo(x + Math.cos(a * side) * rr, y + Math.sin(a * side) * rr); } g.stroke(); return; }
-  if (m === 'angry' && false) return;
-  if (m === 'shock') {
-    g.fillStyle = '#FFFFFF'; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y, 26, 30, 0, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = INK; g.beginPath(); g.arc(x + lx * 8, y + ly * 8, 7, 0, 7); g.fill(); return;
-  }
-  if (m === 'awe') {           // wide like shock, but a bigger sparkling pupil
-    g.fillStyle = '#FFFFFF'; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y, 26, 30, 0, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = INK; g.beginPath(); g.arc(x + lx * 8, y + ly * 8, 9, 0, 7); g.fill();
-    g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(x + lx * 8 - 3, y + ly * 8 - 3, 3, 0, 7); g.fill(); return;
-  }
-  if (bl > 0.6) { g.lineWidth = 8; g.beginPath(); g.moveTo(x - 14, y + 4); g.quadraticCurveTo(x, y + 10, x + 14, y + 4); g.stroke(); return; }
+// ═══════════════════════════════════════════════════════════════════════════
+// FACE_TABLE (v7 P3 Seat 11, finding p3-11) — the ONE declarative face table.
+//
+// Step 1 of the migration extracted the glyph painters (paintEye* /
+// paintMouth below) as clean units; step 2 expresses all 19 moods as rows
+// in this table. The table REPLACES both former sources of brow/face truth:
+// the inline brow dict that lived in drawFace, and the hand-copied
+// BROW_TABLE that lived in face.ts — face.ts now DERIVES its BROW_TABLE
+// view from these rows (a projection, not a copy), so there is exactly one
+// brow/face table in the tree. Step 3 keeps the dynamic channels as
+// POST-TABLE layers in their historical order: talk override (mouth),
+// browLift/browTilt offsets (brows), gaze pupils (eye), then sweat / tears
+// / extras — none of that lives in a row.
+//
+// A row is pure DATA (branch-ready for the deferred Rust half, board rule):
+//   brow       [lift, tilt] — tilt is the UNSIGNED per-side value; the
+//              painter applies tilt·s per side (tilt > 0 = inner end lower).
+//   browSide   per-side REPLACEMENTS as [lift, SIGNED tilt] for the
+//              asymmetric moods (the signed tilt is the exact value the
+//              pre-table painter assigned for that side).
+//   browNote   the authoring note face.ts's BROW_TABLE view carries.
+//   eye        glyph kind; 'wide' rows carry pupilR (+ sparkle for awe);
+//              'pupil' rows may carry lid (heavy-lid offset; absent = no
+//              lid), glint (white catch-light), pupilScaleY (deadpan 0.8)
+//              and slitLeft (suspicious: viewer's-left pupil slit 0.55).
+//   mouth      glyph kind for paintMouth (the talk override and the shock
+//              row's talk-continuous height stay in the dispatch, below).
+//   blush / forceSweat / forceTears — mood-forced layers: the mood alone
+//              paints blush cheeks / the sweat drop / the tear ellipses
+//              even when the matching extra/state channel is absent.
+// Every value below is transcribed from the pre-migration painter; the
+// proof is Seat 1's matrix (tests/face-table, 2,152 cells byte-identical).
+// ═══════════════════════════════════════════════════════════════════════════
+export type EyeKind = 'arc' | 'spiral' | 'wide' | 'pupil';
+export type MouthKind = 'shockOpen' | 'laugh' | 'smile' | 'smirk' | 'worriedWaver' | 'angryFrown' | 'sadFrown' | 'flat' | 'determinedLine' | 'embarrassedWaver' | 'aweOpen' | 'suspiciousSlope' | 'puzzledSlope' | 'relievedSmile' | 'neutralCurve';
+
+export interface FaceRow {
+  brow: [number, number];
+  browSide?: { left?: [number, number]; right?: [number, number] };
+  browNote?: string;
+  eye: EyeKind;
+  pupilR?: number;
+  sparkle?: boolean;
+  lid?: number;
+  glint?: boolean;
+  pupilScaleY?: number;
+  slitLeft?: boolean;
+  mouth: MouthKind;
+  blush?: boolean;
+  forceSweat?: boolean;
+  forceTears?: boolean;
+}
+
+export const FACE_TABLE: Record<Mood, FaceRow> = {
+  neutral: { brow: [4, 0], eye: 'pupil', mouth: 'neutralCurve' },
+  smug: { brow: [-8, 10], browSide: { right: [16, -4] }, browNote: 'asymmetric in the renderer: one brow lifts to 16/−4', eye: 'pupil', lid: 0, mouth: 'smirk' },
+  happy: { brow: [8, 0], eye: 'arc', mouth: 'smile' },
+  laugh: { brow: [10, 0], eye: 'arc', mouth: 'laugh', blush: true },
+  shock: { brow: [24, 0], eye: 'wide', pupilR: 7, mouth: 'shockOpen' },
+  worried: { brow: [10, -16], eye: 'pupil', glint: true, mouth: 'worriedWaver', forceSweat: true },
+  angry: { brow: [-10, 22], eye: 'pupil', mouth: 'angryFrown' },
+  sad: { brow: [8, -18], eye: 'pupil', glint: true, mouth: 'sadFrown', forceTears: true },
+  sly: { brow: [-6, 12], browSide: { right: [16, -4] }, browNote: 'asymmetric in the renderer: one brow lifts to 16/−4', eye: 'pupil', lid: 0, mouth: 'smirk' },
+  proud: { brow: [6, 4], eye: 'pupil', lid: 0, mouth: 'smile', blush: true },
+  tired: { brow: [-2, 0], eye: 'pupil', lid: 6, mouth: 'flat' },
+  dizzy: { brow: [14, 0], browNote: 'the spiral eyes are the read — the brow barely registers', eye: 'spiral', mouth: 'flat' },
+  determined: { brow: [-4, 16], eye: 'pupil', lid: 0, mouth: 'determinedLine' },
+  embarrassed: { brow: [12, -10], eye: 'pupil', mouth: 'embarrassedWaver', blush: true },
+  awe: { brow: [26, 0], eye: 'wide', pupilR: 9, sparkle: true, mouth: 'aweOpen' },
+  suspicious: { brow: [-2, 6], browSide: { left: [18, -6] }, browNote: 'asymmetric in the renderer: one brow lifts to 18/−6, and one eye is drawn as a slit', eye: 'pupil', slitLeft: true, mouth: 'suspiciousSlope' },
+  relieved: { brow: [14, -4], eye: 'arc', mouth: 'relievedSmile' },
+  puzzled: { brow: [6, 4], browSide: { left: [16, -2], right: [-2, 8] }, browNote: 'fully asymmetric in the renderer: brows at 16/−2 and −2/8 per side', eye: 'pupil', mouth: 'puzzledSlope' },
+  deadpan: { brow: [2, 0], browNote: 'near-flat by design — emphasis reads through the accent, not the brow', eye: 'pupil', lid: 8, pupilScaleY: 0.8, mouth: 'flat' },
+};
+
+// ── eye glyph painters (extracted units; each paints ONE eye glyph) ───────
+function paintEyeArc(g: CanvasRenderingContext2D, x: number, y: number) {
+  g.lineWidth = 10; g.beginPath(); g.arc(x, y + 10, 20, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+}
+function paintEyeSpiral(g: CanvasRenderingContext2D, x: number, y: number, side: number) {
+  g.lineWidth = 6; g.beginPath(); for (let a = 0; a < 12; a += 0.3) { const rr = a * 1.6; g.lineTo(x + Math.cos(a * side) * rr, y + Math.sin(a * side) * rr); } g.stroke();
+}
+function paintEyeWide(g: CanvasRenderingContext2D, x: number, y: number, lx: number, ly: number, row: FaceRow) {
+  g.fillStyle = '#FFFFFF'; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y, 26, 30, 0, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = INK; g.beginPath(); g.arc(x + lx * 8, y + ly * 8, row.pupilR ?? 7, 0, 7); g.fill();
+  if (row.sparkle) { g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(x + lx * 8 - 3, y + ly * 8 - 3, 3, 0, 7); g.fill(); }
+}
+function paintEyeClosed(g: CanvasRenderingContext2D, x: number, y: number) {
+  g.lineWidth = 8; g.beginPath(); g.moveTo(x - 14, y + 4); g.quadraticCurveTo(x, y + 10, x + 14, y + 4); g.stroke();
+}
+function paintEyePupil(g: CanvasRenderingContext2D, x: number, y: number, S: ResolvedState, side: number, L: ResolvedLook, row: FaceRow) {
+  const [lx, ly] = S.look; const bl = S.blink || 0;
   // pupil (suspicious: the viewer's-left eye is narrowed to a slit)
   const px = x + lx * 9, py = y + ly * 8;
-  g.beginPath(); g.ellipse(px, py, 13, 17 * (1 - bl * 0.6) * (m === 'suspicious' && side < 0 ? 0.55 : 1) * (m === 'deadpan' ? 0.8 : 1), 0, 0, 7); g.fill();
-  if (m === 'smug' || m === 'tired' || m === 'sly' || m === 'proud' || m === 'determined' || m === 'deadpan') {           // heavy lid over the top half
-    const lid = m === 'tired' ? 6 : m === 'deadpan' ? 8 : 0;
+  g.beginPath(); g.ellipse(px, py, 13, 17 * (1 - bl * 0.6) * (row.slitLeft && side < 0 ? 0.55 : 1) * (row.pupilScaleY ?? 1), 0, 0, 7); g.fill();
+  if (row.lid !== undefined) {           // heavy lid over the top half
+    const lid = row.lid;
     g.fillStyle = L.head; g.fillRect(x - 24, y - 28, 48, 26 + lid);
     g.lineWidth = 7; g.beginPath(); g.moveTo(x - 20, y - 2 + lid); g.lineTo(x + 20, y - 2 + lid); g.stroke();
   }
-  if (m === 'sad' || m === 'worried') { g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(px - 3, py - 5, 3.5, 0, 7); g.fill(); }
+  if (row.glint) { g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(px - 3, py - 5, 3.5, 0, 7); g.fill(); }
+}
+
+function eye(g: CanvasRenderingContext2D, x: number, y: number, S: ResolvedState, side: number, L: ResolvedLook, row: FaceRow) {
+  const [lx, ly] = S.look; const bl = S.blink || 0;
+  g.fillStyle = INK; g.strokeStyle = INK;
+  // The table's glyph kinds return BEFORE the blink branch — that order is
+  // what makes blink (and gaze) inert for the arc/spiral/wide moods, a
+  // measured fact Seat 1's suite §C pins. (Two pre-table branches were dead
+  // by construction — `proud && side > 0 && false`, `angry && false` — and
+  // are not carried into the table; they painted nothing.)
+  if (row.eye === 'arc') { paintEyeArc(g, x, y); return; }
+  if (row.eye === 'spiral') { paintEyeSpiral(g, x, y, side); return; }
+  if (row.eye === 'wide') { paintEyeWide(g, x, y, lx, ly, row); return; }
+  if (bl > 0.6) { paintEyeClosed(g, x, y); return; }
+  paintEyePupil(g, x, y, S, side, L, row);
+}
+
+// ── mouth glyph painters (extracted units; each paints ONE mouth glyph) ───
+function paintOpenMouth(g: CanvasRenderingContext2D, fx: number, my: number, w: number, h: number, tongue = true) {
+  g.beginPath(); g.ellipse(fx, my + h * 0.3, w, Math.max(4, h), 0, 0, 7); g.fillStyle = '#3A1A2A'; g.fill(); g.stroke();
+  if (tongue && h > 12) { g.save(); g.clip(); g.fillStyle = '#E2697A'; g.beginPath(); g.ellipse(fx, my + h * 1.1, w * 0.7, h * 0.6, 0, 0, 7); g.fill(); g.restore(); }
+}
+function paintMouth(g: CanvasRenderingContext2D, kind: MouthKind, fx: number, my: number, t: number) {
+  switch (kind) {
+    case 'shockOpen': paintOpenMouth(g, fx, my, 16, 20 + t * 6); return;
+    case 'laugh': { g.beginPath(); g.moveTo(fx - 40, my - 6); g.quadraticCurveTo(fx, my - 2, fx + 40, my - 6); g.quadraticCurveTo(fx + 34, my + 52, fx, my + 52); g.quadraticCurveTo(fx - 34, my + 52, fx - 40, my - 6); g.closePath(); g.fillStyle = '#3A1A2A'; g.fill(); g.save(); g.clip(); g.fillStyle = '#E2697A'; g.beginPath(); g.ellipse(fx, my + 50, 24, 18, 0, 0, 7); g.fill(); g.fillStyle = '#FFFFFF'; g.fillRect(fx - 40, my - 10, 80, 12); g.restore(); g.stroke(); return; }
+    case 'smile': { g.beginPath(); g.moveTo(fx - 28, my); g.quadraticCurveTo(fx, my + 26, fx + 28, my); g.stroke(); return; }
+    case 'smirk': { g.beginPath(); g.moveTo(fx - 22, my + 6); g.quadraticCurveTo(fx + 4, my + 16, fx + 24, my - 4); g.stroke(); return; }
+    case 'worriedWaver': { g.beginPath(); g.moveTo(fx - 26, my + 8); g.bezierCurveTo(fx - 12, my - 4, fx + 8, my + 14, fx + 26, my + 2); g.stroke(); return; }
+    case 'angryFrown': { g.beginPath(); g.moveTo(fx - 30, my + 12); g.quadraticCurveTo(fx, my - 8, fx + 30, my + 12); g.stroke(); g.lineWidth = 5; g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(fx - 24, my - 2, 48, 14, 6); g.fill(); g.stroke(); return; }
+    case 'sadFrown': { g.beginPath(); g.moveTo(fx - 24, my + 12); g.quadraticCurveTo(fx, my - 4, fx + 24, my + 12); g.stroke(); return; }
+    case 'flat': { g.beginPath(); g.moveTo(fx - 18, my + 6); g.lineTo(fx + 18, my + 6); g.stroke(); return; }
+    case 'determinedLine': { g.beginPath(); g.moveTo(fx - 24, my + 5); g.lineTo(fx + 24, my + 1); g.stroke(); return; }
+    case 'embarrassedWaver': { g.beginPath(); g.moveTo(fx - 17, my + 4); g.quadraticCurveTo(fx - 8, my - 2, fx, my + 4); g.quadraticCurveTo(fx + 8, my + 10, fx + 17, my + 4); g.stroke(); return; }
+    case 'aweOpen': paintOpenMouth(g, fx, my, 11, 13, false); return;
+    case 'suspiciousSlope': { g.beginPath(); g.moveTo(fx - 22, my); g.quadraticCurveTo(fx, my + 2, fx + 24, my + 9); g.stroke(); return; }
+    case 'puzzledSlope': { g.beginPath(); g.moveTo(fx - 16, my + 5); g.quadraticCurveTo(fx, my + 1, fx + 16, my - 1); g.stroke(); return; }
+    case 'relievedSmile': { g.beginPath(); g.moveTo(fx - 20, my); g.quadraticCurveTo(fx, my + 18, fx + 20, my); g.stroke(); g.fillStyle = '#3A1A2A'; g.beginPath(); g.ellipse(fx, my + 16, 5, 3, 0, 0, 7); g.fill(); return; }
+    case 'neutralCurve': { g.beginPath(); g.moveTo(fx - 20, my + 2); g.quadraticCurveTo(fx, my + 14, fx + 20, my + 2); g.stroke(); return; }
+  }
 }
 
 // fx = the FEATURE centre x (head centre + headTurn*30, passed by drawHeadPart); every feature
@@ -691,17 +1448,16 @@ function eye(g: CanvasRenderingContext2D, x: number, y: number, S: ResolvedState
 // both are exact no-ops (ex 46, ey hy+4) at headTurn 0 / camPitch 0.
 function drawFace(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedState, fx: number, hy: number) {
   const m = S.mood, ex = 46 * (1 - 0.18 * Math.abs(S.headTurn || 0)), ey = hy + 4 + (S.camPitch || 0) * 8;
-  // eyebrows
-  const brow = { neutral: [4, 0], smug: [-8, 10], happy: [8, 0], laugh: [10, 0], shock: [24, 0], worried: [10, -16], angry: [-10, 22],
-    sad: [8, -18], sly: [-6, 12], proud: [6, 4], tired: [-2, 0], dizzy: [14, 0],
-    determined: [-4, 16], embarrassed: [12, -10], awe: [26, 0], suspicious: [-2, 6], relieved: [14, -4],
-    puzzled: [6, 4], deadpan: [2, 0] }[m] || [4, 0];
+  // The mood's FACE_TABLE row (v7 P3 Seat 11). An out-of-union mood falls
+  // back to the neutral row — the pre-table painter's own fallback
+  // (brow `|| [4, 0]`, pupil eye, final-else mouth).
+  const row = FACE_TABLE[m] ?? FACE_TABLE.neutral;
+  // eyebrows — the row's base brow, its per-side replacement where the row
+  // carries one, then the POST-TABLE brow channels.
   g.strokeStyle = INK; g.lineWidth = 12;
   [-1, 1].forEach((s) => {
-    let lift = brow[0], tilt = brow[1] * s;           // tilt > 0: inner end lower (angry)
-    if ((m === 'smug' || m === 'sly') && s > 0) { lift = 16; tilt = -4; }
-    if (m === 'suspicious' && s < 0) { lift = 18; tilt = -6; }   // one brow cocked up
-    if (m === 'puzzled') { if (s < 0) { lift = 16; tilt = -2; } else { lift = -2; tilt = 8; } }   // one brow up, one brow down — the whole read
+    const sideRow = s < 0 ? row.browSide?.left : row.browSide?.right;
+    let lift = sideRow ? sideRow[0] : row.brow[0], tilt = sideRow ? sideRow[1] : row.brow[1] * s;           // tilt > 0: inner end lower (angry)
     // v6 brow channels (Agent 07 seam c): offsets ride AFTER the mood's own
     // brow (incl. its per-side overrides), so asymmetry survives and the
     // offset is mood-independent — at 0/0 this is the pre-v6 arithmetic.
@@ -710,42 +1466,29 @@ function drawFace(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedState
     g.beginPath(); g.moveTo(fx + s * (ex - 26), y + tilt * 0.5); g.quadraticCurveTo(fx + s * ex, y - 7, fx + s * (ex + 26), y - tilt * 0.5);
     g.stroke();
   });
-  eye(g, fx - ex, ey, S, -1, L); eye(g, fx + ex, ey, S, 1, L);
+  eye(g, fx - ex, ey, S, -1, L, row); eye(g, fx + ex, ey, S, 1, L, row);
   if (L.extra.includes('glasses')) { g.strokeStyle = INK; g.lineWidth = 5; [-1, 1].forEach((s) => { g.beginPath(); g.arc(fx + s * ex, ey, 30, 0, 7); g.stroke(); }); g.beginPath(); g.moveTo(fx - 16, ey - 4); g.lineTo(fx + 16, ey - 4); g.stroke(); }
   if (L.extra.includes('monocle')) { g.strokeStyle = '#C9A13B'; g.lineWidth = 5; g.beginPath(); g.arc(fx + ex, ey, 30, 0, 7); g.stroke(); g.beginPath(); g.moveTo(fx + ex + 22, ey + 22); g.quadraticCurveTo(fx + ex + 40, ey + 90, fx + ex + 10, ey + 140); g.stroke(); }
-  if (L.extra.includes('blush') || m === 'laugh' || m === 'proud' || m === 'embarrassed') { g.fillStyle = 'rgba(240,120,130,0.35)'; [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(fx + s * 78, ey + 40, 22, 12, 0, 0, 7); g.fill(); }); }
+  if (L.extra.includes('blush') || row.blush) { g.fillStyle = 'rgba(240,120,130,0.35)'; [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(fx + s * 78, ey + 40, 22, 12, 0, 0, 7); g.fill(); }); }
   if (L.extra.includes('freckles')) { g.fillStyle = '#C98A64'; [-1, 1].forEach((s) => [[0, 0], [12, 8], [-10, 10]].forEach(([dx, dy]) => { g.beginPath(); g.arc(fx + s * (74 + dx), ey + 36 + dy, 3.5, 0, 7); g.fill(); })); }
-  // mouth
+  // mouth — dispatch order is the pre-table order, preserved exactly:
+  // shock's own talk-continuous open mouth first, laugh's fixed mouth
+  // second (talk-inert), then the POST-TABLE talk override, then the
+  // row's mouth glyph.
   const my = ey + 62, t = S.talk || 0;
   g.strokeStyle = INK; g.fillStyle = INK; g.lineWidth = 8;
-  const openMouth = (w: number, h: number, tongue = true) => {
-    g.beginPath(); g.ellipse(fx, my + h * 0.3, w, Math.max(4, h), 0, 0, 7); g.fillStyle = '#3A1A2A'; g.fill(); g.stroke();
-    if (tongue && h > 12) { g.save(); g.clip(); g.fillStyle = '#E2697A'; g.beginPath(); g.ellipse(fx, my + h * 1.1, w * 0.7, h * 0.6, 0, 0, 7); g.fill(); g.restore(); }
-  };
-  if (m === 'shock') openMouth(16, 20 + t * 6);
-  else if (m === 'laugh') { g.beginPath(); g.moveTo(fx - 40, my - 6); g.quadraticCurveTo(fx, my - 2, fx + 40, my - 6); g.quadraticCurveTo(fx + 34, my + 52, fx, my + 52); g.quadraticCurveTo(fx - 34, my + 52, fx - 40, my - 6); g.closePath(); g.fillStyle = '#3A1A2A'; g.fill(); g.save(); g.clip(); g.fillStyle = '#E2697A'; g.beginPath(); g.ellipse(fx, my + 50, 24, 18, 0, 0, 7); g.fill(); g.fillStyle = '#FFFFFF'; g.fillRect(fx - 40, my - 10, 80, 12); g.restore(); g.stroke(); }
-  else if (t > 0.05) openMouth(14 + t * 10, 6 + t * 18);
-  else if (m === 'happy' || m === 'proud') { g.beginPath(); g.moveTo(fx - 28, my); g.quadraticCurveTo(fx, my + 26, fx + 28, my); g.stroke(); }
-  else if (m === 'smug' || m === 'sly') { g.beginPath(); g.moveTo(fx - 22, my + 6); g.quadraticCurveTo(fx + 4, my + 16, fx + 24, my - 4); g.stroke(); }
-  else if (m === 'worried') { g.beginPath(); g.moveTo(fx - 26, my + 8); g.bezierCurveTo(fx - 12, my - 4, fx + 8, my + 14, fx + 26, my + 2); g.stroke(); }
-  else if (m === 'angry') { g.beginPath(); g.moveTo(fx - 30, my + 12); g.quadraticCurveTo(fx, my - 8, fx + 30, my + 12); g.stroke(); g.lineWidth = 5; g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(fx - 24, my - 2, 48, 14, 6); g.fill(); g.stroke(); }
-  else if (m === 'sad') { g.beginPath(); g.moveTo(fx - 24, my + 12); g.quadraticCurveTo(fx, my - 4, fx + 24, my + 12); g.stroke(); }
-  else if (m === 'tired' || m === 'dizzy' || m === 'deadpan') { g.beginPath(); g.moveTo(fx - 18, my + 6); g.lineTo(fx + 18, my + 6); g.stroke(); }
-  else if (m === 'determined') { g.beginPath(); g.moveTo(fx - 24, my + 5); g.lineTo(fx + 24, my + 1); g.stroke(); }
-  else if (m === 'embarrassed') { g.beginPath(); g.moveTo(fx - 17, my + 4); g.quadraticCurveTo(fx - 8, my - 2, fx, my + 4); g.quadraticCurveTo(fx + 8, my + 10, fx + 17, my + 4); g.stroke(); }
-  else if (m === 'awe') openMouth(11, 13, false);
-  else if (m === 'suspicious') { g.beginPath(); g.moveTo(fx - 22, my); g.quadraticCurveTo(fx, my + 2, fx + 24, my + 9); g.stroke(); }
-  else if (m === 'puzzled') { g.beginPath(); g.moveTo(fx - 16, my + 5); g.quadraticCurveTo(fx, my + 1, fx + 16, my - 1); g.stroke(); }
-  else if (m === 'relieved') { g.beginPath(); g.moveTo(fx - 20, my); g.quadraticCurveTo(fx, my + 18, fx + 20, my); g.stroke(); g.fillStyle = '#3A1A2A'; g.beginPath(); g.ellipse(fx, my + 16, 5, 3, 0, 0, 7); g.fill(); }
-  else { g.beginPath(); g.moveTo(fx - 20, my + 2); g.quadraticCurveTo(fx, my + 14, fx + 20, my + 2); g.stroke(); }
+  if (row.mouth === 'shockOpen') paintMouth(g, row.mouth, fx, my, t);
+  else if (row.mouth === 'laugh') paintMouth(g, row.mouth, fx, my, t);
+  else if (t > 0.05) paintOpenMouth(g, fx, my, 14 + t * 10, 6 + t * 18);
+  else paintMouth(g, row.mouth, fx, my, t);
   if (L.extra.includes('mustache')) {
     g.fillStyle = L.mustacheCol || '#3A2A22'; g.strokeStyle = INK; g.lineWidth = 4;
     g.beginPath(); g.moveTo(fx, my - 18); g.bezierCurveTo(fx - 20, my - 32, fx - 60, my - 22, fx - 64, my - 2); g.bezierCurveTo(fx - 44, my - 8, fx - 20, my - 4, fx, my - 10);
     g.bezierCurveTo(fx + 20, my - 4, fx + 44, my - 8, fx + 64, my - 2); g.bezierCurveTo(fx + 60, my - 22, fx + 20, my - 32, fx, my - 18); g.fill(); g.stroke();
   }
   if (L.extra.includes('pencil')) { g.save(); g.translate(fx + 132, hy - 50); g.rotate(-0.5); g.fillStyle = '#F2C230'; g.fillRect(-8, -60, 16, 120); g.fillStyle = '#E58A9A'; g.fillRect(-8, -70, 16, 14); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(-8, -70, 16, 130); g.restore(); }
-  if (S.sweat || m === 'worried') { const k = S.sweat ?? 1; g.globalAlpha = Math.min(1, k); g.fillStyle = '#8FD3F4'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); const sx = fx + 104, sy = hy - 70; g.moveTo(sx, sy - 26); g.quadraticCurveTo(sx + 18, sy, sx, sy + 12); g.quadraticCurveTo(sx - 18, sy, sx, sy - 26); g.fill(); g.stroke(); g.globalAlpha = 1; }
-  if (S.tears || m === 'sad') { g.fillStyle = '#8FD3F4'; [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(fx + s * (ex + 6), ey + 40, 7, 14, 0, 0, 7); g.fill(); }); }
+  if (S.sweat || row.forceSweat) { const k = S.sweat ?? 1; g.globalAlpha = Math.min(1, k); g.fillStyle = '#8FD3F4'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); const sx = fx + 104, sy = hy - 70; g.moveTo(sx, sy - 26); g.quadraticCurveTo(sx + 18, sy, sx, sy + 12); g.quadraticCurveTo(sx - 18, sy, sx, sy - 26); g.fill(); g.stroke(); g.globalAlpha = 1; }
+  if (S.tears || row.forceTears) { g.fillStyle = '#8FD3F4'; [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(fx + s * (ex + 6), ey + 40, 7, 14, 0, 0, 7); g.fill(); }); }
 }
 
 function drawHat(g: CanvasRenderingContext2D, L: ResolvedLook, hx: number, hy: number, r: number) {
@@ -859,6 +1602,10 @@ export class Toon {
   group: THREE.Group; pivot: THREE.Group; key: string; H: number;
   _facePos: THREE.Vector3; st: ToonState | undefined; hands: Hands | undefined;
   perspective: boolean; envMatch: boolean; multiPlane: boolean;
+  /** canvas re-anchor of the last painted state (v7 P2 D4): the mesh is
+   *  counter-offset by this each set(), so the figure's world position is
+   *  unchanged — see solveCanvasAnchor. */
+  _anchor: CanvasAnchor = { ax: 0, ay: 0 };
   /** world Y of the surface the character stands on (shots raise it for platforms/benches) */
   groundY = 0;
   headCanvas: HTMLCanvasElement | null; headG: CanvasRenderingContext2D | null; headTex: THREE.CanvasTexture | null;
@@ -928,12 +1675,72 @@ export class Toon {
     // shots re-call set() every frame for every toon they show, so the first visible frame re-issues
     // its state and repaints iff it differs from the last *painted* key.
     if (this.group.visible === false) return this;
-    const key = JSON.stringify(st, (k: string, v: unknown) => (typeof v === 'function' ? (v.name || String(v).length) : typeof v === 'number' ? Math.round(v * 100) / 100 : v));
+    // REPAINT KEY (audited v7 P3, p3-04; F-1 fixed v7 P3, p3-04 §F-1):
+    // this stringify is GENERIC over the whole state object — every
+    // enumerable field of st is in the key, including bodyPitch /
+    // bodyPitchCounter (the TaleRender state-key defect was a
+    // HAND-MAINTAINED key omitting a painted channel; this key cannot
+    // omit one). The look is NOT in the key — restyle() resets this.key.
+    //
+    // F-1 (Seat 1's field audit, p3-01 §4): the pre-fix key rounded every
+    // number to 2 dp, so sub-0.01 steps CROSSING a painter threshold
+    // collided and the repaint was skipped (blink 0.596→0.604 across
+    // eye()'s bl > 0.6; talk 0.046→0.054 across drawFace's t > 0.05;
+    // tears 0→0.004 across truthiness). The fix is EXACT keying, not a
+    // finer rounding — any fixed-decimal rounding has a collision band
+    // around every threshold on its grid. Numbers now serialize at full
+    // float64 precision: JSON number serialization is shortest-round-trip,
+    // hence INJECTIVE over finite doubles, so two different numeric
+    // states can never share a key, at any threshold, direct or derived,
+    // present or future. As a second, explicit layer, the censused
+    // discrete painter branches append their side-of-threshold bits
+    // (computed from the RAW state), so the threshold respect is visible
+    // in the key itself and survives any future re-quantization:
+    //   blink > 0.6        eye(): the closed-lid line replaces the pupil
+    //   talk > 0.05        drawFace: open mouth replaces the mood mouth
+    //   talk > 1/3         openMouth: h = 6+18t crosses h > 12 (tongue)
+    //   tears truthy       drawFace: tear ellipses paint at ANY nonzero
+    //   sweat truthy       drawFace: the sweat drop paints at ANY nonzero
+    //   strideU > 0        leg painter + anchor: gaitSweep stance-linear
+    //                      profile replaces the legacy sinusoid (a real
+    //                      discontinuity at 0, unlike the continuous
+    //                      clamps — squash saturation, sit-dangle blend —
+    //                      whose crossings are continuous and are covered
+    //                      by exact keying alone)
+    // Residual, unchanged and out of F-1 scope: functions still key by
+    // name/length only, and non-finite numbers serialize as null.
+    // Cost note: exact keying can repaint on last-bit float differences
+    // between mathematically-equal states; producers are deterministic
+    // functions of t, so a held state reproduces bit-identical values
+    // and still hits the key — the cost lands only on genuinely
+    // different states, which is the correctness side of the trade.
+    const thrBits =
+      ((st.blink ?? 0) > 0.6 ? '1' : '0') +
+      ((st.talk ?? 0) > 0.05 ? '1' : '0') +
+      ((st.talk ?? 0) > 1 / 3 ? '1' : '0') +
+      (st.tears ? '1' : '0') +
+      (st.sweat ? '1' : '0') +
+      (st.strideU != null && st.strideU > 0 ? '1' : '0');
+    const key = JSON.stringify(st, (k: string, v: unknown) => (typeof v === 'function' ? (v.name || String(v).length) : v)) + '|' + thrBits;
     if (key === this.key) { this.syncBlob(); return this; }
     this.key = key; this.st = st;
     // sitOn (metres above the feet line) becomes sitDrop (stage units) for drawToon; the repaint
     // key above is computed from the ORIGINAL st, which already contains sitOn.
     const drawSt: ToonState = st.sitOn != null && st.sitDrop == null ? { ...st, sitDrop: st.sitOn * 1024 / this.H } : st;
+    // Canvas re-anchor compensation (v7 P2 D4): drawToon shifts a
+    // canvas-overflowing figure inside its texture by _anchor; shifting
+    // the MESH by the opposite world amount (anchor units are stage
+    // units; the plane scale is H/1024 m per unit) keeps every painted
+    // pixel at its un-anchored world position — the ground anchor, seat
+    // contact and attach3D hand mapping (which reads stage coords and
+    // goes through this mesh) are all preserved exactly. At anchor 0
+    // this writes the construction position (0, 0, 0).
+    this._anchor = solveCanvasAnchor(this.look, drawSt);
+    {
+      const s = this.H / 1024;
+      this.mesh.position.set(-this._anchor.ax * s, this._anchor.ay * s, 0);
+      if (this.headMesh) this.headMesh.position.set(-this._anchor.ax * s, this._anchor.ay * s, 0);
+    }
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height);
     // Anchor the unchanged 512x1024 stage inside the larger canvas. drawToon returns hands in STAGE
     // coordinates: they are computed purely from stage-space numbers inside drawToon and never read the
@@ -1075,41 +1882,10 @@ export function camPitchOf(toon: Toon, camPos: { x: number; y: number; z: number
   return clamp(pitchAng / 0.9, -1, 1);
 }
 
-// ---------- skill-library metadata (v5, D4 §5.1) ----------
-// One meta row per library item, declared next to the data it describes; Squad 10's
-// library/*.md docs are generated from these rows so the docs cannot drift from the code.
-// Previews are always engine renders (castsheet / sheets), never generated art (Hard Law 2).
-const moodMeta = (name: Mood, display: string, since: string): LibraryItemMeta => ({
-  id: `mood.${name}`, kind: 'mood', name: display, snippet: `p.set({ mood: '${name}' })`,
-  captionSafe: 'face-only change; nothing enters the caption zone', preview: `library/previews/mood-${name}.jpg`,
-  optIn: `mood: '${name}'`, since,
-});
-export const MOODS_LIBRARY: LibraryItemMeta[] = [
-  moodMeta('neutral', 'Neutral', 'pre-5.0'), moodMeta('smug', 'Smug', 'pre-5.0'), moodMeta('happy', 'Happy', 'pre-5.0'),
-  moodMeta('laugh', 'Laugh', 'pre-5.0'), moodMeta('shock', 'Shock', 'pre-5.0'), moodMeta('worried', 'Worried', 'pre-5.0'),
-  moodMeta('angry', 'Angry', 'pre-5.0'), moodMeta('sad', 'Sad', 'pre-5.0'), moodMeta('sly', 'Sly', 'pre-5.0'),
-  moodMeta('proud', 'Proud', 'pre-5.0'), moodMeta('tired', 'Tired', 'pre-5.0'), moodMeta('dizzy', 'Dizzy', 'pre-5.0'),
-  moodMeta('determined', 'Determined', '4.0'), moodMeta('embarrassed', 'Embarrassed', '4.0'), moodMeta('awe', 'Awe', '4.0'),
-  moodMeta('suspicious', 'Suspicious', '4.0'), moodMeta('relieved', 'Relieved', '4.0'),
-  moodMeta('puzzled', 'Puzzled — one brow up, one down; the thinking-it-over face', '5.0'),
-  moodMeta('deadpan', 'Deadpan — heavy lids, flat mouth; the micro-beat after a reveal', '5.0'),
-];
-const hatMeta = (name: HatKind): LibraryItemMeta => ({
-  id: `hat.${name}`, kind: 'hat', name, snippet: `registerCast('hero', { hat: '${name}' })`,
-  captionSafe: 'identity field (lookSignature) — choose at registerCast time, never swap mid-film',
-  preview: `library/previews/hat-${name}.jpg`, optIn: `hat: '${name}'`, since: 'pre-5.0',
-});
-export const HATS_LIBRARY: LibraryItemMeta[] = HATS.map(hatMeta);
-const neckMeta = (name: NeckKind): LibraryItemMeta => ({
-  id: `neck.${name}`, kind: 'neck', name, snippet: `registerCast('hero', { neck: '${name}' })`,
-  captionSafe: 'identity field (lookSignature) — choose at registerCast time, never swap mid-film',
-  preview: `library/previews/neck-${name}.jpg`, optIn: `neck: '${name}'`, since: 'pre-5.0',
-});
-export const NECKS_LIBRARY: LibraryItemMeta[] = NECKS.map(neckMeta);
+// ---------- catalog registration (v7 P2) ----------
+// Catalog metadata lives ONLY in library/index.json (the single source
+// of truth; scripts/library_check.py gates it). This module owns the
+// runtime registries the catalog's existence check greps: the Mood /
+// HatKind / NeckKind unions above and the MOODS / HATS / NECKS lists.
 /** the extra strings drawFace/drawPattern actually honour (unknown strings are silently ignored) */
 export const EXTRAS: readonly string[] = ['mustache', 'glasses', 'freckles', 'blush', 'pencil', 'monocle'];
-export const EXTRAS_LIBRARY: LibraryItemMeta[] = EXTRAS.map((name) => ({
-  id: `extra.${name}`, kind: 'extra' as const, name, snippet: `registerCast('hero', { extra: ['${name}'] })`,
-  captionSafe: 'identity field (lookSignature) — choose at registerCast time, never swap mid-film',
-  preview: `library/previews/extra-${name}.jpg`, optIn: `extra: ['${name}']`, since: 'pre-5.0',
-}));

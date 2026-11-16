@@ -5,8 +5,8 @@ Duration (estimate): **13.13 s**, 3 lines (2 shots: the exterior spans lines 0�
 
 | Shot | At | Lines | Render check |
 |---|---|---|---|
-| S01 | cut(0) = 0 | 0–1 | Arc establish around Finn → push-in (framing tightens medium → mediumClose, both solver-set) → pan-follow as he walks to the door, camera leading him. He arrives AT the door as line 1 ends. |
-| S02 | cut(2) ≈ 9.02 | 2 | **THE MATCH CUT**: Finn's head must sit at the same screen position and scale as the last exterior frame — freeze both frames and compare. Then a slow 15% push with focus racking from Finn's distance to the closer distance; the keeper ladles (idle) at frame left. |
+| S01 | cut(0) = 0 | 0–1 | Arc establish around Finn → push-in (framing tightens medium → mediumClose, both solver-set) → pan-follow as he walks to the door, camera leading him. He arrives AT the door as line 1 ends. | <!-- gate: human-only -->
+| S02 | cut(2) ≈ 9.02 | 2 | **THE MATCH CUT**: Finn's head must sit at the same screen position and scale as the last exterior frame — freeze both frames and compare. Then a slow 15% push with focus racking from Finn's distance to the closer distance; the keeper ladles (idle) at frame left. | <!-- gate: human-only -->
 
 ## Engine features exercised
 - `cinema.arcMove`, `cinema.pushIn`, `cinema.panFollow`, `cinema.camForScale` (medium/mediumClose scale table)
@@ -17,6 +17,6 @@ Duration (estimate): **13.13 s**, 3 lines (2 shots: the exterior spans lines 0�
 
 ## QA pass criteria
 - Canvas overflow: none.
-- Match-cut measurement: head-centre screen position in the last S01 frame vs first S02 frame — within a few % of frame width; head size within ~5%.
-- No camera pop at the arc→push or push→follow segment boundaries (positions are continuous by construction; verify).
-- Focus rack must be visible on the keeper↔Finn depth difference by S02's end.
+- Match-cut measurement: head-centre screen position in the last S01 frame vs first S02 frame — within a few % of frame width; head size within ~5%. <!-- gate: human-only -->
+- No camera pop at the arc→push or push→follow segment boundaries (positions are continuous by construction; verify). <!-- gate: human-only -->
+- Focus rack must be visible on the keeper↔Finn depth difference by S02's end. <!-- gate: human-only -->

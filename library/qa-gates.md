@@ -24,12 +24,15 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
   line 2–3.5 s, ≤15 % of lines > 4 s, max inter-line gap ≤ 0.6 s, rate
   2.3–3.4 wps; C2 simulation (the engine's own chunk-end rule, captions.md
   §2): median display ≥ 0.65 s, ≤20 % of chunks < 0.45 s, ≤1 chunk > 2.2 s.
+  The enforcing computation is the capture check's `CAPTION DISPLAY
+  (C2)` line, aggregated from the caption audit's per-chunk windows;
+  under `CAP_CHECK=strict` (Gate 2) a C2 violation FAILs the check.
   **Fix →** line splits in script.json, then re-run voice/words/mix
   (expensive — Gate 0 exists to catch these first); C2-only failures →
   re-chunk `caps` (no re-voice needed — caps are read at build time).
 
 - [ ] **Gate 2 — Capture check (strict).** Render lock.
-  `CAP_CHECK=strict … node tools/capture.mjs check`.
+  `CAP_CHECK=strict … node tools/capture_native.mjs check`.
   PASS: `CHECK OK` + `CANVAS OVERFLOW: none` + `CONTINUITY: clean` +
   caption audit with zero FAIL lines (min fit ≥ 0.75, max rendered width
   ≤ 850 px, 100 % lines authored, no display-time outliers).
@@ -42,6 +45,12 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
   line); under `CAP_CHECK=strict` its width/fit violations fold into the
   verdict. (The looser WARN-only form — audit printed, verdict unaffected
   — is what a plain `check` runs; Gate 2 requires the strict form.)
+  The same strict fold covers the caption-zone collision gate (v7 P3,
+  b2-15 M3): the check's `CAPTION ZONE GATE (M3)` line FAILs the check
+  under strict when a telemetry caption-zone entry's first sampled
+  frame is caption-visible (zone y 1340–1550; telemetry sampling is
+  0.25 s, not every frame; plaques/held props are not box-tracked by
+  any painter yet and remain Gate 3 sheet-review items).
   **Fix →** caps / shots.ts, `bun run build`, re-check.
 
 - [ ] **Gate 3 — Sheet review.** Render lock. `capture sheet --guides`;
@@ -87,3 +96,64 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
   was caught and fixed; anything not run is listed as NOT RUN.
   This is the honesty gate: an episode with an unrecorded gate is not
   done.
+
+---
+
+## Gate L — Examples gate (skill-release time, not per episode)
+
+Gates 0–7 are per-episode. Gate L guards the **shipped examples**
+(`library/examples/ex01…ex07`): every example is scaffolded, overlaid
+and strict-checked by `scripts/examples_gate.py`, and every
+machine-checkable line of its `CHECKS.md` is **asserted by the gate**
+(duration/line-count header vs `data/lines.json` + `script.json`;
+"Engine features exercised" symbols vs `src/shots.ts`; "Canvas
+overflow: none" and "Continuity: …" vs the strict check's verdict).
+This gate exists because D4 escaped exactly here: ex06 shipped with
+canvas-overflow staging while its CHECKS.md asserted "Canvas overflow:
+none" and no gate ever ran the example.
+
+- PASS: `EXAMPLES GATE: PASS` (exit 0) — every example green on every
+  leg (scaffold · overlay · build · strict · census).
+- A machine-checkable claim whose check **did not execute** (e.g. the
+  example is not bridged, so the strict check cannot run) is a FAIL,
+  never a skip.
+- CHECKS.md lines that are human judgement only (visual/render reads
+  no shipped tool can decide) must carry the marker
+  `<!-- gate: human-only -->` on the line. An **unmarked** human-only
+  line is a census FAIL. The marker never excuses a machine-checkable
+  claim — classification runs first.
+- Lines opening "Seat-verified numerics" are records of a past
+  verification, counted as evidence, not pass criteria.
+- Run: `python3 scripts/examples_gate.py` (CPU only, no render).
+  Release cannot pass with a red example.
+
+## Render-lock claim protocol (v7 P2, b2-19 P9)
+
+Gates 2–3 (and any `frames` / `sheet` / `video` run) are the only
+render-lock consumers: **one render-class run at a time per machine**,
+above all on the user's PC. Finn's DoD sheet run was killed by a
+collision with a parallel capture; he improvised "a logged claim".
+This section makes that improvisation the protocol — a claim is a
+file, not a courtesy.
+
+- **Claim file:** `~/.faceless-shorts/render-lock.claim` (JSON, one
+  object): `{"holder": "<agent/run id>", "what": "<gate or mode>",
+  "project": "<path>", "claimedAt": "<ISO time>", "host": "<name>"}`.
+  Create it BEFORE starting any render-class leg; if it already
+  exists and is fresh, DO NOT start — run CPU-only legs (check,
+  lint, census) or wait.
+- **Log:** every claim and release appends one line to
+  `~/.faceless-shorts/render-lock.log`:
+  `<ISO time> CLAIM|RELEASE <holder> <what> <project>`.
+  The log is the audit trail Finn's run lacked; never truncate it.
+- **Release:** delete the claim file and log the RELEASE as the
+  render leg ends — including when it FAILS or is killed (a killed
+  holder's claim is released by the next agent only via the stale
+  rule below, and that release is logged as `RELEASE (stale)`).
+- **Stale rule:** a claim older than 2 hours with no matching
+  RELEASE may be broken: log `RELEASE (stale)` naming the original
+  holder, then claim normally. Never break a fresher claim.
+- **Scope:** the lock covers render-class work only (Gate 2/3 legs,
+  `capture_native frames|sheet|video|castsheet`). Strict `check`,
+  the examples gate, and all CPU gates run lock-free — they are
+  telemetry/CPU, and serialising them would buy nothing.
