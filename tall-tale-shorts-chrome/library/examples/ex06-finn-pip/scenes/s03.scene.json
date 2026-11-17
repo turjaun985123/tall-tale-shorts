@@ -1,0 +1,786 @@
+{
+ "format": "talerender-scene",
+ "version": 2,
+ "name": "ex06 S03 — Finn comes closer",
+ "time": 8.569,
+ "duration": 4.005,
+ "shot": {
+  "id": "S03",
+  "at": 8.569,
+  "duration": 4.005,
+  "line": 2,
+  "atmosphere": "noon",
+  "cues": [],
+  "events": []
+ },
+ "camera": {
+  "eye": [
+   0.85,
+   1.45,
+   6.4
+  ],
+  "target": [
+   0.85,
+   0.9,
+   0.3
+  ],
+  "fovY": 36,
+  "keys": [
+   {
+    "t": 0.0,
+    "eye": [
+     0.85,
+     1.45,
+     6.4
+    ],
+    "target": [
+     0.85,
+     0.9,
+     0.3
+    ],
+    "fovY": 36
+   },
+   {
+    "t": 4.005,
+    "eye": [
+     0.9,
+     1.4,
+     6.0
+    ],
+    "target": [
+     0.85,
+     0.9,
+     0.3
+    ],
+    "fovY": 36
+   }
+  ]
+ },
+ "lights": {
+  "key": {
+   "color": "#FFF0D6",
+   "intensity": 2.6,
+   "position": [
+    7.0,
+    12.0,
+    5.0
+   ],
+   "target": [
+    0.0,
+    0.0,
+    -2.0
+   ],
+   "shadow": true,
+   "shadowBox": 17.0,
+   "far": 80.0,
+   "bias": -0.0006,
+   "normalBias": 0.02
+  },
+  "rim": {
+   "color": "#FFFFFF",
+   "intensity": 0.4,
+   "position": [
+    -3.0,
+    3.0,
+    -3.0
+   ]
+  },
+  "hemisphere": {
+   "sky": "#CFE6FF",
+   "ground": "#7A9A52",
+   "intensity": 1.25
+  }
+ },
+ "post": {
+  "bokeh": {
+   "aperture": 0.001,
+   "focus": 7.0,
+   "maxblur": 0.007
+  },
+  "bloom": {
+   "threshold": 0.85,
+   "strength": 0.25,
+   "radius": 0.6
+  },
+  "grade": {
+   "vignette": 0.24,
+   "grain": 0.012,
+   "warm": 0.0,
+   "sat": 1.0,
+   "exposure": 1.0,
+   "time": 0.0
+  }
+ },
+ "resolution": {
+  "width": 1080,
+  "height": 1920
+ },
+ "textures": [
+  {
+   "id": "sky",
+   "generator": "sky-gradient",
+   "top": "#6E9CC0",
+   "horizon": "#D8E8DA"
+  },
+  {
+   "id": "grass",
+   "generator": "grass",
+   "base": "#5B9A48"
+  }
+ ],
+ "nodes": [
+  {
+   "type": "mesh",
+   "name": "sky dome",
+   "texture": "sky",
+   "geometry": {
+    "kind": "sky-sphere",
+    "radius": 380.0,
+    "widthSegments": 32,
+    "heightSegments": 16
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "meadow ground",
+   "texture": "grass",
+   "geometry": {
+    "kind": "ground-disc",
+    "radius": 80.0,
+    "segments": 40,
+    "uvRepeat": 48.0
+   }
+  },
+  {
+   "type": "group",
+   "name": "fallen log",
+   "transform": [
+    {
+     "translate": [
+      1.9,
+      0,
+      -1.2
+     ]
+    },
+    {
+     "rotate_y": 0.4
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "log trunk",
+     "material": {
+      "color": "#6A5138",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.26,
+      "radiusBottom": 0.26,
+      "height": 3.2,
+      "segments": 14
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.26,
+        0
+       ]
+      },
+      {
+       "rotate_z": 1.5707963267948966
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "pond",
+   "material": {
+    "color": "#3E6E8E",
+    "roughness": 0.3
+   },
+   "geometry": {
+    "kind": "disc",
+    "radius": 2.6,
+    "segments": 28
+   },
+   "transform": [
+    {
+     "translate": [
+      -4.8,
+      0.02,
+      -3.2
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "pine 1",
+   "transform": [
+    {
+     "translate": [
+      -16,
+      0,
+      -18
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "trunk",
+     "material": {
+      "color": "#5A4632",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.09,
+      "radiusBottom": 0.13,
+      "height": 1.1,
+      "segments": 8
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.55,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "canopy",
+     "material": {
+      "color": "#3F7038",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cone",
+      "radius": 1.15,
+      "height": 3.4,
+      "segments": 10
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        2.8,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "pine 2",
+   "transform": [
+    {
+     "translate": [
+      -9,
+      0,
+      -21
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "trunk",
+     "material": {
+      "color": "#5A4632",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.09,
+      "radiusBottom": 0.13,
+      "height": 1.1,
+      "segments": 8
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.55,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "canopy",
+     "material": {
+      "color": "#3F7038",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cone",
+      "radius": 1.15,
+      "height": 4.1,
+      "segments": 10
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        3.15,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "pine 3",
+   "transform": [
+    {
+     "translate": [
+      -3,
+      0,
+      -18
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "trunk",
+     "material": {
+      "color": "#5A4632",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.09,
+      "radiusBottom": 0.13,
+      "height": 1.1,
+      "segments": 8
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.55,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "canopy",
+     "material": {
+      "color": "#3F7038",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cone",
+      "radius": 1.15,
+      "height": 4.8,
+      "segments": 10
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        3.5,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "pine 4",
+   "transform": [
+    {
+     "translate": [
+      4,
+      0,
+      -21
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "trunk",
+     "material": {
+      "color": "#5A4632",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.09,
+      "radiusBottom": 0.13,
+      "height": 1.1,
+      "segments": 8
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.55,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "canopy",
+     "material": {
+      "color": "#3F7038",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cone",
+      "radius": 1.15,
+      "height": 3.4,
+      "segments": 10
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        2.8,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "pine 5",
+   "transform": [
+    {
+     "translate": [
+      11,
+      0,
+      -18
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "trunk",
+     "material": {
+      "color": "#5A4632",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.09,
+      "radiusBottom": 0.13,
+      "height": 1.1,
+      "segments": 8
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.55,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "canopy",
+     "material": {
+      "color": "#3F7038",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cone",
+      "radius": 1.15,
+      "height": 4.1,
+      "segments": 10
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        3.15,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "pine 6",
+   "transform": [
+    {
+     "translate": [
+      17,
+      0,
+      -21
+     ]
+    }
+   ],
+   "children": [
+    {
+     "type": "mesh",
+     "name": "trunk",
+     "material": {
+      "color": "#5A4632",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cylinder",
+      "radiusTop": 0.09,
+      "radiusBottom": 0.13,
+      "height": 1.1,
+      "segments": 8
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        0.55,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "type": "mesh",
+     "name": "canopy",
+     "material": {
+      "color": "#3F7038",
+      "roughness": 0.9
+     },
+     "geometry": {
+      "kind": "cone",
+      "radius": 1.15,
+      "height": 4.8,
+      "segments": 10
+     },
+     "transform": [
+      {
+       "translate": [
+        0,
+        3.5,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "underbrush 1",
+   "material": {
+    "color": "#4C7A3E",
+    "roughness": 0.95
+   },
+   "geometry": {
+    "kind": "sphere",
+    "radius": 0.55,
+    "widthSegments": 12,
+    "heightSegments": 8
+   },
+   "transform": [
+    {
+     "translate": [
+      -3.5,
+      0.3,
+      -4.5
+     ]
+    },
+    {
+     "scale": [
+      1.4,
+      0.7,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "underbrush 2",
+   "material": {
+    "color": "#4C7A3E",
+    "roughness": 0.95
+   },
+   "geometry": {
+    "kind": "sphere",
+    "radius": 0.55,
+    "widthSegments": 12,
+    "heightSegments": 8
+   },
+   "transform": [
+    {
+     "translate": [
+      0.5,
+      0.3,
+      -5.2
+     ]
+    },
+    {
+     "scale": [
+      1.4,
+      0.7,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "mesh",
+   "name": "underbrush 3",
+   "material": {
+    "color": "#4C7A3E",
+    "roughness": 0.95
+   },
+   "geometry": {
+    "kind": "sphere",
+    "radius": 0.55,
+    "widthSegments": 12,
+    "heightSegments": 8
+   },
+   "transform": [
+    {
+     "translate": [
+      4.5,
+      0.3,
+      -4.2
+     ]
+    },
+    {
+     "scale": [
+      1.4,
+      0.7,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "character",
+   "name": "Finn",
+   "position": [
+    0.55,
+    0,
+    0.55
+   ],
+   "height": 1.75,
+   "look": {
+    "body": "#DE7A35",
+    "head": "#FBF3E4",
+    "ears": "fox",
+    "tail": true
+   },
+   "state": {
+    "mood": "worried",
+    "armL": [
+     8,
+     6
+    ],
+    "armR": [
+     8,
+     6
+    ],
+    "lean": 0,
+    "headTilt": 0,
+    "headTurn": 0,
+    "bob": -1.324,
+    "squash": 0.012,
+    "blink": 0
+   }
+  },
+  {
+   "type": "character",
+   "name": "Pip",
+   "position": [
+    1.137,
+    0,
+    0.55
+   ],
+   "height": 0.5,
+   "look": {
+    "body": "#7FB6D9",
+    "head": "#FDF6E3",
+    "kid": true,
+    "wing": true
+   },
+   "state": {
+    "mood": "worried",
+    "armL": [
+     14,
+     -10
+    ],
+    "armR": [
+     14,
+     -10
+    ],
+    "look": [
+     0,
+     0
+    ],
+    "lean": 0,
+    "bob": 0.265,
+    "squash": 0.012,
+    "blink": 0
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "cap_008",
+   "line": 2,
+   "s": 8.599,
+   "e": 9.874,
+   "text": "A little bird had",
+   "file": "../assets/cap_008.png"
+  },
+  {
+   "id": "cap_009",
+   "line": 2,
+   "s": 9.874,
+   "e": 10.857,
+   "text": "hurt her wing,",
+   "file": "../assets/cap_009.png"
+  },
+  {
+   "id": "cap_010",
+   "line": 2,
+   "s": 10.857,
+   "e": 11.839,
+   "text": "and she could",
+   "file": "../assets/cap_010.png"
+  },
+  {
+   "id": "cap_011",
+   "line": 2,
+   "s": 11.839,
+   "e": 12.604,
+   "text": "not fly.",
+   "file": "../assets/cap_011.png"
+  }
+ ]
+}

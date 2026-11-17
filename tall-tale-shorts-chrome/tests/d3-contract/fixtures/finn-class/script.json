@@ -1,0 +1,104 @@
+{
+  "fiction": true,
+  "gap": 0.18,
+  "lead": 0.3,
+  "lines": [
+    {
+      "text": "One morning, Finn the fox heard a tiny cry.",
+      "caps": "One morning, | Finn the fox | heard a | tiny cry."
+    },
+    {
+      "text": "It came from beneath a fallen log,",
+      "caps": "It came | from beneath | a fallen log,"
+    },
+    {
+      "text": "beside the pond \u2014 there sat Pip, a tiny bird,",
+      "caps": "beside the pond, | there sat Pip, | a tiny bird,",
+      "beat": "open"
+    },
+    {
+      "text": "with one wing hanging low from last night's storm.",
+      "caps": "with one wing | hanging low | from last | night's storm."
+    },
+    {
+      "beat": "open",
+      "caps": "Finn slowed | right down, | so he would | not frighten her,",
+      "text": "Finn slowed right down, so he would not frighten her,"
+    },
+    {
+      "caps": "then knelt | in the moss, | and listened | very quietly.",
+      "text": "then knelt in the moss, and listened very quietly."
+    },
+    {
+      "beat": "open",
+      "caps": "He held out | his biggest, | reddest berry, | slowly,",
+      "text": "He held out his biggest, reddest berry, slowly,"
+    },
+    {
+      "caps": "and Pip took | one bite, and | stopped trembling.",
+      "text": "and Pip took one bite, and stopped trembling."
+    },
+    {
+      "caps": "So Finn | built her a | nest of moss | and feathers,",
+      "text": "So Finn built her a nest of moss and feathers,"
+    },
+    {
+      "caps": "brought her | cool water, | and shade | from the sun.",
+      "text": "brought her cool water, and shade from the sun."
+    },
+    {
+      "text": "He sang her the song his mother once sang,",
+      "caps": "He sang her | the song his | mother once sang,"
+    },
+    {
+      "text": "and Pip slept safely through the night.",
+      "caps": "and Pip slept | safely through | the night."
+    },
+    {
+      "beat": "open",
+      "caps": "For three days, | he returned at | every sunrise,",
+      "text": "For three days, he returned at every sunrise,"
+    },
+    {
+      "caps": "and every evening, | Pip stood | a little taller.",
+      "text": "and every evening, Pip stood a little taller."
+    },
+    {
+      "text": "Her hurt wing lifted, a little, in the breeze,",
+      "caps": "Her hurt wing | lifted, a little, | in the breeze,"
+    },
+    {
+      "caps": "Then one morning, | she hopped, | and wobbled, | and fell,",
+      "text": "Then one morning, she hopped \u2014 and wobbled, and fell,"
+    },
+    {
+      "caps": "while Finn held | his breath, | and did not | look away.",
+      "text": "while Finn held his breath, and did not look away."
+    },
+    {
+      "beat": "open",
+      "caps": "Pip tried again, | flapped hard, and | lifted off | the ground,",
+      "text": "Pip tried again, flapped hard, and lifted off the ground,"
+    },
+    {
+      "caps": "She circled | the pond once, | bright against | the sky,",
+      "text": "She circled the pond once, bright against the sky,"
+    },
+    {
+      "beat": "punch",
+      "caps": "and Finn | waved goodbye.",
+      "text": "and Finn waved goodbye."
+    }
+  ],
+  "mode": "standard",
+  "music": "bed",
+  "outro": 1.2,
+  "sources": [
+    "Invented story for the Tall Tale Shorts v6 Definition-of-Done proof (Finn the Fox finds the injured bird Pip, helps her heal, releases her). No factual claims."
+  ],
+  "speed": 1.05,
+  "target": 60,
+  "title": "Finn the Fox and the Bird Who Couldn't Fly",
+  "tone": "serious",
+  "voice": "bm_george"
+}

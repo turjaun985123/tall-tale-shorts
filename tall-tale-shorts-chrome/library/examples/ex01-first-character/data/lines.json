@@ -1,0 +1,18 @@
+{
+ "duration": 9.077,
+ "estimated": true,
+ "lines": [
+  {
+   "i": 0,
+   "text": "This is Wren, who keeps the garden at the edge of the village.",
+   "start": 0.3,
+   "end": 4.577
+  },
+  {
+   "i": 1,
+   "text": "Hello, sun! Hello, flowers! Let's see what grew today.",
+   "start": 4.757,
+   "end": 8.077
+  }
+ ]
+}

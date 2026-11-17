@@ -1,0 +1,45 @@
+{
+ "title": "bad_turns",
+ "voice": "bm_george",
+ "speed": 1.05,
+ "lead": 0.3,
+ "gap": 0.18,
+ "music": "bed",
+ "tone": "serious",
+ "sources": [
+  "Test Fixture, 'Beat planner fixtures' (synthetic lines for tool tests)"
+ ],
+ "lines": [
+  {
+   "text": "A fox found a bird that could not fly."
+  },
+  {
+   "text": "The pine forest was quiet and cold that morning."
+  },
+  {
+   "text": "Finn knew every track and trail in the deep snow."
+  },
+  {
+   "text": "He circled twice around the fallen log, watching her breathe slow and shallow."
+  },
+  {
+   "text": "Her left wing hung bent at a wrong angle against the ground."
+  },
+  {
+   "text": "Then the bent wing twitched twice. Her eyes opened wide."
+  },
+  {
+   "text": "The hawk was back."
+  },
+  {
+   "text": "It wanted her still."
+  },
+  {
+   "text": "Finn guarded her until spring came."
+  },
+  {
+   "text": "And the bird who could not fly flew home today."
+  }
+ ],
+ "target": 30
+}

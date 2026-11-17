@@ -1,0 +1,309 @@
+{
+ "format": "talerender-scene",
+ "version": 2,
+ "name": "ex07 S03 — the thank-you — Finn kneels",
+ "time": 7.935,
+ "duration": 5.136,
+ "shot": {
+  "id": "S03",
+  "at": 7.935,
+  "duration": 5.136,
+  "line": 2,
+  "atmosphere": "noon",
+  "cues": [
+   {
+    "t": 11.326,
+    "type": "pop",
+    "gain": 0.45
+   }
+  ],
+  "events": []
+ },
+ "camera": {
+  "eye": [
+   0,
+   1.5,
+   6.2
+  ],
+  "target": [
+   -0.05,
+   0.95,
+   0.6
+  ],
+  "fovY": 36,
+  "keys": [
+   {
+    "t": 0.0,
+    "eye": [
+     0,
+     1.5,
+     6.2
+    ],
+    "target": [
+     -0.05,
+     0.95,
+     0.6
+    ],
+    "fovY": 36
+   },
+   {
+    "t": 5.136,
+    "eye": [
+     0.05,
+     1.45,
+     5.8
+    ],
+    "target": [
+     -0.05,
+     0.95,
+     0.6
+    ],
+    "fovY": 36
+   }
+  ]
+ },
+ "lights": {
+  "key": {
+   "color": "#FFF0D6",
+   "intensity": 2.6,
+   "position": [
+    7.0,
+    12.0,
+    5.0
+   ],
+   "target": [
+    0.0,
+    0.0,
+    -2.0
+   ],
+   "shadow": true,
+   "shadowBox": 17.0,
+   "far": 80.0,
+   "bias": -0.0006,
+   "normalBias": 0.02
+  },
+  "rim": {
+   "color": "#FFFFFF",
+   "intensity": 0.4,
+   "position": [
+    -3.0,
+    3.0,
+    -3.0
+   ]
+  },
+  "hemisphere": {
+   "sky": "#CFE6FF",
+   "ground": "#7A9A52",
+   "intensity": 1.25
+  }
+ },
+ "post": {
+  "bokeh": {
+   "aperture": 0.001,
+   "focus": 7.0,
+   "maxblur": 0.007
+  },
+  "bloom": {
+   "threshold": 0.85,
+   "strength": 0.25,
+   "radius": 0.6
+  },
+  "grade": {
+   "vignette": 0.24,
+   "grain": 0.012,
+   "warm": 0.0,
+   "sat": 1.0,
+   "exposure": 1.0,
+   "time": 0.0
+  }
+ },
+ "resolution": {
+  "width": 1080,
+  "height": 1920
+ },
+ "textures": [
+  {
+   "id": "sky",
+   "generator": "sky-gradient",
+   "top": "#6E9CC0",
+   "horizon": "#D8E8DA"
+  },
+  {
+   "id": "grass",
+   "generator": "grass",
+   "base": "#5B9A48"
+  },
+  {
+   "id": "berry",
+   "generator": "solid",
+   "color": "#B5372E"
+  }
+ ],
+ "nodes": [
+  {
+   "type": "mesh",
+   "name": "sky dome",
+   "texture": "sky",
+   "geometry": {
+    "kind": "sky-sphere",
+    "radius": 380.0,
+    "widthSegments": 32,
+    "heightSegments": 16
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "meadow ground",
+   "texture": "grass",
+   "geometry": {
+    "kind": "ground-disc",
+    "radius": 80.0,
+    "segments": 40,
+    "uvRepeat": 48.0
+   }
+  },
+  {
+   "type": "mesh",
+   "name": "meadow bush 1",
+   "geometry": {
+    "kind": "sphere",
+    "radius": 0.55,
+    "widthSegments": 12,
+    "heightSegments": 8
+   },
+   "material": {
+    "color": "#4C7A3E",
+    "roughness": 0.95
+   },
+   "transform": [
+    {
+     "translate": [
+      -3.5,
+      0.3,
+      -4.5
+     ]
+    },
+    {
+     "scale": [
+      1.4,
+      0.7,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "character",
+   "name": "Finn",
+   "position": [
+    -0.965,
+    0,
+    0.8
+   ],
+   "height": 1.75,
+   "look": {
+    "body": "#DE7A35",
+    "head": "#FBF3E4",
+    "ears": "fox",
+    "tail": true
+   },
+   "state": {
+    "bob": -0.0,
+    "squash": 0,
+    "headTilt": 5,
+    "lean": 6,
+    "look": [
+     0,
+     0.3
+    ],
+    "armL": [
+     48,
+     -58
+    ],
+    "armR": [
+     26,
+     -10
+    ],
+    "legs": "kneel",
+    "kneelSide": 1,
+    "kneelDepth": 1,
+    "tailSegs": [
+     0.73,
+     0.99,
+     1.279
+    ],
+    "earA": -0.008,
+    "mood": "happy",
+    "blink": 0,
+    "holdR": {
+     "plate": "berry",
+     "x0": -90,
+     "y0": -90
+    }
+   }
+  },
+  {
+   "type": "character",
+   "name": "Pip",
+   "position": [
+    0.55,
+    0,
+    0.2
+   ],
+   "height": 0.5,
+   "look": {
+    "body": "#7FB6D9",
+    "head": "#FDF6E3",
+    "kid": true,
+    "wing": true
+   },
+   "state": {
+    "bob": 0,
+    "squash": 0,
+    "headTilt": 0,
+    "mood": "happy",
+    "blink": 0
+   }
+  }
+ ],
+ "captions": [
+  {
+   "id": "cap_008",
+   "line": 2,
+   "s": 7.965,
+   "e": 9.09,
+   "text": "Pip brought it",
+   "file": "../assets/cap_008.png"
+  },
+  {
+   "id": "cap_009",
+   "line": 2,
+   "s": 9.09,
+   "e": 10.215,
+   "text": "back, and Finn",
+   "file": "../assets/cap_009.png"
+  },
+  {
+   "id": "cap_010",
+   "line": 2,
+   "s": 10.215,
+   "e": 11.296,
+   "text": "knelt to say",
+   "file": "../assets/cap_010.png"
+  },
+  {
+   "id": "cap_011",
+   "line": 2,
+   "s": 11.296,
+   "e": 13.071,
+   "text": "thank you.",
+   "file": "../assets/cap_011.png"
+  }
+ ],
+ "anchors": {
+  "thank2": 11.326
+ },
+ "assets": {
+  "berry": "../assets/berry.png"
+ }
+}

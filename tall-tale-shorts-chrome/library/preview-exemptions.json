@@ -1,0 +1,306 @@
+{
+ "version": 1,
+ "comment": "R-A6 per-item preview exemptions for tall-tale-shorts library_check.py. Each entry exempts exactly ONE catalog item (kind+id) from owing a preview file, for the reason in its previewExempt string. Source of the item set: B3-07 ACCOUNTING.json, tier T4-NO-FRAME (53 items), plus 7 items reclassified by the v7 P2 Seat 9 T4 audit (finding p2-09-preview-denominator.md; each such reason cites 'p2-09 audit' and the item's source-verified return type) = 60 items. Kind-level or wildcard entries are rejected by the checker. Consumed by scripts/library_check.py as library/preview-exemptions.json.",
+ "exemptions": [
+  {
+   "kind": "motion",
+   "id": "aimForScreenPos",
+   "previewExempt": "camera solver: aimForScreenPos(pos, subject, s, fov) returns the look point (CamVec) for a target frame fraction; its output is a shot framing, already covered by the shot preview convention, and it has no frame of its own. T4-NO-FRAME per B3-07 ACCOUNTING: 'camera solver: its output is a shot framing, already covered by the shot convention; no frame of its own'."
+  },
+  {
+   "kind": "motion",
+   "id": "analyzeWord",
+   "previewExempt": "word analyser: analyzeWord(w) returns viseme-class segments guessed from a word's letters (VisemeSeg[]), not a mouth frame; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "anticipate",
+   "previewExempt": "easing curve: anticipate(u, dip) -> an anticipation-dip scalar (motion.ts substrate); the staged anticipation item is the separate motion:anticipation; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "arc",
+   "previewExempt": "path function: arc(p0, p1, lift, u) -> one [x, y] point on a 2D parabolic arc (motion.ts substrate), not a frame; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "arcV",
+   "previewExempt": "path function: arcV(a, b, lift, u) -> one point on a 3D parabolic arc (motion.ts substrate), not a frame; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "beatStart",
+   "previewExempt": "timing helper: beatStart(wordTime, framesEarly, fps) returns a start time (number) N frames before a word lands, not a beat pose; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "blendCamStates",
+   "previewExempt": "camera blending: blendCamStates(from, to, w) returns a blended Partial<CamState> value, not a shot; its output is a shot framing, already covered by the shot preview convention, and it has no frame of its own. T4-NO-FRAME per B3-07 ACCOUNTING: 'camera solver: its output is a shot framing, already covered by the shot convention; no frame of its own'."
+  },
+  {
+   "kind": "motion",
+   "id": "camForScale",
+   "previewExempt": "camera solver: camForScale(subjectBase, subjectH, scale) returns a CamPose & {dist} for a shot scale; its output is a shot framing, already covered by the shot preview convention, and it has no frame of its own. T4-NO-FRAME per B3-07 ACCOUNTING: 'camera solver: its output is a shot framing, already covered by the shot convention; no frame of its own'."
+  },
+  {
+   "kind": "motion",
+   "id": "camK",
+   "previewExempt": "camera easing: camK(lt, d, hold) -> eased camera-progress scalar with end hold (motion.ts substrate), not a camera move; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "distForHeight",
+   "previewExempt": "camera primitive: distForHeight(heightM, frac, fov) returns a distance (number) - the shot-scale primitive; its output is a shot framing, already covered by the shot preview convention, and it has no frame of its own. T4-NO-FRAME per B3-07 ACCOUNTING: 'camera solver: its output is a shot framing, already covered by the shot convention; no frame of its own'."
+  },
+  {
+   "kind": "motion",
+   "id": "dragLag",
+   "previewExempt": "lag calculator: dragLag(driverValue, t) returns a {lag} trail-time value for a fast move, not the move; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "evalCamClip",
+   "previewExempt": "camera evaluator: evalCamClip(def, t) evaluates a CamClipDef to a Partial<CamState> value, not a shot; its output is a shot framing, already covered by the shot preview convention, and it has no frame of its own. T4-NO-FRAME per B3-07 ACCOUNTING: 'camera solver: its output is a shot framing, already covered by the shot convention; no frame of its own'."
+  },
+  {
+   "kind": "motion",
+   "id": "evaluateController",
+   "previewExempt": "controller runtime: evaluateController(def, clipsById, anchors, t) evaluates a ControllerDef to a Partial<ToonState> value - an evaluator, not a clip; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "evaluatePriorityRig",
+   "previewExempt": "priority-rig runtime: evaluatePriorityRig(rig, clipsById, anchors, t) evaluates base + preemption layers to a Partial<ToonState> value - an evaluator, not a clip; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "fallSpeed",
+   "previewExempt": "closed-form drop speed: fallSpeed(tau, height) -> downward speed at tau (number, stage units/s); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "fallTime",
+   "previewExempt": "closed-form drop duration: fallTime(height) -> sqrt(2*height/g) seconds (number); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "fallY",
+   "previewExempt": "closed-form drop: fallY(tau, height) -> height still to fall (number); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "fkArm",
+   "previewExempt": "forward kinematics from a state pair: fkArm(root, lenA, lenB, pair, side) returns the hand position, not a pose; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "fkChain",
+   "previewExempt": "forward-kinematics formula: fkChain(root, lenA, lenB, a1, a2, side) returns {elbow, hand} positions, not a pose; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "followThroughValue",
+   "previewExempt": "scalar channel: followThroughValue(t, {from, to, at}) returns one channel value chasing an anchored step on a spring, not the follow-through motion; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "footTarget",
+   "previewExempt": "foot-target calculator: footTarget({side, target, rig}) returns an ankle placement for a step (drawing stays footless), not a frame; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "frameSubject",
+   "previewExempt": "camera solver: frameSubject(box) returns a CamPose & {dist, screen} framing a subject box by thirds/center/golden; its output is a shot framing, already covered by the shot preview convention, and it has no frame of its own. T4-NO-FRAME per B3-07 ACCOUNTING: 'camera solver: its output is a shot framing, already covered by the shot convention; no frame of its own'."
+  },
+  {
+   "kind": "motion",
+   "id": "gaitForSpeed",
+   "previewExempt": "planning helper: gaitForSpeed(speed) classifies a speed number to a GaitId, not a gait; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "handOf",
+   "previewExempt": "audit helper: handOf(place, side, state, byNow) returns the achieved hand position of a state fragment (the audit twin of solveHand), not a pose; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "impactSpeed",
+   "previewExempt": "closed-form impact speed: impactSpeed(height) -> sqrt(2*g*height) (number); it feeds squash depth / audio gain, it is not a landing pose; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "jumpFlightTime",
+   "previewExempt": "closed-form airtime: jumpFlightTime(apex) -> 2*sqrt(2*apex/g) seconds (number); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "jumpVelY",
+   "previewExempt": "closed-form velocity: jumpVelY(tau, apex) -> vertical velocity at tau (number, stage units/s); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "jumpY",
+   "previewExempt": "closed-form ballistic arc: jumpY(tau, apex) -> height (number) above the takeoff ground; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "legIK",
+   "previewExempt": "leg IK solver: legIK(hip, target) returns thigh/shin angles for step-placement maths, not a staged step; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "locomotionAnchors",
+   "previewExempt": "anchor compiler: locomotionAnchors(times) compiles gait-change times into an AnchorMap data structure, not motion; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "overshoot",
+   "previewExempt": "easing curve: overshoot(u, c) -> an overshoot scalar (motion.ts substrate); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "pauseBeats",
+   "previewExempt": "pause analyser: pauseBeats(words) returns BreathEvent[] for the gaps between words, not a breath pose; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "phraseEnds",
+   "previewExempt": "phrase analyser: phraseEnds(words) returns the indices (number[]) of words that end a phrase, not a frame; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "placeMetres",
+   "previewExempt": "placement helper: placeMetres(x, groundY, heightM) converts shot numbers into a toon.at() place record, not a placed figure; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "poseTrack",
+   "previewExempt": "track substrate: poseTrack(keys, t) evaluates a keyed pose track to a state value at t (S1 substrate) - track data consumed by clips, staging no frame of its own; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "resolvePriority",
+   "previewExempt": "priority introspection: resolvePriority(rig, anchors, t) returns PriorityWinner[] data (which band winners are live), not a pose; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "screenPosOf",
+   "previewExempt": "camera projection: screenPosOf(cam, fov, p) returns a world point's ScreenPos {x, y, depth} fractions; its output is a shot framing, already covered by the shot preview convention, and it has no frame of its own. T4-NO-FRAME per B3-07 ACCOUNTING: 'camera solver: its output is a shot framing, already covered by the shot convention; no frame of its own'."
+  },
+  {
+   "kind": "motion",
+   "id": "settle",
+   "previewExempt": "easing substrate: settle(t, t0, freq, decay) -> a damped-spring settle offset scalar after a move (motion.ts substrate); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "smootherstep",
+   "previewExempt": "easing curve: smootherstep(u) -> a C1-smooth 0..1 scalar (motion.ts substrate); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "snap",
+   "previewExempt": "easing curve: snap(u) -> a snappy 0..1 scalar (motion.ts substrate); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "softLand",
+   "previewExempt": "easing curve: softLand(u) -> a soft-landing scalar (motion.ts substrate); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "springEvents",
+   "previewExempt": "spring substrate: springEvents(events, t) returns the superposed step/kick response scalar over anchored events, not a staged motion; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "springResponse",
+   "previewExempt": "spring substrate: springResponse(driver, t) returns the analytic damped-oscillator response signal value, not a staged motion; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "springStep",
+   "previewExempt": "easing substrate: springStep(t, t0) -> a springy step-response scalar (motion.ts substrate); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "springTrack",
+   "previewExempt": "spring substrate: springTrack(keys, t) returns the exact tracker scalar response to a piecewise-linear target, not a staged motion; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "squashStretchFactors",
+   "previewExempt": "factor calculator: squashStretchFactors(verticalScale) returns the exact volume-preserving {scaleX, scaleY} pair, not a squashed figure; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "twoBoneIK",
+   "previewExempt": "closed-form two-bone IK solver: twoBoneIK(root, lenA, lenB, target, poleDir) returns joint angles {a1, a2}, not a pose; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "validateControllerDef",
+   "previewExempt": "validator: validateControllerDef(def, clipsById) returns string[] of problems with a ControllerDef ([] = clean); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "validatePriorityRig",
+   "previewExempt": "validator: validatePriorityRig(rig, clipsById) returns string[] of problems with a PriorityRig ([] = clean); it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "walkBob",
+   "previewExempt": "locomotion substrate: walkBob(phase, amp) -> bob offset (stage px), a scalar every gait style scales; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "motion",
+   "id": "walkPhase",
+   "previewExempt": "locomotion substrate: walkPhase(distance, stride) -> phase (rad), a scalar the gaits are built on; it returns data (a number, a data structure, or a state value), not a staged figure state, so no meaningful still frame exists. T4-NO-FRAME per B3-07 ACCOUNTING: 'validator / easing curve / scalar or solver substrate: no staged frame exists'."
+  },
+  {
+   "kind": "shot",
+   "id": "anchored",
+   "previewExempt": "anchored(t, wordAt, dur, curve) is a word-landing helper returning a 0..1 scalar word-sync curve, not a staged frame. T4-NO-FRAME per B3-07 ACCOUNTING: 'a scalar word-sync curve (0..1), not a frame'."
+  },
+  {
+   "kind": "shot",
+   "id": "planMatchCut",
+   "previewExempt": "planMatchCut(a, subjectA, subjectB) is a match-cut planner returning a camera pose for the second of two shots. T4-NO-FRAME per B3-07 ACCOUNTING: 'a planner returning two poses; a single still would show neither the match nor the cut'."
+  },
+  {
+   "kind": "motion",
+   "id": "appendageLook",
+   "previewExempt": "look-definition data: appendageLook(def) -> Partial<ToonLook> (template/src/core/characters.ts:419) - it has no time parameter and produces no motion; it returns the appendage fields of a character look definition, whose frame (if any) is a castsheet/look frame, not a motion sheet. T4-NO-FRAME per p2-09 audit: returns data (a look definition), not a staged figure state. (Was also T3-BLOCKED in the B3-07 accounting on the appendage channel; the T4 ground is the stronger one - no time axis exists to tile.)"
+  },
+  {
+   "kind": "motion",
+   "id": "blendEnvStates",
+   "previewExempt": "state blender: blendEnvStates(a, b, w) -> EnvState (template/src/core/envanim.ts:679) - returns a blended environment-state value; a staged frame of a blend is a frame of motion:envStateAt / motion:evalEnvClip at the blended state, which own the env staging. T4-NO-FRAME per p2-09 audit: returns data (a state value), not a staged frame of its own (direct analogue: exempt motion:blendCamStates)."
+  },
+  {
+   "kind": "motion",
+   "id": "gaitSweep",
+   "previewExempt": "scalar factor: gaitSweep(theta) -> number in [-1, 1] (template/src/core/lib.ts:56) - the stance-linear foot-sweep factor the gait evaluator and the leg painter share; it is an internal factor of the gaits, never a state channel. Its staged frames are owned by the gait clips. T4-NO-FRAME per p2-09 audit: returns data (a number), not a staged figure state (analogue: exempt motion:walkPhase)."
+  },
+  {
+   "kind": "motion",
+   "id": "heavePulse",
+   "previewExempt": "scalar wave: heavePulse(t, {rate, sync}) -> number 0..1 (template/src/core/moves.ts:441) - the shared effort pulse read by the push/pull clips; its staged frames are owned by clip:pushClip / clip:pullClip. T4-NO-FRAME per p2-09 audit: returns data (a number), not a staged figure state (analogue: exempt motion:walkPhase / motion:walkBob)."
+  },
+  {
+   "kind": "motion",
+   "id": "kneelBodyDrop",
+   "previewExempt": "scalar value: kneelBodyDrop(kid) -> number (template/src/core/lib.ts:40) - the kneeling body-drop channel value consumed by moves.ts kneelClip and by motion:solveKneelBody. Its staged frames are owned by clip:kneelClip. T4-NO-FRAME per p2-09 audit: returns data (a number), not a staged figure state (analogue: exempt motion:fallY / motion:jumpY)."
+  },
+  {
+   "kind": "motion",
+   "id": "sitBodyDrop",
+   "previewExempt": "scalar value: sitBodyDrop(sitDrop) -> number (template/src/core/lib.ts:32, (400 - sitDrop) / 0.98) - the seated body-drop channel value consumed by moves.ts sit/stand clips and by motion:solveSitBody. Its staged frames are owned by clip:sitDownClip / clip:standUpClip. T4-NO-FRAME per p2-09 audit: returns data (a number), not a staged figure state (analogue: exempt motion:fallY / motion:jumpY)."
+  },
+  {
+   "kind": "motion",
+   "id": "speakingAt",
+   "previewExempt": "boolean predicate: speakingAt(words, t) -> boolean (template/src/core/motion.ts:555) - true while t is inside a word span; it gates the talk channel, it produces no staged state. The frame is owned by the dialogue tracks (motion:visemeTrack / motion:talkTrack). T4-NO-FRAME per p2-09 audit: returns data (a boolean), not a staged figure state."
+  }
+ ]
+}

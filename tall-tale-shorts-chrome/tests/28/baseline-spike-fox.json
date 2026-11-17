@@ -1,0 +1,749 @@
+{
+ "tool": "perf_probe.mjs",
+ "at": "2026-11-12T19:25:39.826Z",
+ "label": "spike-fox",
+ "projectDir": "/home/hatch/workspace/tall-tale-v6-work/spike-fox",
+ "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+ "duration": 13.349,
+ "stages": {
+  "drawFirstMs": {
+   "n": 6,
+   "median": 14616.84999999986,
+   "mean": 15786.666666666666,
+   "min": 11808.19999999972,
+   "max": 20888.900000000373
+  },
+  "drawSteadyMs": {
+   "n": 6,
+   "median": 15740.54999999993,
+   "mean": 15157.175000000008,
+   "min": 10688.500000000233,
+   "max": 18918.399999999907
+  },
+  "paintUploadDeltaMs": {
+   "n": 6,
+   "median": 1545.0999999999767,
+   "mean": 629.491666666659,
+   "min": -4354.200000000186,
+   "max": 3732.8499999998603
+  },
+  "c2dFirstMs": {
+   "n": 6,
+   "median": 0.25,
+   "mean": 0.26666666675979894,
+   "min": 0.10000000009313226,
+   "max": 0.40000000037252903
+  },
+  "c2dSteadyMs": {
+   "n": 6,
+   "median": 0,
+   "mean": 0.008333333302289248,
+   "min": 0,
+   "max": 0.049999999813735485
+  },
+  "blitFirstMs": {
+   "n": 6,
+   "median": 14484.249999999767,
+   "mean": 15607.833333333178,
+   "min": 11678.100000000093,
+   "max": 20595.299999999814
+  },
+  "blitSteadyMs": {
+   "n": 6,
+   "median": 15736.59999999986,
+   "mean": 15147.833333333294,
+   "min": 10685.800000000047,
+   "max": 18912.75
+  },
+  "glFirstMs": {
+   "n": 6,
+   "median": 0,
+   "mean": 0.11666666662010054,
+   "min": 0,
+   "max": 0.599999999627471
+  },
+  "glSteadyMs": {
+   "n": 6,
+   "median": 0.07499999995343387,
+   "mean": 0.12499999992238979,
+   "min": 0,
+   "max": 0.3499999998603016
+  },
+  "residualSteadyMs": {
+   "n": 6,
+   "median": 3.8750000002328306,
+   "mean": 9.208333333488554,
+   "min": 2.6500000001396984,
+   "max": 36.25
+  },
+  "uploadMBFirst": {
+   "n": 6,
+   "median": 55,
+   "mean": 55,
+   "min": 55,
+   "max": 55
+  },
+  "uploadMBSteady": {
+   "n": 6,
+   "median": 0,
+   "mean": 0,
+   "min": 0,
+   "max": 0
+  },
+  "jpegMs": {
+   "n": 6,
+   "median": 40.64999999990687,
+   "mean": 52.16666666658906,
+   "min": 32.59999999962747,
+   "max": 87.10000000009313
+  },
+  "jpegWireKB": {
+   "n": 6,
+   "median": 392.080810546875,
+   "mean": 392.500732421875,
+   "min": 381.828369140625,
+   "max": 407.615478515625
+  },
+  "cdpOverheadFirstMs": {
+   "n": 6,
+   "median": 3.7999999998137355,
+   "mean": 3.8333333333333335,
+   "min": 2.1000000000931323,
+   "max": 5.800000000279397
+  },
+  "cdpOverheadFrameMs": {
+   "n": 6,
+   "median": -1599.2749999999069,
+   "mean": -1679.0083333332634,
+   "min": -3741.399999999907,
+   "max": 172.10000000009313
+  }
+ },
+ "sceneStats": [
+  {
+   "t": 1,
+   "objects": 222,
+   "meshes": 177,
+   "sprites": 4,
+   "points": 0,
+   "lights": 3,
+   "geometries": 160,
+   "materials": 22,
+   "textures": 10,
+   "toons": 2
+  },
+  {
+   "t": 3.5,
+   "objects": 222,
+   "meshes": 177,
+   "sprites": 4,
+   "points": 0,
+   "lights": 3,
+   "geometries": 160,
+   "materials": 22,
+   "textures": 10,
+   "toons": 2
+  },
+  {
+   "t": 6.5,
+   "objects": 222,
+   "meshes": 177,
+   "sprites": 4,
+   "points": 0,
+   "lights": 3,
+   "geometries": 160,
+   "materials": 22,
+   "textures": 10,
+   "toons": 2
+  },
+  {
+   "t": 9,
+   "objects": 222,
+   "meshes": 177,
+   "sprites": 4,
+   "points": 0,
+   "lights": 3,
+   "geometries": 160,
+   "materials": 22,
+   "textures": 10,
+   "toons": 2
+  },
+  {
+   "t": 10.4,
+   "objects": 222,
+   "meshes": 177,
+   "sprites": 4,
+   "points": 0,
+   "lights": 3,
+   "geometries": 160,
+   "materials": 22,
+   "textures": 10,
+   "toons": 2
+  },
+  {
+   "t": 11.5,
+   "objects": 222,
+   "meshes": 177,
+   "sprites": 4,
+   "points": 0,
+   "lights": 3,
+   "geometries": 160,
+   "materials": 22,
+   "textures": 10,
+   "toons": 2
+  }
+ ],
+ "blitOnly": {
+  "samples": [
+   0.2,
+   0.1,
+   0
+  ],
+  "pureCopyMs": 0.1
+ },
+ "heapMB": {
+  "start": 10.6,
+  "end": 12.4,
+  "grossPerDrawnFrame": 0.1
+ },
+ "budgets": {
+  "drawFirst": {
+   "baselineMs": 14616.8,
+   "regressionCapMs": 18271.1,
+   "targetMs": 10231.8
+  },
+  "drawSteady": {
+   "baselineMs": 15740.5,
+   "regressionCapMs": 19675.7,
+   "targetMs": 11018.4
+  },
+  "paintUploadDelta": {
+   "baselineMs": 1545.1,
+   "regressionCapMs": 1931.4,
+   "targetMs": 1081.6
+  },
+  "jpeg": {
+   "baselineMs": 40.6,
+   "regressionCapMs": 50.8,
+   "targetMs": 28.5
+  }
+ },
+ "rows": [
+  {
+   "t": 1,
+   "first": {
+    "ms": 13893.799999999814,
+    "perf": {
+     "c2dMs": 0.20000000018626451,
+     "c2dCalls": 67,
+     "blitMs": 13786.399999999907,
+     "blitCalls": 1,
+     "glMs": 0.10000000009313226,
+     "glCalls": 78,
+     "upCalls": 2,
+     "upBytes": 57671680,
+     "upMax": 28835840,
+     "jpegMs": 0,
+     "jpegCalls": 0
+    }
+   },
+   "firstWallMs": 13897,
+   "steady": [
+    {
+     "ms": 18294.399999999907,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 18290.299999999814,
+      "blitCalls": 1,
+      "glMs": 0,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    },
+    {
+     "ms": 18201.600000000093,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 18133.200000000186,
+      "blitCalls": 1,
+      "glMs": 0,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    }
+   ],
+   "steadyWallMs": [
+    18302,
+    18210
+   ],
+   "frame": {
+    "dataUrlLen": 523183,
+    "perf": {
+     "c2dMs": 0.09999999962747097,
+     "c2dCalls": 3,
+     "blitMs": 14434.80000000028,
+     "blitCalls": 1,
+     "glMs": 0.3000000002793968,
+     "glCalls": 78,
+     "upCalls": 0,
+     "upBytes": 0,
+     "upMax": 0,
+     "jpegMs": 76.39999999990687,
+     "jpegCalls": 1
+    }
+   },
+   "frameWallMs": 14583,
+   "scene": {
+    "objects": 222,
+    "meshes": 177,
+    "sprites": 4,
+    "points": 0,
+    "lights": 3,
+    "geometries": 160,
+    "materials": 22,
+    "textures": 10,
+    "toons": 2
+   }
+  },
+  {
+   "t": 3.5,
+   "first": {
+    "ms": 15339.899999999907,
+    "perf": {
+     "c2dMs": 0.2999999998137355,
+     "c2dCalls": 67,
+     "blitMs": 15182.099999999627,
+     "blitCalls": 1,
+     "glMs": 0,
+     "glCalls": 78,
+     "upCalls": 2,
+     "upBytes": 57671680,
+     "upMax": 28835840,
+     "jpegMs": 0,
+     "jpegCalls": 0
+    }
+   },
+   "firstWallMs": 15342,
+   "steady": [
+    {
+     "ms": 12930,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 12925.5,
+      "blitCalls": 1,
+      "glMs": 0.19999999972060323,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    },
+    {
+     "ms": 10284.100000000093,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 10281.5,
+      "blitCalls": 1,
+      "glMs": 0,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    }
+   ],
+   "steadyWallMs": [
+    12990,
+    10292
+   ],
+   "frame": {
+    "dataUrlLen": 521323,
+    "perf": {
+     "c2dMs": 0.10000000009313226,
+     "c2dCalls": 3,
+     "blitMs": 10485.100000000093,
+     "blitCalls": 1,
+     "glMs": 0,
+     "glCalls": 78,
+     "upCalls": 0,
+     "upBytes": 0,
+     "upMax": 0,
+     "jpegMs": 35.60000000009313,
+     "jpegCalls": 1
+    }
+   },
+   "frameWallMs": 10526,
+   "scene": {
+    "objects": 222,
+    "meshes": 177,
+    "sprites": 4,
+    "points": 0,
+    "lights": 3,
+    "geometries": 160,
+    "materials": 22,
+    "textures": 10,
+    "toons": 2
+   }
+  },
+  {
+   "t": 6.5,
+   "first": {
+    "ms": 13298.5,
+    "perf": {
+     "c2dMs": 0.39999999990686774,
+     "c2dCalls": 67,
+     "blitMs": 13122.799999999814,
+     "blitCalls": 1,
+     "glMs": 0,
+     "glCalls": 78,
+     "upCalls": 2,
+     "upBytes": 57671680,
+     "upMax": 28835840,
+     "jpegMs": 0,
+     "jpegCalls": 0
+    }
+   },
+   "firstWallMs": 13302,
+   "steady": [
+    {
+     "ms": 16436.69999999972,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 16434.099999999627,
+      "blitCalls": 1,
+      "glMs": 0.39999999990686774,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    },
+    {
+     "ms": 13998.899999999907,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 13994.399999999907,
+      "blitCalls": 1,
+      "glMs": 0,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    }
+   ],
+   "steadyWallMs": [
+    16498,
+    14001
+   ],
+   "frame": {
+    "dataUrlLen": 556531,
+    "perf": {
+     "c2dMs": 0.09999999962747097,
+     "c2dCalls": 3,
+     "blitMs": 15385.5,
+     "blitCalls": 1,
+     "glMs": 0.10000000009313226,
+     "glCalls": 78,
+     "upCalls": 0,
+     "upBytes": 0,
+     "upMax": 0,
+     "jpegMs": 87.10000000009313,
+     "jpegCalls": 1
+    }
+   },
+   "frameWallMs": 15477,
+   "scene": {
+    "objects": 222,
+    "meshes": 177,
+    "sprites": 4,
+    "points": 0,
+    "lights": 3,
+    "geometries": 160,
+    "materials": 22,
+    "textures": 10,
+    "toons": 2
+   }
+  },
+  {
+   "t": 9,
+   "first": {
+    "ms": 19490.700000000186,
+    "perf": {
+     "c2dMs": 0.40000000037252903,
+     "c2dCalls": 66,
+     "blitMs": 19282.299999999814,
+     "blitCalls": 1,
+     "glMs": 0,
+     "glCalls": 74,
+     "upCalls": 2,
+     "upBytes": 57671680,
+     "upMax": 28835840,
+     "jpegMs": 0,
+     "jpegCalls": 0
+    }
+   },
+   "firstWallMs": 19495,
+   "steady": [
+    {
+     "ms": 18318.5,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 18312.399999999907,
+      "blitCalls": 1,
+      "glMs": 0,
+      "glCalls": 74,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    },
+    {
+     "ms": 14208.100000000093,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 14205.5,
+      "blitCalls": 1,
+      "glMs": 0.09999999962747097,
+      "glCalls": 74,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    }
+   ],
+   "steadyWallMs": [
+    18328,
+    14210
+   ],
+   "frame": {
+    "dataUrlLen": 543687,
+    "perf": {
+     "c2dMs": 0,
+     "c2dCalls": 3,
+     "blitMs": 14121.899999999907,
+     "blitCalls": 1,
+     "glMs": 0,
+     "glCalls": 74,
+     "upCalls": 0,
+     "upBytes": 0,
+     "upMax": 0,
+     "jpegMs": 32.59999999962747,
+     "jpegCalls": 1
+    }
+   },
+   "frameWallMs": 14214,
+   "scene": {
+    "objects": 222,
+    "meshes": 177,
+    "sprites": 4,
+    "points": 0,
+    "lights": 3,
+    "geometries": 160,
+    "materials": 22,
+    "textures": 10,
+    "toons": 2
+   }
+  },
+  {
+   "t": 10.4,
+   "first": {
+    "ms": 20888.900000000373,
+    "perf": {
+     "c2dMs": 0.10000000009313226,
+     "c2dCalls": 81,
+     "blitMs": 20595.299999999814,
+     "blitCalls": 1,
+     "glMs": 0,
+     "glCalls": 78,
+     "upCalls": 2,
+     "upBytes": 57671680,
+     "upMax": 28835840,
+     "jpegMs": 0,
+     "jpegCalls": 0
+    }
+   },
+   "firstWallMs": 20893,
+   "steady": [
+    {
+     "ms": 20540.599999999627,
+     "perf": {
+      "c2dMs": 0.09999999962747097,
+      "c2dCalls": 3,
+      "blitMs": 20532.600000000093,
+      "blitCalls": 1,
+      "glMs": 0.599999999627471,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    },
+    {
+     "ms": 17296.200000000186,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 17292.899999999907,
+      "blitCalls": 1,
+      "glMs": 0.10000000009313226,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    }
+   ],
+   "steadyWallMs": [
+    20593,
+    17305
+   ],
+   "frame": {
+    "dataUrlLen": 536935,
+    "perf": {
+     "c2dMs": 0,
+     "c2dCalls": 3,
+     "blitMs": 15589.600000000093,
+     "blitCalls": 1,
+     "glMs": 0.10000000009313226,
+     "glCalls": 78,
+     "upCalls": 0,
+     "upBytes": 0,
+     "upMax": 0,
+     "jpegMs": 37.39999999990687,
+     "jpegCalls": 1
+    }
+   },
+   "frameWallMs": 15640,
+   "scene": {
+    "objects": 222,
+    "meshes": 177,
+    "sprites": 4,
+    "points": 0,
+    "lights": 3,
+    "geometries": 160,
+    "materials": 22,
+    "textures": 10,
+    "toons": 2
+   }
+  },
+  {
+   "t": 11.5,
+   "first": {
+    "ms": 11808.19999999972,
+    "perf": {
+     "c2dMs": 0.20000000018626451,
+     "c2dCalls": 81,
+     "blitMs": 11678.100000000093,
+     "blitCalls": 1,
+     "glMs": 0.599999999627471,
+     "glCalls": 78,
+     "upCalls": 2,
+     "upBytes": 57671680,
+     "upMax": 28835840,
+     "jpegMs": 0,
+     "jpegCalls": 0
+    }
+   },
+   "firstWallMs": 11814,
+   "steady": [
+    {
+     "ms": 11089.600000000093,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 11087.200000000186,
+      "blitCalls": 1,
+      "glMs": 0,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    },
+    {
+     "ms": 10287.400000000373,
+     "perf": {
+      "c2dMs": 0,
+      "c2dCalls": 3,
+      "blitMs": 10284.399999999907,
+      "blitCalls": 1,
+      "glMs": 0.10000000009313226,
+      "glCalls": 78,
+      "upCalls": 0,
+      "upBytes": 0,
+      "upMax": 0,
+      "jpegMs": 0,
+      "jpegCalls": 0
+     }
+    }
+   ],
+   "steadyWallMs": [
+    11092,
+    10289
+   ],
+   "frame": {
+    "dataUrlLen": 533707,
+    "perf": {
+     "c2dMs": 0,
+     "c2dCalls": 3,
+     "blitMs": 10693.600000000093,
+     "blitCalls": 1,
+     "glMs": 0.10000000009313226,
+     "glCalls": 78,
+     "upCalls": 0,
+     "upBytes": 0,
+     "upMax": 0,
+     "jpegMs": 43.89999999990687,
+     "jpegCalls": 1
+    }
+   },
+   "frameWallMs": 10742,
+   "scene": {
+    "objects": 222,
+    "meshes": 177,
+    "sprites": 4,
+    "points": 0,
+    "lights": 3,
+    "geometries": 160,
+    "materials": 22,
+    "textures": 10,
+    "toons": 2
+   }
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+{
+ "title": "bad_hook",
+ "voice": "bm_george",
+ "speed": 1.05,
+ "lead": 5.0,
+ "gap": 0.18,
+ "music": "bed",
+ "tone": "serious",
+ "sources": [
+  "Test Fixture, 'Beat planner fixtures' (synthetic lines for tool tests)"
+ ],
+ "lines": [
+  {
+   "text": "A fox found a bird that could not fly."
+  },
+  {
+   "text": "The pine forest was quiet and cold today."
+  },
+  {
+   "text": "He circled twice, watching her breathe slow now."
+  },
+  {
+   "text": "Then the wing twitched. Her eyes opened wide."
+  },
+  {
+   "text": "She was hiding from the hunting hawk above them."
+  },
+  {
+   "text": "Finn guarded her nest until spring came back again."
+  },
+  {
+   "text": "And the bird who could not fly flew home."
+  }
+ ],
+ "target": 30
+}
