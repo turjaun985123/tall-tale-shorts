@@ -1,8 +1,7 @@
 // Boot: fonts → script + timing → 3D engine + sets → captions → shots. draw(t) renders film time t (pure function of t):
 // the shot renders its 3D frame into the hidden WebGL canvas, which is copied onto the 2D canvas, then the 2D layer
-// (labels, counters) and the captions go on top. window.OP was the API the
-// Chrome-era tools/capture.mjs drove (legacy, quarantined); today this page
-// is the transcription source the bridge reads — the native binary renders.
+// (labels, counters) and the captions go on top. window.OP is the API used by
+// this edition's Chrome capture tool.
 import { W, H, setCtx, ctx, clamp } from './core/lib';
 import { T, loadTiming } from './core/timing';
 import { buildCaptions, drawCaption, captionList } from './core/captions';
@@ -11,12 +10,14 @@ import { TOONS, OVERFLOW_CANVASES, scanCanvasOverflow, registerOverflowCanvas } 
 import * as THREE from 'three';
 import { buildShots, type Shot, type Cue } from './shots';
 import { CAST, lookSignature } from './core/cast';
+import { sampleCameraPath, validateCameraPath, type CameraPathKey } from './core/transitions';
 
 export interface CutoutBox { x0: number; y0: number; x1: number; y1: number; behind?: boolean }
 export interface CaptureOP {
   ready: boolean; _shots?: Shot[]; _cam?: THREE.Camera; _scene?: THREE.Scene; script?: unknown;
   duration?: () => number; draw?: (t: number) => void; frame?: (t: number, q?: number) => string;
   shots?: () => Array<{ id: string; at: number; end: number; note: string }>;
+  transitions?: () => Array<{ shot: string; at: number; duration: number; path: CameraPathKey[] }>;
   captions?: () => Array<{ s: number; e: number; text: string; line: number; auto: boolean; rawW: number; fit: number; renderedW: number }>;
   cues?: () => Cue[]; cutouts?: () => Array<{ id: string; desc: string; pose: string; overflow: unknown; box: CutoutBox | null; sig: string }>;
   cast?: () => string[];
@@ -32,7 +33,15 @@ function draw(t: number) {
   const S = OP._shots!; let i = S.length - 1; while (i > 0 && S[i].at > t) i--;
   const sh = S[i], end = i < S.length - 1 ? S[i + 1].at : T.dur, d = end - sh.at, lt = t - sh.at;
   const blit = () => ctx.drawImage(GL, 0, 0, W, H);
-  ctx.save(); sh.draw(lt, d, t, blit); ctx.restore();
+  ctx.save();
+  const travel = sh.transitionIn;
+  if (travel && lt < travel.duration) {
+    const progress = clamp(lt / travel.duration);
+    travel.draw(sampleCameraPath(travel.path, progress), progress, lt, d, t, blit);
+  } else {
+    sh.draw(lt, d, t, blit);
+  }
+  ctx.restore();
   ctx.globalAlpha = 1; ctx.letterSpacing = '0px';
   const fade = Math.min(clamp(t / 0.25), clamp((T.dur - t) / 0.4));
   if (fade < 1) { ctx.fillStyle = '#000'; ctx.globalAlpha = 1 - fade; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
@@ -55,11 +64,21 @@ function draw(t: number) {
     const _render = E.render.bind(E);
     E.render = (scene, cam, look) => { OP._cam = cam; OP._scene = scene; return _render(scene, cam, look); };
     shots.sort((a, b) => a.at - b.at);
+    shots.forEach((shot, i) => {
+      const route = shot.transitionIn;
+      if (!route) return;
+      if (i === 0) throw new Error(`Shot ${shot.id} cannot have a camera travel transition before the film's first shot`);
+      if (!Number.isFinite(route.duration) || route.duration <= 0) throw new Error(`Shot ${shot.id} camera travel needs a positive duration`);
+      validateCameraPath(route.path);
+      const nextAt = shots[i + 1]?.at ?? T.dur;
+      if (shot.at + route.duration >= nextAt) throw new Error(`Shot ${shot.id} camera travel overlaps the next shot`);
+    });
     OP._shots = shots; OP.script = script;
     OP.duration = () => T.dur;
     OP.draw = draw;
     OP.frame = (t, q = 0.92) => { draw(t); return cv.toDataURL('image/jpeg', q); };
     OP.shots = () => shots.map((s, i) => ({ id: s.id, at: +s.at.toFixed(3), end: +(i < shots.length - 1 ? shots[i + 1].at : T.dur).toFixed(3), note: s.note || '' }));
+    OP.transitions = () => shots.flatMap((s) => s.transitionIn ? [{ shot: s.id, at: +s.at.toFixed(3), duration: s.transitionIn.duration, path: s.transitionIn.path }] : []);
     OP.captions = () => captionList().map((c) => ({ s: +c.s.toFixed(3), e: +c.e.toFixed(3), text: c.words.map((w) => (w.hi ? '*' : '') + w.txt).join(' '), line: c.line, auto: c.auto, rawW: c.rawW, fit: c.fit, renderedW: c.renderedW }));
     OP.cues = () => cues.slice().sort((a, b) => a.t - b.t);
     // WP2: per-toon audit data (originally for the Chrome-era tools/capture.mjs) — canvas overflow (painted

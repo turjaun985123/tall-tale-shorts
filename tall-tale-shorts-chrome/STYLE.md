@@ -89,6 +89,12 @@ from `t`, `shoot(scene, people, camFrom, camTo, lookFrom, lookTo, k, LOOK)` (mov
 it, renders with depth of field), `blit()`, then any 2D overlay (a RETURN TO SENDER stamp). Cues go on the word
 (`cue(Wd('banned', 17), 'stamp')`).
 
+**Scene-to-scene camera travel (v7.1):** direct cuts remain the default. If two beats share geography, put a
+`transitionIn` route on the incoming `Shot`; its callback renders a shared connector world (doorway, corridor,
+continuous street, or motivated visual bridge) while `sampleCameraPath()` moves the camera. Match the route's
+last pose to the next shot's starting camera and aim, and motivate its first pose from the outgoing frame. See
+`library/cameras.md` for the API and review steps. Use a deliberate cut for a new place or time jump.
+
 ## 4. QA pitfalls
 - A cut-out seen from the side becomes a sliver: keep the camera within ~60° of facing people (`.face(cam)` handles the rest).
 - People inside furniture: check feet heights (boardwalk 0.18, counter top 1.18 + scale 0.08).

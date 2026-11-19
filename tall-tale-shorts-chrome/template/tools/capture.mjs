@@ -423,6 +423,8 @@ else {
       await probeRenderer(P);
       const shotList = await P.ev('OP.shots()');
       for (const s of shotList) console.log(`${s.id.padEnd(5)} ${s.at.toFixed(2).padStart(6)} → ${s.end.toFixed(2).padStart(6)}  (${(s.end - s.at).toFixed(2)} s)  ${s.note}`);
+      const travelList = await P.ev('OP.transitions ? OP.transitions() : []');
+      for (const r of travelList) console.log(`  CAMERA TRAVEL → ${r.shot}  ${r.at.toFixed(2)}–${(r.at + r.duration).toFixed(2)} s  (${r.duration.toFixed(2)} s, ${r.path.length} path keys)`);
       const capList = await P.ev('OP.captions()');
       console.log('captions:'); for (const c of capList) console.log(`  ${c.s.toFixed(2).padStart(6)}–${c.e.toFixed(2).padEnd(6)} ${c.text}`);
       // WP2: the audit is merged into this same 0.25 s loop (no second pass) —

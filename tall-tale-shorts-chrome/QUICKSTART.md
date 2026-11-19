@@ -75,6 +75,10 @@ modes → `library/modes.md`; craft rules → `STYLE.md`.
    cast once in `registerCast`, one look per character for the whole
    film). Then **rebuild after every edit:** `bun run build` — a stale
    bundle is the #1 silent bug.
+   For connected locations, use a `transitionIn` camera route through a
+   shared connector set; `node tools/capture.mjs check` reports its span.
+   Review the route's start, midpoint, and endpoint frames. See
+   `library/cameras.md`; cuts remain appropriate for time/place changes.
    > ⚠ **TRAP (ex06's own staging):** seat height matters — a 0.5 m
    > character seated at ≈92% of her height (the shipped `fallenLog`
    > r=0.26 seat) overflows her cutout canvas. Sanity-check seat height

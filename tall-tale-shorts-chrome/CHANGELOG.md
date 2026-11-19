@@ -1,5 +1,19 @@
 # CHANGELOG — Tall Tale Shorts skill
 
+## v7.1 — continuous camera travel (Chrome edition)
+
+- Added reusable Hermite camera-path sampling and `Shot.transitionIn` for
+  authored travel through a shared connector world. The incoming shot's
+  transition callback owns the world render; the camera pose is sampled
+  continuously, then control passes to the shot's normal draw.
+- Added endpoint/timing validation and `OP.transitions()` metadata. Capture
+  `check` now prints each route's span and number of path keys.
+- Reworked the Chrome template example to demonstrate tracking through
+  connected locations. Direct cuts remain the default for unrelated places
+  and time jumps; the engine does not interpolate unrelated scene geometry.
+- Root cause addressed: shot boundaries previously switched directly from
+  one independently drawn shot to the next, with no shared camera route.
+
 > **Edition note — Chrome edition (2026-11-17).** By the user's ruling of
 > 2026-11-17, Tall Tale Shorts ships in two editions from one tree: the
 > native TaleRender edition (`tall-tale-shorts`, `renderer:

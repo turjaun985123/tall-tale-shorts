@@ -44,3 +44,10 @@ list; the GPU route and its proof (the `capture: gl_renderer=…`
 capability line) are specified in `tools/CAPTURE-CHROME.md`.
 There is no bridge step: editing `src/shots.ts` + rebuilding is
 the whole staging update.
+
+Shot boundaries cut directly by default. For adjacent beats in connected
+geography, an incoming shot may define `transitionIn` with a shared connector
+world and a camera path from `src/core/transitions.ts`. The route callback
+renders the journey; the endpoint should match the incoming shot's camera
+start. `node tools/capture.mjs check` reports route spans. See the skill's
+`library/cameras.md` for authoring and visual review requirements.

@@ -297,6 +297,11 @@ contract between the user and you. Full spec: `library/modes.md`.
    - One named move per shot (`library/cameras.md`):
      hook-smash-in on line 1, dolly-reveal on the reveal word, final
      shot = first shot's framing (the loop).
+   - **Transitions:** use `transitionIn` camera travel when the story's
+     geography supports a continuous path; author the connector world and
+     align its endpoint with the incoming shot. Direct cuts remain right for
+     new places and time jumps. See `library/cameras.md` and review the route
+     start, midpoint, and end frames.
    - **Camera-distance rule:** at fov 36 a 10 m object read whole needs
      the camera **25–30 m** away (`distForHeight`; derivation in
      `library/cameras.md`). The framing linter (§6) warns on overflow
