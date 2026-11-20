@@ -195,10 +195,27 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
     cue(st, 'whoosh'); cue(st + 0.3, 'boing', { gain: 0.5 }); }
 
   // ── 7 · "seventy-three miles away." (the signpost, then fly toward the hills) ──
-  { const st = cut(5);
-    add({ id: 'S07', at: st, note: 'signpost LEWISTON 73 MI, camera rises past it toward the far hills', draw(lt, d, t, blit) {
-      const k = eio(clamp(lt / d)); mdDad.group.visible = mdMom.group.visible = mdMay.group.visible = mdGma.group.visible = mdCousin.group.visible = false;
-      shoot(MD.scene, mdPeople, V3(3.4, 2.3, 5.2), V3(4.2, 4.6, 3.0), V3(6.2, 2.4, 2.4), V3(40, 3, -60), eio(k), LOOKS.field, 4);
+  { const st = cut(5), travel = 0.8;
+    add({ id: 'S07', at: st, note: 'camera leaves the family and tracks across the shared meadow to the signpost, then rises toward the hills', transitionIn: {
+      duration: travel,
+      path: [
+        { at: 0, pose: { pos: [-0.3, 1.5, 3.6], look: [0, 1.3, -1], fov: 52, focus: 4.61 } },
+        { at: 0.5, pose: { pos: [1.6, 1.8, 4.6], look: [3.6, 2.1, 1.5], fov: 48, focus: 5 } },
+        { at: 1, pose: { pos: [3.4, 2.3, 5.2], look: [6.2, 2.4, 2.4], fov: 48, focus: 4.0 } },
+      ],
+      draw(pose, _u, _lt, _d, t, blit) {
+        homeFront(0, t);
+        mdDad.set({ mood: 'happy', armL: [20, 10], blink: blink(t) }); mdMom.set({ mood: 'happy', armR: [70, -60], look: [-0.6, 0.3] });
+        mdMay.set({ mood: 'happy', armL: [140, 20], armR: [140, 20], legs: Math.sin(t * 8) > 0.3 ? 'jump' : 'stand', look: [0, -0.4] });
+        const from = V3(...pose.pos), look = V3(...pose.look);
+        shoot(MD.scene, mdPeople, from, from, look, null, 1, { ...LOOKS.field, fov: pose.fov ?? 48 }, pose.focus);
+        blit();
+      },
+    }, draw(lt, d, t, blit) {
+      const afterTravel = Math.max(0, d - travel);
+      const k = afterTravel > 0 ? eio(clamp((lt - travel) / afterTravel)) : 1;
+      mdDad.group.visible = mdMom.group.visible = mdMay.group.visible = mdGma.group.visible = mdCousin.group.visible = false;
+      shoot(MD.scene, mdPeople, V3(3.4, 2.3, 5.2), V3(4.2, 4.6, 3.0), V3(6.2, 2.4, 2.4), V3(40, 3, -60), eio(k), { ...LOOKS.field, fov: 48 }, 4);
       blit();
     } });
     cue(st, 'whoosh'); cue(st + 0.1, 'slide', { dur: 1.4, gain: 0.5 }); }
@@ -238,61 +255,154 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
     cue(st, 'whoosh'); cue(wk, 'boing'); }
 
   // ── 11 · "The clerk checked the rules," ──
-  { const st = cut(9);
-    add({ id: 'S11', at: st, note: 'clerk flips through the big RULES book, sweating', draw(lt, d, t, blit) {
-      const k = eio(clamp(lt / d)); counterScene(lt, t, { dad: false, mom: false, may: false });
+  { const st = cut(9), travel = 0.75;
+    add({ id: 'S11', at: st, note: 'camera carries the previous counter close-up across the room to the clerk and RULES book', transitionIn: {
+      duration: travel,
+      path: [
+        { at: 0, pose: { pos: [2.3, 1.65, -0.9], look: [3.55, 1.5, -2.5], fov: 36, focus: 2.03 } },
+        { at: 0.56, pose: { pos: [2.75, 1.68, -1.55], look: [3.5, 1.42, -2.55], fov: 38, focus: 2.8 } },
+        { at: 1, pose: { pos: [2.6, 1.75, -1.0], look: [3.2, 1.45, -2.5], fov: 36, focus: 1.9 } },
+      ],
+      draw(pose, _u, _lt, _d, t, blit) {
+        counterScene(0, t, { dad: false, mom: false, may: false });
+        inClerk.set({ mood: 'worried', armL: [60, -40], armR: [100, -30], holdR: PROPS.book('RULES', 1), look: [0, 0.8], v: 'open', sweat: 1 });
+        const from = V3(...pose.pos), look = V3(...pose.look);
+        shoot(IN.scene, inPeople, from, from, look, null, 1, { ...LOOKS.room, fov: pose.fov ?? 36 }, pose.focus);
+        blit();
+      },
+    }, draw(lt, d, t, blit) {
+      const afterTravel = Math.max(0, d - travel);
+      const k = afterTravel > 0 ? eio(clamp((lt - travel) / afterTravel)) : 1;
+      counterScene(lt, t, { dad: false, mom: false, may: false });
       inClerk.set({ mood: 'worried', armL: [60, -40], armR: [100, -30], holdR: PROPS.book('RULES', 1), look: [0, 0.8], v: 'open' + (Math.floor(t * 4) % 2), sweat: 1, lean: Math.sin(t * 4) * 2 });
-      shoot(IN.scene, inPeople, V3(1.9, 1.75, -0.4), V3(2.2, 1.7, -0.9), V3(3.5, 1.4, -2.5), null, k, LOOKS.room);
+      shoot(IN.scene, inPeople, V3(2.6, 1.75, -1.0), V3(2.2, 1.7, -0.9), V3(3.2, 1.45, -2.5), null, k, LOOKS.room);
       blit();
     } });
     cue(st, 'whoosh'); cue(st + 0.2, 'slide', { dur: 0.4, gain: 0.5 }); cue(st + 0.8, 'slide', { dur: 0.4, gain: 0.5 }); }
 
   // ── 12 · "and nothing said he couldn't." ──
-  { const st = cut(10);
-    add({ id: 'S12', at: st, note: 'clerk slams the book shut and shrugs; dad grins', draw(lt, d, t, blit) {
-      const k = eio(clamp(lt / d)); counterScene(lt, t, { mom: false, may: false });
+  { const st = cut(10), travel = 0.55;
+    add({ id: 'S12', at: st, note: 'camera pulls back across the same counter to include Dad as the clerk shrugs', transitionIn: {
+      duration: travel,
+      path: [
+        { at: 0, pose: { pos: [2.2, 1.7, -0.9], look: [3.2, 1.45, -2.5], fov: 36, focus: 1.9 } },
+        { at: 0.55, pose: { pos: [1.55, 1.75, -0.1], look: [3.2, 1.5, -2.3], fov: 40, focus: 3.2 } },
+        { at: 1, pose: { pos: [0.6, 1.8, 0.7], look: [3.3, 1.55, -2.5], fov: 36, focus: 4.2 } },
+      ],
+      draw(_pose, _u, lt, _d, t, blit) {
+        counterScene(lt, t, { mom: false, may: false });
+        const shrug = MO.poseTrack([[0, 0], [0.6, 1, 0.35]], lt);
+        inClerk.set({ mood: lt > 0.4 ? 'happy' : 'neutral', armL: [lerp(40, 75, shrug), lerp(-80, -60, shrug)], armR: [lerp(40, 75, shrug), lerp(-80, -60, shrug)], holdR: lt < 0.3 ? PROPS.book('RULES', 0) : null, armL0: 0, v: 'shut', bob: -shrug * 10 });
+        inDad.set({ mood: 'proud', armR: [40, -40] });
+        const c = V3(..._pose.pos), a = V3(..._pose.look);
+        shoot(IN.scene, inPeople, c, c, a, null, 1, { ...LOOKS.room, fov: _pose.fov ?? 36 }, _pose.focus);
+        blit();
+      },
+    }, draw(lt, d, t, blit) {
+      const afterTravel = Math.max(0, d - travel);
+      const k = afterTravel > 0 ? eio(clamp((lt - travel) / afterTravel)) : 1;
+      counterScene(lt, t, { mom: false, may: false });
       const shrug = MO.poseTrack([[0, 0], [0.6, 1, 0.35]], lt);
       inClerk.set({ mood: lt > 0.4 ? 'happy' : 'neutral', armL: [lerp(40, 75, shrug), lerp(-80, -60, shrug)], armR: [lerp(40, 75, shrug), lerp(-80, -60, shrug)], holdR: lt < 0.3 ? PROPS.book('RULES', 0) : null, armL0: 0, v: 'shut', bob: -shrug * 10 });
       inDad.set({ mood: 'proud', armR: [40, -40] });
-      shoot(IN.scene, inPeople, V3(0.6, 1.8, 0.7), V3(1.0, 1.75, 0.2), V3(3.3, 1.55, -2.5), null, k, LOOKS.room);
+      shoot(IN.scene, inPeople, V3(0.6, 1.8, 0.7), V3(1.0, 1.75, 0.2), V3(3.3, 1.55, -2.5), null, k, { ...LOOKS.room, fov: 36 });
       blit();
     } });
     cue(st + 0.2, 'thud'); cue(st + 0.5, 'boing', { gain: 0.5 }); }
 
   // ── 13 · "May weighed forty-eight and a half pounds," (needle swings) ──
   const W485 = Wd('pounds', 11);
-  { const st = cut(11);
-    add({ id: 'S13', at: st, note: 'May climbs on the scale, the needle swings up to 48.5', draw(lt, d, t, blit) {
-      const k = eio(clamp(lt / d)); counterScene(lt, t, { dad: false, mom: false });
+  { const st = cut(11), travel = 0.55;
+    add({ id: 'S13', at: st, note: 'camera arcs around the same counter and lands on May as the scale needle rises', transitionIn: {
+      duration: travel,
+      path: [
+        { at: 0, pose: { pos: [1.0, 1.75, 0.2], look: [3.3, 1.55, -2.5], fov: 36, focus: 3.55 } },
+        { at: 0.55, pose: { pos: [1.15, 1.9, 0.55], look: [3.0, 1.75, -2.35], fov: 39, focus: 3.5 } },
+        { at: 1, pose: { pos: [1.3, 1.9, 0.6], look: [2.7, 1.75, -2.1], fov: 36, focus: 3.05 } },
+      ],
+      draw(pose, _u, lt, _d, t, blit) {
+        counterScene(lt, t, { dad: false, mom: false });
+        chicks.visible = false; box.visible = false; scale.visible = true;
+        scale.set(lerp(30, 48.5, eob(seg(lt, 0, 0.5))));
+        inMay.set({ mood: 'happy', armL: [30, 10], armR: [30, 10], legs: lt < 0.25 ? 'jump' : 'stand', blink: blink(t) });
+        inClerk.set({ mood: 'neutral', armL: [20, 10], armR: [40, -60], look: [-0.6, 0.6] });
+        const c = V3(...pose.pos), a = V3(...pose.look);
+        shoot(IN.scene, inPeople, c, c, a, null, 1, { ...LOOKS.room, fov: pose.fov ?? 36 }, pose.focus);
+        blit();
+      },
+    }, draw(lt, d, t, blit) {
+      const afterTravel = Math.max(0, d - travel);
+      const k = afterTravel > 0 ? eio(clamp((lt - travel) / afterTravel)) : 1;
+      counterScene(lt, t, { dad: false, mom: false });
+      chicks.visible = false; box.visible = false; scale.visible = true;
       const a = clamp((t - st - 0.2) / (W485 - st - 0.2)); scale.set(48.5 * MO.overshoot(a) + Math.sin(t * 20) * (1 - a) * 2);
       inMay.set({ mood: a < 1 ? 'happy' : 'proud', armL: [30, 10], armR: [30, 10], legs: lt < 0.25 ? 'jump' : 'stand', blink: blink(t) });
       inClerk.set({ mood: 'neutral', armL: [20, 10], armR: [40, -60], look: [-0.6, 0.6] });
-      shoot(IN.scene, inPeople, V3(1.3, 1.9, 0.6), V3(1.65, 1.85, 0.0), V3(2.7, 1.75, -2.1), null, k, LOOKS.room);
+      shoot(IN.scene, inPeople, V3(1.3, 1.9, 0.6), V3(1.65, 1.85, 0.0), V3(2.7, 1.75, -2.1), null, k, { ...LOOKS.room, fov: 36 });
       blit();
     } });
     cue(st, 'whoosh'); cue(st + 0.2, 'slide', { dur: 0.9, gain: 0.6 }); cue(W485, 'tock'); }
 
   // ── 14 · "just under the fifty pound limit." (dial close-up) ──
-  { const st = cut(12), wu = Wd('under', 12);
-    add({ id: 'S14', at: st, note: 'dial close-up: needle trembles just under the red 50 LIMIT zone', draw(lt, d, t, blit) {
-      const k = eio(clamp(lt / d)); counterScene(lt, t, { dad: false, mom: false });
+  { const st = cut(12), wu = Wd('under', 12), travel = 0.55;
+    add({ id: 'S14', at: st, note: 'camera pushes from May to the scale dial in the same room for the limit reveal', transitionIn: {
+      duration: travel,
+      path: [
+        { at: 0, pose: { pos: [1.65, 1.85, 0], look: [2.7, 1.75, -2.1], fov: 36, focus: 2.36 } },
+        { at: 0.55, pose: { pos: [2.2, 2.35, -0.55], look: [2.7, 2.4, -2.15], fov: 36, focus: 1.8 } },
+        { at: 1, pose: { pos: [2.55, 2.9, -1.1], look: [2.7, 2.8, -2.28], fov: 36, focus: 0.85 } },
+      ],
+      draw(pose, _u, _lt, _d, t, blit) {
+        counterScene(0, t, { dad: false, mom: false });
+        chicks.visible = false; box.visible = false; scale.visible = true;
+        scale.set(48.5 + Math.sin(t * 30) * 0.35);
+        inMay.set({ mood: _u < 0.5 ? 'proud' : 'smug' }); inClerk.set({ mood: 'neutral', armL: [20, 10], armR: [40, -60] });
+        const c = V3(...pose.pos), a = V3(...pose.look);
+        shoot(IN.scene, inPeople, c, c, a, null, 1, { ...LOOKS.room, fov: pose.fov ?? 36, aperture: 0.002 }, pose.focus ?? 0.85);
+        blit();
+      },
+    }, draw(lt, d, t, blit) {
+      const afterTravel = Math.max(0, d - travel);
+      const k = afterTravel > 0 ? eio(clamp((lt - travel) / afterTravel)) : 1;
+      counterScene(lt, t, { dad: false, mom: false });
+      chicks.visible = false; box.visible = false; scale.visible = true;
       scale.set(48.5 + Math.sin(t * 30) * 0.35);
       inMay.set({ mood: 'smug' });
       const dial = V3(2.7, 2.8, -2.28);
-      shoot(IN.scene, inPeople, V3(2.55, 2.9, -1.1), V3(2.68, 2.84, -1.55), dial, null, k, { ...LOOKS.room, aperture: 0.002 }, 0.85);
+      shoot(IN.scene, inPeople, V3(2.55, 2.9, -1.1), V3(2.68, 2.84, -1.55), dial, null, k, { ...LOOKS.room, fov: 36, aperture: 0.002 }, 0.85);
       blit();
     } });
     cue(st, 'whoosh'); cue(wu, 'ding', { gain: 0.8 }); }
 
   // ── 15 · "So on went fifty-three cents in stamps," ──
-  { const st = cut(13);
-    add({ id: 'S15', at: st, note: 'clerk slaps stamp after stamp on her coat (4 → 10)', draw(lt, d, t, blit) {
-      const k = eio(clamp(lt / d)); counterScene(lt, t, { dad: false, mom: false });
+  { const st = cut(13), travel = 0.55;
+    add({ id: 'S15', at: st, note: 'camera pulls back from the dial and returns to the same counter as stamps land', transitionIn: {
+      duration: travel,
+      path: [
+        { at: 0, pose: { pos: [2.68, 2.84, -1.55], look: [2.7, 2.8, -2.28], fov: 36, focus: 0.85 } },
+        { at: 0.48, pose: { pos: [1.85, 2.3, -0.5], look: [2.8, 1.9, -2.25], fov: 39, focus: 2.3 } },
+        { at: 1, pose: { pos: [0.9, 1.95, 0.7], look: [3.0, 1.85, -2.2], fov: 36, focus: 3.58 } },
+      ],
+      draw(pose, _u, lt, _d, t, blit) {
+        counterScene(lt, t, { dad: false, mom: false });
+        chicks.visible = false; box.visible = false; scale.visible = true;
+        const n = Math.min(10, 4 + Math.floor(lt / 0.32)); if (inMay.look.stamps !== n) inMay.restyle({ stamps: n });
+        inClerk.set({ mood: 'happy', armR: [95, -20], holdR: PROPS.stamp, armL: [30, -30], v: 'st' });
+        inMay.set({ mood: 'laugh', armL: [30, -10], armR: [30, -10], bob: 3 });
+        const c = V3(...pose.pos), a = V3(...pose.look);
+        shoot(IN.scene, inPeople, c, c, a, null, 1, { ...LOOKS.room, fov: pose.fov ?? 36 }, pose.focus);
+        blit();
+      },
+    }, draw(lt, d, t, blit) {
+      const afterTravel = Math.max(0, d - travel);
+      const k = afterTravel > 0 ? eio(clamp((lt - travel) / afterTravel)) : 1;
+      counterScene(lt, t, { dad: false, mom: false });
+      chicks.visible = false; box.visible = false; scale.visible = true;
       const n = Math.min(10, 4 + Math.floor(lt / 0.32)); if (inMay.look.stamps !== n) inMay.restyle({ stamps: n });
       const hit = (lt % 0.32) / 0.32;
       inClerk.set({ mood: 'happy', armR: [lerp(150, 95, eo(hit)), -20], holdR: PROPS.stamp, armL: [30, -30], v: 'st' });
       inMay.set({ mood: 'laugh', armL: [30, -10], armR: [30, -10], bob: (1 - hit) * 6 });
-      shoot(IN.scene, inPeople, V3(0.9, 1.95, 0.7), V3(1.2, 1.95, 0.2), V3(3.0, 1.85, -2.2), null, k, LOOKS.room);
+      shoot(IN.scene, inPeople, V3(0.9, 1.95, 0.7), V3(1.2, 1.95, 0.2), V3(3.0, 1.85, -2.2), null, k, { ...LOOKS.room, fov: 36 });
       blit();
     } });
     for (let i = 1; i <= 6; i++) cue(cut(13) + i * 0.32 - 0.02, 'stamp', { gain: 0.8 }); }

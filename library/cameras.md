@@ -48,6 +48,45 @@ distortion; distance is the honest fix.
 
 ## Transition rules — when to cut, when to move
 
+**Continuous camera travel (v7.1).** A new shot is still a direct cut by
+default. When adjacent beats share geography, author `transitionIn` on the
+incoming shot to render a camera journey through a shared connector world.
+This is a real 3D camera move, not a dissolve between two finished frames.
+Use it for a doorway, corridor, street, tracking move, foreground occlusion,
+or a motivated visual bridge such as pushing into a photograph. For unrelated
+places or time jumps, keep the cut; do not pretend two independent sets are
+one continuous space.
+
+`CameraPathKey` in `core/transitions.ts` describes normalized route time and
+camera poses (`pos`, `look`, optional `fov`, `focus`, `roll`). The sampler
+uses a smooth Hermite path with eased starts/ends. The incoming shot's
+`transitionIn.draw(pose, progress, lt, d, t, blit)` must render the connector
+world at that sampled pose; after `duration`, the incoming shot's normal draw
+takes over. Plan the route endpoint to match the incoming shot's camera start
+and aim, and plan the previous shot's ending frame to motivate the route's
+entry. The route callback owns the world and character continuity; the engine
+cannot infer geometry or move between unrelated THREE scenes for you.
+
+```ts
+const route = {
+  duration: 1.4,
+  path: [
+    { at: 0, pose: { pos: [0, 1.7, 4], look: [0, 1, 0] } },
+    { at: 0.55, pose: { pos: [0, 1.7, 1], look: [0, 1, -3] } },
+    { at: 1, pose: { pos: [0, 1.7, -2], look: [0, 1, -5] } },
+  ],
+  draw: (pose, _progress, _lt, _d, _t, blit) => {
+    // Render the shared hallway/doorway set with `pose`, then call blit().
+  },
+};
+const nextShot = { id: 'inside', at: cut(4), note: 'track through doorway', transitionIn: route, draw: drawInterior };
+```
+
+`node tools/capture.mjs check` lists each camera travel's time span and key
+count. Review frames at the route start, midpoint, and endpoint with `frames`;
+the timing check cannot judge whether the camera path, actor motion, lighting,
+or endpoint composition is visually continuous.
+
 **T1 · Cut on the beat.** Shot boundaries sit at `cut(i)` — the line's start
 minus 0.06 s. A cut inside a line happens only at a `Wd()` anchor: a reveal
 or a reaction. If a shot boundary is at neither, it is in the wrong place.

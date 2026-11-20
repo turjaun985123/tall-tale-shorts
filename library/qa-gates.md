@@ -32,7 +32,7 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
   re-chunk `caps` (no re-voice needed — caps are read at build time).
 
 - [ ] **Gate 2 — Capture check (strict).** Render lock.
-  `CAP_CHECK=strict … node tools/capture_native.mjs check`.
+  `CAP_CHECK=strict node tools/capture.mjs check`.
   PASS: `CHECK OK` + `CANVAS OVERFLOW: none` + `CONTINUITY: clean` +
   caption audit with zero FAIL lines (min fit ≥ 0.75, max rendered width
   ≤ 850 px, 100 % lines authored, no display-time outliers).
@@ -103,7 +103,7 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
 
 Gates 0–7 are per-episode. Gate L guards the **shipped examples**
 (`library/examples/ex01…ex07`): every example is scaffolded, overlaid
-and strict-checked by `scripts/examples_gate.py`, and every
+and strict-checked with Chrome by `scripts/examples_gate.py`, and every
 machine-checkable line of its `CHECKS.md` is **asserted by the gate**
 (duration/line-count header vs `data/lines.json` + `script.json`;
 "Engine features exercised" symbols vs `src/shots.ts`; "Canvas
@@ -114,8 +114,7 @@ none" and no gate ever ran the example.
 
 - PASS: `EXAMPLES GATE: PASS` (exit 0) — every example green on every
   leg (scaffold · overlay · build · strict · census).
-- A machine-checkable claim whose check **did not execute** (e.g. the
-  example is not bridged, so the strict check cannot run) is a FAIL,
+- A machine-checkable claim whose check did not execute is a FAIL,
   never a skip.
 - CHECKS.md lines that are human judgement only (visual/render reads
   no shipped tool can decide) must carry the marker
@@ -154,6 +153,6 @@ file, not a courtesy.
   RELEASE may be broken: log `RELEASE (stale)` naming the original
   holder, then claim normally. Never break a fresher claim.
 - **Scope:** the lock covers render-class work only (Gate 2/3 legs,
-  `capture_native frames|sheet|video|castsheet`). Strict `check`,
+  `capture frames|sheet|video|castsheet`). Strict `check`,
   the examples gate, and all CPU gates run lock-free — they are
   telemetry/CPU, and serialising them would buy nothing.

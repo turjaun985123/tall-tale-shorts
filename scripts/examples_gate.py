@@ -15,14 +15,7 @@ WHAT IT DOES, per shipped example (library/examples/ex*/):
   3. BUILD     `bun run build` in the overlaid project — the example's
                staging must compile against the CURRENT engine.
   4. STRICT    the production strict check (CAP_CHECK=strict,
-               tools/capture_native.mjs check) over the overlaid
-               project. If the example carries a transcription
-               (library/examples/<ex>/scenes/*.scene.json) and the
-               TaleRender bridge builder is present, the gate bridges
-               first, then checks. If the project is not bridged, the
-               strict leg is UNEXECUTED — and an unexecuted
-               machine-checkable claim is a gate FAILURE, never a skip
-               (that is the whole lesson of D4).
+               tools/capture.mjs check) over the overlaid project.
   5. CENSUS    every claim line of the example's CHECKS.md is
                classified and disposed:
                - machine-checkable lines are ASSERTED by this gate
@@ -46,7 +39,8 @@ VERDICT CONTRACT (house style): one line per example, then
 Exit 0 = PASS, 1 = FAIL, 2 = usage/tool error (gate itself broken).
 
 Usage: python3 scripts/examples_gate.py [--keep] [--only ex06-finn-pip]
-Env:   TALERENDER_BIN, TALERENDER_REPO — as in scripts/selftest.sh.
+Env:   Chrome capture environment variables documented in
+       template/tools/CAPTURE-CHROME.md.
 Cost:  CPU only, no render; ~1-2 s per example on this VM class.
 """
 import json
@@ -246,50 +240,9 @@ def census(ex_dir, strict):
 
 # ---------------------------------------------------------------- legs
 def strict_check(proj, ex_dir):
-    """Run (or attempt) the production strict check. Returns dict."""
-    manifest = os.path.join(proj, "native", "film.json")
-    if not os.path.isfile(manifest):
-        scenes = os.path.join(ex_dir, "scenes")
-        have_scenes = os.path.isdir(scenes) and any(
-            f.endswith(".scene.json") for f in os.listdir(scenes))
-        repo = os.environ.get(
-            "TALERENDER_REPO",
-            os.path.expanduser("~/workspace/talerender"))
-        builder = os.path.join(repo, "tools", "bridge",
-                               "build_bridge.py")
-        if have_scenes and os.path.isfile(builder):
-            # --force (CD-3/G-1): the scaffold always contains the
-            # template's native/ skeleton (.gitkeep dirs), and the
-            # builder refuses to overwrite any pre-existing managed
-            # path without it — without --force the strict leg is
-            # UNEXECUTED for every bridged example.
-            rc, out = run(["python3", builder, "--project", proj,
-                           "--scenes", scenes, "--force"], timeout=600)
-            if rc != 0:
-                tail = out.strip().splitlines()
-                return {"ran": False, "ok": False,
-                        "why": "bridge builder failed: " +
-                               (tail[-1][:160] if tail
-                                else f"exit {rc} (no output)"),
-                        "output": out}
-        else:
-            # Capture the production check's own refusal as evidence,
-            # then classify: not bridged -> strict leg unexecuted.
-            rc, out = run(["node", "tools/capture_native.mjs", "check"],
-                          cwd=proj,
-                          env={"CAP_CHECK": "strict",
-                               "RENDERER": "native"})
-            first = out.strip().splitlines()[0][:160] if out.strip() \
-                else f"exit {rc}"
-            return {"ran": False, "ok": False,
-                    "why": "project not bridged (no transcription: "
-                           "0 *.scene.json shipped with the example); "
-                           "production check refuses: " + first,
-                    "output": out}
-    rc, out = run(["node", "tools/capture_native.mjs", "check"],
-                  cwd=proj,
-                  env={"CAP_CHECK": "strict", "RENDERER": "native"},
-                  timeout=900)
+    """Run the production Chrome strict check. Returns dict."""
+    rc, out = run(["node", "tools/capture.mjs", "check"], cwd=proj,
+                  env={"CAP_CHECK": "strict"}, timeout=900)
     return {"ran": True, "ok": rc == 0 and "CHECK OK" in out,
             "why": "", "output": out}
 

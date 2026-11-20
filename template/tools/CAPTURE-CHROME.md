@@ -1,7 +1,6 @@
 # capture.mjs — the Chrome capture backend contract
 
-> **Chrome edition.** This is the contract for the Chrome edition's
-> capture backend (two-editions packaging, 2026-11-17): the v6
+> This is the contract for the skill's capture backend: the v6
 > capture wiring restored verbatim, plus the edition's GPU patch
 > (flag defaults + honest capability reporting). Behavioural claims
 > are sourced in the packaging programme's censuses (Census A §1,
@@ -14,8 +13,7 @@ via ANGLE** on Linux. In this edition it is the default and only
 production renderer: there is no second backend to select and no
 fallback to fall back to. This document is the tool's own
 reference — inputs, outputs, exit codes, and the rules it refuses
-to bend. The sibling edition's backend (native TaleRender) is a
-different skill install, not a mode of this one.
+to bend.
 
 ## Invocation
 
@@ -266,10 +264,6 @@ First existing path in this exact ordered list wins
 | `QS` | Raw string appended to the page URL after `?capture=1` (engine query-string overrides). |
 | `CAP_CHECK` | `strict` (exact, lower-cased) folds caption WIDTH (> 850 px) / FIT (< 0.68) violations into the `check` verdict as FAIL; otherwise WARN, verdict-neutral. |
 | `FRAME_TRANSPORT` | `raw` only, `video` only, **experimental**: the page POSTs raw 1080×1920 RGBA frames to the server's `/__frame` sink instead of base64 JPEG over CDP. Pending validation on the user's GPU PC; the JPEG path is the default and is unchanged when the var is unset. |
-
-The native edition's variables (`TALERENDER_BIN`, `NATIVE_DIR`,
-`NATIVE_FILM_DIR`, `NATIVE_FRAMES_DIR`, `RENDERER`) have no effect
-here — there is no binary and no bridge for them to configure.
 
 ## Exit codes
 

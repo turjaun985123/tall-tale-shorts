@@ -111,8 +111,8 @@ build. Without that approval on record, the standard bands bind.
 
 The deliverable is a **review package**, not a master: the contact
 sheet, full-size frames at the story beats, and a watchable preview
-of the project — on the native adapter `preview` is retired, so
-the package carries a draft `video` render for watching. All gates that can run
+of the project — the package carries a draft `video` render for watching.
+All gates that can run
 before a master run in full; the master renders **only after the
 client approves the package**. Nothing is uploaded by the skill (the
 hard rule stands) — the package changes hands by whatever route the

@@ -44,29 +44,10 @@ SKILL.md addresses them; build/cues/mix/check/sheet/video use the
 project's own copies). The page-boot input set (build/ + script.json +
 data/lines.json + data/words.json) is what template/src/main.ts and
 core/timing.ts actually fetch.
-
-CR-B2-06 AMENDMENT (Chrome replacement, native era): the stage table
-below is the NATIVE pipeline. cues is emitted from the bridged scene
-data by tools/cues_native.py (never by evaluating a page); check /
-sheet / video run through tools/capture_native.mjs with
-RENDERER=native; a new `bridge` stage (the TaleRender repo's
-tools/bridge/build_bridge.py, run from the repo checkout — it is not
-a project file, so it carries no project tool stamp) produces
-native/ from the timing data + transcribed scenes, and every native
-stage depends on it. No stage's run command names capture.mjs or
-any Chrome step; the old `build` stage remains only because the
-transcription/skeleton export still reads src/, and no native stage
-depends on it.
 """
 import argparse, hashlib, json, os, sys
 from datetime import datetime, timezone
 from pathlib import Path
-
-try:
-    from skill_root import SkillRootError, resolve_skill_root
-except ImportError:  # invoked in a way that lost this file's directory
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from skill_root import SkillRootError, resolve_skill_root
 
 FORMAT = "tall-tale-project-state"
 LEDGER_VERSION = 1
@@ -96,43 +77,32 @@ STAGES = [
      "tools": ["skill:scripts/words.py"],
      "inputs": ["script.json", "data/narration.wav", "data/lines.json"],
      "outputs": ["data/words.json", "data/words.txt"], "deps": ["voice"]},
-    {"name": "bridge",
-     "run": "python3 <talerender-repo>/tools/bridge/build_bridge.py "
-            "--project . --scenes <transcribed *.scene.json dir>",
-     "tools": [],
-     "inputs": ["script.json", "data/lines.json", "data/words.json"],
-     "outputs": ["native/"], "deps": ["words"]},
     {"name": "cues",
-     "run": "python3 tools/cues_native.py .",
-     "tools": ["tools/cues_native.py"],
-     "inputs": ["native/", "script.json", "data/lines.json",
-                "data/words.json"],
-     "outputs": ["data/cues.json"], "deps": ["bridge", "words"]},
+     "run": "node tools/capture.mjs cues",
+     "tools": ["tools/capture.mjs"],
+     "inputs": ["build/", "script.json", "data/lines.json", "data/words.json"],
+     "outputs": ["data/cues.json"], "deps": ["build", "words"]},
     {"name": "mix",
      "run": "SKILL/scripts/py tools/mix.py .",
      "tools": ["tools/mix.py"],
      "inputs": ["script.json", "data/cues.json", "data/narration.wav"],
      "outputs": ["data/mix.wav"], "deps": ["cues", "voice"]},
     {"name": "check",
-     "run": "RENDERER=native node tools/capture_native.mjs check",
-     "tools": ["tools/capture_native.mjs"],
-     "inputs": ["native/", "script.json", "data/lines.json",
-                "data/words.json"],
-     "outputs": [], "deps": ["bridge", "words"]},
+     "run": "node tools/capture.mjs check",
+     "tools": ["tools/capture.mjs"],
+     "inputs": ["build/", "script.json", "data/lines.json", "data/words.json"],
+     "outputs": [], "deps": ["build", "words"]},
     {"name": "sheet",
-     "run": "RENDERER=native node tools/capture_native.mjs sheet "
-            "review/all.jpg 0.5 9",
-     "tools": ["tools/capture_native.mjs"],
-     "inputs": ["native/", "script.json", "data/lines.json",
-                "data/words.json"],
-     "outputs": ["review/all.jpg"], "deps": ["bridge", "words"]},
+     "run": "node tools/capture.mjs sheet review/all.jpg 0.5 9",
+     "tools": ["tools/capture.mjs"],
+     "inputs": ["build/", "script.json", "data/lines.json", "data/words.json"],
+     "outputs": ["review/all.jpg"], "deps": ["build", "words"]},
     {"name": "video",
-     "run": "RENDERER=native node tools/capture_native.mjs video "
-            "renders/<slug>.mp4",
-     "tools": ["tools/capture_native.mjs"],
-     "inputs": ["native/", "script.json", "data/lines.json",
-                "data/words.json", "data/mix.wav"],
-     "outputs": ["renders/"], "deps": ["bridge", "words", "mix"]},
+     "run": "node tools/capture.mjs video renders/<slug>.mp4",
+     "tools": ["tools/capture.mjs"],
+     "inputs": ["build/", "script.json", "data/lines.json", "data/words.json",
+                "data/mix.wav"],
+     "outputs": ["renders/"], "deps": ["build", "words", "mix"]},
 ]
 STAGE = {s["name"]: s for s in STAGES}
 ORDER = [s["name"] for s in STAGES]
@@ -174,36 +144,20 @@ def hash_path(root, rel):
 
 
 def resolve_skill(args):
-    """Skill root for the skill-side tool stamps (voice.py / words.py).
-
-    RECONCILED onto the shared resolver (v7 P2; this function used to
-    be a second, parallel implementation — a guarded parents[2]
-    guess). Two deliberate adapter semantics are preserved, because
-    this tool's contract differs from a catalog lookup's:
-
-    * An explicit value (--skill, $SKILL, $TALL_TALE_SKILL) is trusted
-      AS GIVEN, unvalidated. project_state is a ledger: stamp records
-      reality (a path, a hash, a missing marker) and status interprets
-      it, so a not-quite-skill directory is still meaningful input to
-      record — the shared resolver's hard fail on an invalid explicit
-      value would make stamp/status raise where they must record.
-    * Absence yields None, never an exception (callers turn None into
-      missing tool stamps, not a crash).
-
-    Everything else — discovery when nothing explicit is given — is
-    the ONE shared chain (skill_root.resolve_skill_root: marker
-    walk-up from this file / cwd, then the scaffold stamp), so a
-    project copy of this tool now finds the skill through the
-    project's .tall-tale/skill-root stamp, which the old parents[2]
-    guess never could."""
+    """Skill root for the skill-side tool stamps (voice.py / words.py),
+    resolved the way SKILL.md addresses them: explicit path first, then
+    the SKILL environment variable, then this file's own location when it
+    still lives inside a skill tree (template/tools/ -> skill root)."""
     for cand in (args.skill, os.environ.get("SKILL"),
                  os.environ.get("TALL_TALE_SKILL")):
         if cand:
             return Path(cand)
-    try:
-        return resolve_skill_root(tool_file=__file__)
-    except SkillRootError:
-        return None
+    here = Path(__file__).resolve()
+    if len(here.parents) > 2:
+        root = here.parents[2]
+        if (root / "SKILL.md").exists() and (root / "scripts").is_dir():
+            return root
+    return None
 
 
 def skill_version(root):

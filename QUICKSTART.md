@@ -1,4 +1,4 @@
-# QUICKSTART — zero to a finished film
+# QUICKSTART — zero to a finished film (Chrome edition)
 
 One page. This is the shortest proven path through the skill: the reading
 order and build sequence an independent agent actually used to ship a
@@ -31,9 +31,13 @@ modes → `library/modes.md`; craft rules → `STYLE.md`.
 ## 2. Build, in this order
 
 0. **Once per machine:** `bash SKILL/scripts/setup.sh` (prints `All set`),
-   then provision the renderer exactly as `SKILL.md` §0 says and set
-   `TALERENDER_BIN`. Capture refuses, naming the remedy, until this is
-   right — there is no workaround flag.
+   then provision the renderer exactly as `SKILL.md` §0 says. Setup
+   discovers a Chrome / Chromium / Brave binary (never downloads one)
+   and reports the GPU-route preconditions; there is no binary to
+   provision and no workaround flag. The GPU route itself is proven
+   only by the `capture: gl_renderer="..." gpu=...` capability line
+   of a real capture run — believe that line, not the preconditions
+   report.
 1. **Scaffold:** `bash SKILL/scripts/new_video.sh myshort` (run it; do not
    copy an old project — stale `data/` and bundles silently outvote edits).
 2. **Write `script.json`** (title, voice, speed, music, tone, `gap`,
@@ -71,6 +75,10 @@ modes → `library/modes.md`; craft rules → `STYLE.md`.
    cast once in `registerCast`, one look per character for the whole
    film). Then **rebuild after every edit:** `bun run build` — a stale
    bundle is the #1 silent bug.
+   For connected locations, use a `transitionIn` camera route through a
+   shared connector set; `node tools/capture.mjs check` reports its span.
+   Review the route's start, midpoint, and endpoint frames. See
+   `library/cameras.md`; cuts remain appropriate for time/place changes.
    > ⚠ **TRAP (ex06's own staging):** seat height matters — a 0.5 m
    > character seated at ≈92% of her height (the shipped `fallenLog`
    > r=0.26 seat) overflows her cutout canvas. Sanity-check seat height
@@ -81,30 +89,30 @@ modes → `library/modes.md`; craft rules → `STYLE.md`.
    > ⚠ **TRAP:** example prose can be stale (ex06's docs call Pip's wing
    > pending/non-flapping; the shipped engine paints `wingA` and it
    > flaps). Trust the catalog and the code over example README text.
-8. **Bridge to film data** (the capture tool does not read `shots.ts`):
-   follow `SKILL.md` §5 step 4 exactly — assemble timing data,
-   transcribed scenes and rasterised assets, run the bridge builder it
-   names, and validate until it prints `RESULT: OK`. **Re-bridge after
-   any staging change** — a stale bridge outvotes your edits exactly
-   like a stale bundle. Project contract: `tools/CAPTURE-NATIVE.md`.
-9. **Cues + mix (Gate 4):** `python3 tools/cues_native.py` →
+8. **No bridge in this edition.** Capture reads the project directly —
+   `src/shots.ts` via the built bundle, served as the film page
+   (`index.html`, `window.OP`) — so there is no bridge step, no film
+   data to assemble, and no transcription stage. After any staging
+   change, rebuild (`bun run build`) and re-check; a stale bundle
+   outvotes your edits. Project contract: `tools/CAPTURE-CHROME.md`.
+9. **Cues + mix (Gate 4):** `node tools/capture.mjs cues` →
    `data/cues.json`, then `SKILL/scripts/py tools/mix.py .` →
    `data/mix.wav`. The mix must print `loudness: PASS` (−14 LUFS,
    peak ≤ −1 dBTP); re-check with `SKILL/scripts/py tools/measure.py .`.
-10. **Check (Gate 2):** `CAP_CHECK=strict node tools/capture_native.mjs check`
-    must print `CHECK OK` (believe the exit code too: 0 OK, 1 FAILED,
-    3 = telemetry never ran = failed gate). Read every line — overflow,
-    continuity, caption audit, composition warnings — and fix at staging
-    level, then go back to step 7/8.
-11. **Look (Gate 3):** `node tools/capture_native.mjs castsheet review/cast`
-    (read the skip list — a skipped held prop is not a reviewed look),
-    then `node tools/capture_native.mjs sheet review/all.jpg 0.5 9` and
+10. **Check (Gate 2):** `CAP_CHECK=strict node tools/capture.mjs check`
+    must print `CHECK OK` (believe the exit code too: 0 OK, non-zero
+    FAILED — there is no exit-3 class in this edition). Read every
+    line — overflow, continuity, caption audit, composition warnings —
+    and fix at staging level, then go back to step 7.
+11. **Look (Gate 3):** `node tools/capture.mjs castsheet review/cast`
+    (held props are drawn by the painter directly — there is no plate
+    skip list to read), then `node tools/capture.mjs sheet review/all.jpg 0.5 9` and
     **open and read the whole sheet**, plus full frames at every beat:
-    `node tools/capture_native.mjs frames review/full "<t,t,…>"`.
+    `node tools/capture.mjs frames review/full "<t,t,…>"`.
     Never describe a frame you haven't opened. Declare loop vs non-loop
     before the build; Gate 5 applies to loop episodes only.
 12. **Finish (Gates 6–7):** master —
-    `node tools/capture_native.mjs video renders/myshort.mp4`
+    `node tools/capture.mjs video renders/myshort.mp4`
     (CRF 18; never lower resolution, fps or CRF for speed). Metadata —
     `SKILL/scripts/py SKILL/scripts/metadata_check.py .` must print
     `METADATA: PASS`. Record every gate verdict, fix and reconciled

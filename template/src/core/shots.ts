@@ -22,18 +22,25 @@ import { clamp } from './lib';
 import { crane, orbit, snap, smootherstep, type RigFrame, type Vec3Like } from './motion';
 import type { Engine, RenderLook } from './engine';
 import type { Toon } from './toon';
+import type { CameraPathKey, CameraPathPose } from './transitions';
 
-export interface Shot { id: string; at: number; note: string; draw: (lt: number, d: number, t: number, blit: () => void) => void }
+export interface CameraTravelTransition {
+  /** Duration from this shot's boundary; incoming local time advances under the route. */
+  duration: number;
+  path: CameraPathKey[];
+  /** Render one continuous shared/connector world at the sampled camera pose. */
+  draw: (pose: CameraPathPose, progress: number, lt: number, d: number, t: number, blit: () => void) => void;
+}
+export interface Shot { id: string; at: number; note: string; transitionIn?: CameraTravelTransition; draw: (lt: number, d: number, t: number, blit: () => void) => void }
 export interface Cue {
   t: number; type: string; gain?: number; dur?: number;
   /** RESERVED (v7.0 cue-schema reservation — b2-16 P9 / b3-22 §3.4):
    *  `dist` — optional, number, metres, > 0. Semantics reserved for a
    *  future distance law: gain/filter adjustment applied by that law
    *  (-14 * log10(d/d0) family); absent = today's behaviour exactly.
-   *  Reservation only: no emitter writes `dist` in v7.0 (no bridge field,
-   *  no authoring support in the cue() helper), and every consumer
-   *  accepts-and-ignores it (cues_native.py passes it through untouched;
-   *  mix.py explicitly ignores it). Do not mistake the reservation for
+   *  Reservation only: no emitter writes `dist` in v7.0 (no authoring
+   *  support in the cue() helper), and mix.py accepts and ignores it.
+   *  Do not mistake the reservation for
    *  the feature. */
   dist?: number;
 }

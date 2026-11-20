@@ -1476,13 +1476,13 @@
    "id": "capture",
    "kind": "tool",
    "name": "Capture",
-   "snippet": "RENDERER=native node tools/capture_native.mjs check",
+   "snippet": "node tools/capture.mjs check",
    "captionSafe": "Runs the canvas-overflow and continuity audits in check mode; the caption audit joins check with the camera seat's extension.",
    "preview": "library/previews/tool-capture.jpg",
    "optIn": false,
    "since": "4.0",
-   "file": "template/tools/capture_native.mjs",
-   "call": "RENDERER=native node tools/capture_native.mjs check"
+   "file": "template/tools/capture.mjs",
+   "call": "node tools/capture.mjs check"
   },
   {
    "id": "mix",
@@ -2925,36 +2925,36 @@
    "id": "composition-check",
    "kind": "tool",
    "name": "Composition checker (capture check)",
-   "snippet": "RENDERER=native node tools/capture_native.mjs check   ->   COMPOSITION: N findings (caption-zone a, safe-area b, thirds c, framing d, edge-touch e)",
+   "snippet": "node tools/capture.mjs check   ->   COMPOSITION: N findings (caption-zone a, safe-area b, thirds c, framing d, edge-touch e)",
    "captionSafe": "Warns when a face enters the caption zone (y 1340-1550) or parks under the right rail / in the bottom UI band; dead-centre subjects draw a thirds advisory. WARN/ADVISORY only - never in the CHECK verdict.",
    "preview": "library/previews/tool-composition-check.jpg",
    "optIn": true,
    "since": "5.0",
-   "file": "template/tools/native_modes/check_mode.mjs",
+   "file": "template/tools/capture.mjs",
    "call": "part of capture check (no separate invocation)"
   },
   {
    "id": "caption-audit",
    "kind": "tool",
    "name": "Caption audit (capture check)",
-   "snippet": "CAP_CHECK=strict RENDERER=native node tools/capture_native.mjs check   ->   CAPTION AUDIT: N chunks, A/L lines authored, min fit 0.00, max rendered width 0 px",
-   "captionSafe": "Enforces the hard caption floors (rendered width <= 850 px, fit >= 0.68) re-derived skill-side from the native telemetry tables (CR-B1-04 parity): WARN by default, FAIL under CAP_CHECK=strict. The >= 0.33 s/word time floor is advisory (R5) and is NOT audited.",
+   "snippet": "CAP_CHECK=strict node tools/capture.mjs check   ->   CAPTION AUDIT: N chunks, A/L lines authored, min fit 0.00, max rendered width 0 px",
+   "captionSafe": "Enforces the hard caption floors (rendered width <= 850 px, fit >= 0.68) from the renderer's own measureText metrics: WARN by default, FAIL under CAP_CHECK=strict. The >= 0.33 s/word time floor is advisory (R5) and is NOT audited.",
    "preview": "library/previews/tool-caption-audit.jpg",
    "optIn": true,
    "since": "5.0",
-   "file": "template/tools/native_modes/check_mode.mjs",
+   "file": "template/tools/capture.mjs",
    "call": "part of capture check; CAP_CHECK=strict folds violations into the verdict"
   },
   {
    "id": "framing-linter",
    "kind": "tool",
    "name": "Framing linter (capture check)",
-   "snippet": "RENDERER=native node tools/capture_native.mjs check   ->   FRAMING (warning): S07 may subject exceeds the frame (1204x2010 px vs the 1080x1920 frame)",
+   "snippet": "node tools/capture.mjs check   ->   FRAMING (warning): S07 may subject exceeds the frame (1204x2010 px vs the 1080x1920 frame)",
    "captionSafe": "Projects each subject's drawn-figure box (not the toon plane) to screen space on every check sample; warns when it exceeds the frame or falls under 15% of frame height. WARN only.",
    "preview": "library/previews/tool-framing-linter.jpg",
    "optIn": true,
    "since": "5.0",
-   "file": "template/tools/native_modes/check_mode.mjs",
+   "file": "template/tools/capture.mjs",
    "call": "part of capture check (no separate invocation)"
   },
   {
@@ -21753,13 +21753,13 @@
    ]
   },
   {
-   "call": "retired: see talerender repo bench (WP6); this Chrome-era probe is kept in legacy/ for reference only",
+   "call": "node tools/perf_probe.mjs <projectDir> [--times 1.0,6.0,12.0] [--label golden] [--json out.json]",
    "captionSafe": "n/a — measurement only; the probe never writes into the probed project and never changes a render setting (it chooses WHICH timestamps to draw, never a quality knob: no res/fps/CRF/AA/shadow changes, per Hard Law 5)",
    "category": "tool",
-   "file": "legacy/chrome-capture/tools/perf_probe.mjs",
+   "file": "template/tools/perf_probe.mjs",
    "id": "perf_probe",
    "kind": "tool",
-   "name": "Frame-cost probe (RETIRED — Chrome-era; native equivalent is the TaleRender repo bench tooling)",
+   "name": "Frame-cost probe — per-stage draw/JPEG/upload timings through the OP seam at full quality",
    "optIn": true,
    "params": [
     {
@@ -21816,8 +21816,7 @@
     "mode": "track",
     "seconds": null
    },
-   "transitions": [],
-   "deprecated": "7.0 - retired Chrome-era probe; native frame-cost bench lives in the talerender repo (WP6 bench tooling), no library successor"
+   "transitions": []
   },
   {
    "call": "overlay script.json + src/shots.ts + data/ onto a template copy; buildShots(E) -> { shots, cues }",

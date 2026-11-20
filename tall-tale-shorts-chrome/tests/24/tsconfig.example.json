@@ -1,1 +1,0 @@
-{"compilerOptions":{"lib":["ES2022","DOM","DOM.Iterable"],"module":"ESNext","moduleResolution":"bundler","noEmit":true,"paths":{"three":["../../skill/node_modules/@types/three"]},"skipLibCheck":true,"strict":true,"target":"ES2022"},"files":["example-dialogue.ts"]}

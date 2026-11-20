@@ -67,7 +67,7 @@ Example: `template/` = **THE GIRL WHO WAS MAILED TO GRANDMA** (1914; 52 s, 21 sh
 | `core/props.ts` | `house()` (`.door` opens), `signpost`, `platformScale()` (`.set(lbs)`), `train()` (`.update(t)` — its smoke puffs are the kit's smoke), `rails`, `cubbies`, `mailSack`, `parcel`, `desk`, `poster(lines)`, `chickCrate()`; v5 builders: `aircraft()` (`.update(t)` spins the prop), `parachute()` (origin AT the harness), `windsock`, `barn`, `tent`, `sandbags`, `watchtower`, `boat`, `balloon`, `lander`, `table` (top 0.74 m), `chair` (seat 0.45 m), `shelf`, and the attach-first trio `lantern3D` / `bucket` / `toolbox` (origins AT the handle) |
 | `core/captions.ts` | word-synced chunked captions (chunks from `script.json` `caps`), `captionText(text, x, y)` |
 | `src/main.ts` | the page/outliner bridge (`OP`): `OP.cutouts()` items carry a `sig` (the `lookSignature` of each Toon's CURRENT look) and `OP.cast()` returns the registered cast names — the data capture's CAST/CONTINUITY report (§12) is built from |
-| `tools/capture_native.mjs` | the native capture adapter (TaleRender binary): check mode prints the `CAST: …` line and the `CONTINUITY: clean (N named characters tracked)` / `CONTINUITY VIOLATION: …` report lines (§12 — violations fail the check); sheet mode accepts `--guides` (rule-of-thirds grid + caption-zone overlay on every tile, §12). The Chrome-era `capture.mjs`/`capture.ts` are retired to `legacy/chrome-capture/` and are not a fallback. |
+| `tools/capture.mjs` | the headless Chrome capture tool: check mode reports `CAST`, continuity, overflow and composition; sheet and frames modes produce review images; video mode encodes the final MP4. |
 
 **Toon look**: `{ name?, body, shade?, pattern: plain│check│stripes│overalls│vest│apron│stamps, patCol, patCol2, hat: none│cap│bowler│boater│beanie│visor│tophat│bun│flower│bow│mailcap, hatCol, band, neck: none│bowtie│tie│scarf│collar, neckCol, dots, extra: [mustache, glasses, freckles, blush, pencil, monocle], head: round│square│long, kid, stamps, hairCol, mustacheCol }` (`shade` = a darker shade of the body colour for the far arm/leg; `patCol2` = the pattern's second colour; `head` picks the head outline).
 **Toon state**: `{ mood: neutral│smug│happy│laugh│shock│worried│angry│sad│sly│proud│tired│dizzy│determined│embarrassed│awe│suspicious│relieved│puzzled│deadpan, look: [dx, dy], blink, talk,
@@ -89,6 +89,12 @@ from `t`, `shoot(scene, people, camFrom, camTo, lookFrom, lookTo, k, LOOK)` (mov
 it, renders with depth of field), `blit()`, then any 2D overlay (a RETURN TO SENDER stamp). Cues go on the word
 (`cue(Wd('banned', 17), 'stamp')`).
 
+**Scene-to-scene camera travel (v7.1):** direct cuts remain the default. If two beats share geography, put a
+`transitionIn` route on the incoming `Shot`; its callback renders a shared connector world (doorway, corridor,
+continuous street, or motivated visual bridge) while `sampleCameraPath()` moves the camera. Match the route's
+last pose to the next shot's starting camera and aim, and motivate its first pose from the outgoing frame. See
+`library/cameras.md` for the API and review steps. Use a deliberate cut for a new place or time jump.
+
 ## 4. QA pitfalls
 - A cut-out seen from the side becomes a sliver: keep the camera within ~60° of facing people (`.face(cam)` handles the rest).
 - People inside furniture: check feet heights (boardwalk 0.18, counter top 1.18 + scale 0.08).
@@ -101,11 +107,10 @@ it, renders with depth of field), `blit()`, then any 2D overlay (a RETURN TO SEN
 
 ## 5. Field lessons (from real projects: emu-war, two-bombs, 127 Hours, The Girl Who Fell, Lightning Rod)
 
-- **GPU first, at full quality.** The native renderer (TaleRender, Vulkan) uses the machine's GPU
-  automatically — on a Linux machine with a real GPU (e.g. AMD Vega iGPU via RADV) there are no flags
-  to pass; the binary prints its adapter line at startup: believe that line. (History: the retired
-  Chrome route needed hand-passed ANGLE flags for the same effect; `CHROME_FLAGS`/`SOFTWARE_GL` no
-  longer exist. Native render speed on the iGPU is confirmed in the PC session, not assumed here.)
+- **GPU first, at full quality.** On Linux, Chrome capture defaults to
+  ANGLE GPU rendering when `CHROME_FLAGS` is unset. The renderer capability
+  line proves whether the GPU is active; `SOFTWARE_GL=1` forces the full
+  quality software path when needed.
 - **Visibility is not automatic — and there is no helper for it.** Set `p.group.visible` **explicitly in every
   shot**, for every person (and prop) the shot shows or hides: `may.group.visible = false;` hides May,
   `may.group.visible = true;` shows her. **There is no `hide()` function in this kit — do not call one.**
@@ -253,8 +258,8 @@ any props — can rely on **without re-testing**:
 - **Audio.** The mix normalises to −14 LUFS integrated / −1 dB true peak by a two-pass
   measurement, whatever the voice/music balance of the episode.
 - **Runtime.** Authoring sources are TypeScript (strict); projects build with Bun (`bun run build`)
-  into dependency-free JS — the built bundle is what the bridge transcribes into native film data.
-  The capture tooling is the native adapter under Node (`node tools/capture_native.mjs`).
+  into JavaScript loaded by the film page. Capture runs through Node (`node tools/capture.mjs`)
+  and headless Chrome.
   Without Bun, only the template's shipped prebuilt bundle runs — edited sources need a build
   (SKILL.md §0 states the limit plainly).
 - **Golden.** A sheet is a review deliverable, never a golden; what "golden"
@@ -478,12 +483,6 @@ signature (`OP.cutouts()` `sig`) across the shots it samples:
 - `CONTINUITY VIOLATION: <id> in <shotId> — changed: <field, field>` — the same character appeared
   with a different identity; the changed identity fields are named. **Violations FAIL the check**,
   exactly like a canvas overflow.
-
-**Sheet `--guides`.** `capture_native.mjs sheet … --guides` overlays
-composition guides on every tile: a white **rule-of-thirds grid** (`drawgrid` 72×128 on the 216×384
-tile) and a red outline of the **caption zone** (`drawbox` at tile y 268, height 42 — the frame's
-y 1340..1550 zone, §5). Use it to judge placement against thirds and to catch faces/props drifting
-into the caption zone; without the flag the sheet is unchanged.
 
 **Field notes from the charter reel:**
 

@@ -1,7 +1,8 @@
 ---
 name: tall-tale-shorts
 version: 7.1
-description: Tall Tale Shorts — make a finished faceless vertical short (1080×1920, 30 fps, ~30–60 s): recorded-style AI narration (Kokoro), word-level timing (Whisper), expressive 2D cartoon characters inside real-time 3D scenes, aimed 3D cameras, word-captions, procedural sound — rendered locally by the native TaleRender renderer (Rust + wgpu, no browser), free, no API keys. Use for any request to make a narrated vertical story video, a "faceless short", or a Tall Tale episode.
+renderer: chrome-gpu
+description: Tall Tale Shorts — make a finished faceless vertical short (1080×1920, 30 fps, ~30–60 s): recorded-style AI narration (Kokoro), word-level timing (Whisper), expressive 2D cartoon characters inside real-time 3D scenes (three.js), aimed 3D cameras, word-captions, procedural sound — rendered locally through headless Chrome with GPU ANGLE acceleration, free, no API keys. Use for any request to make a narrated vertical story video, a "faceless short", or a Tall Tale episode.
 ---
 
 # Tall Tale Shorts
@@ -9,15 +10,14 @@ description: Tall Tale Shorts — make a finished faceless vertical short (1080�
 **Version:** the frontmatter `version:` field above is the single
 stamp — the only place the version is written by hand
 (`scripts/docs_check.py` checks every other declared surface against
-it). New here? `QUICKSTART.md` runs the pipeline end-to-end.
+it).
 
 A complete, local, free pipeline for faceless vertical shorts: you
 write a ~30–60-second narrated story; the skill voices it, times every
 word, stages expressive 2D cartoon characters in 3D scenes,
 cuts/captions on the spoken words, adds music/SFX, and renders the
-master with the native TaleRender renderer (Rust + wgpu; no browser
-anywhere). (Pre-7.0 Chrome capture: **retired / legacy history**,
-never a fallback; see §0.)
+master through headless Chrome (three.js / WebGL), GPU-accelerated
+via ANGLE on Linux. Headless Chrome is the skill's renderer.
 
 **Identity (the charter).** A **2D character animation + 3D
 environment production engine**: expressive, camera-facing 2D
@@ -41,8 +41,7 @@ lives in the library; follow the pointers:
 | shots, named camera moves | `library/cameras.md` |
 | captions | `library/captions.md` |
 | picking an operating mode | §3 · `library/modes.md` |
-| capturing natively: bridge, binary, era, modes | §0 · §1 · `tools/CAPTURE-NATIVE.md` |
-| the native backend: film data, bridge, failures | `docs/NATIVE-BACKEND.md` |
+| capturing with Chrome: browser discovery, GPU flags, renderer string, mode contract | §0 · §1 · `tools/CAPTURE-CHROME.md` (project copy) |
 | mixing, music, SFX, tone defaults | `STYLE.md` §1 · `library/qa-gates.md` |
 | title, description, hashtags, thumbnail | `library/publishing.md` |
 | results back (views → what to fix) | `library/analytics.md` |
@@ -55,7 +54,7 @@ lives in the library; follow the pointers:
 ## 0. Environment (once per machine)
 
 ```bash
-bash SKILL/scripts/setup.sh        # once: venv, node deps, fonts
+bash SKILL/scripts/setup.sh        # once: venv, node deps, fonts, Chrome check
 ```
 
 `SKILL` = this skill's folder. It prints `All set` when ready — trust
@@ -68,37 +67,38 @@ the `bun run build` command for when Bun exists), and `selftest.sh`
 falls back to the prebuilt bundle (unedited template only). Edited
 `src/` needs Bun (or npm).
 
-**Native renderer.** Every capture goes through
-`tools/capture_native.mjs`, the adapter for the **talerender binary**
-(Rust + wgpu). Three prerequisites, checked up front:
+**Chrome renderer.** Every capture goes through
+`tools/capture.mjs`, which drives **headless Chrome** (three.js /
+WebGL) — no npm packages, Node 22+ builtins only. Three
+prerequisites, checked up front by `setup.sh`:
 
-1. **The `talerender` binary** — the `talerender-binary` CI artifact
-   (`turjaun985123/talerender`); no local build. Provision it at a
-   stable path, point `TALERENDER_BIN` at it (commands + discovery:
-   `tools/CAPTURE-NATIVE.md` §Prerequisites). An explicit
-   `TALERENDER_BIN` is never second-guessed (bad path = hard error);
-   the repo-checkout discovery slot has silently held a stale build
-   before — do not rely on it.
-2. **A Vulkan driver** for the render modes (`frames` / `sheet` /
-   `video` / `castsheet`); RADV on the user's PC is production.
-   Software Vulkan: correctness only, **no speed claim**. `check`
-   needs no GPU.
+1. **A Chrome / Chromium / Brave binary** — discovered, never
+   downloaded (`CHROME=/path` overrides; full 9-step order:
+   `tools/CAPTURE-CHROME.md` §Prerequisites). Setup prints the found
+   `--version` advisory-only; no floor.
+2. **The GPU route.** On Linux, with `CHROME_FLAGS` unset and
+   `SOFTWARE_GL` off, capture applies the GPU default
+   `--no-sandbox --use-gl=angle --use-angle=gl` itself: ~0.15 s/frame
+   on a real GPU vs ~3 s/frame on SwiftShader, at **identical
+   quality** (same resolution, fps, CRF). An explicit `CHROME_FLAGS`
+   always wins; `SOFTWARE_GL=1` forces software — never combine the
+   two (capture warns). A documented Vulkan preset exists for
+   Vulkan-healthier machines; never implicit (see the contract doc).
 3. **ffmpeg** on `PATH`.
 
-**Era pairing fails closed.** Binary and bridged film data (§1, §5
-step 4) are two halves of one bridge. A stale or missing binary
-renders nothing rather than wrong frames: the telemetry call answers
-`unknown argument: --film-telemetry` (exit 2), **no verdict line is
-printed, and a missing verdict is a failed gate**. Remedy:
-re-provision (CAPTURE-NATIVE §Prerequisites) and re-run; no flag
-renders past a failed gate. Full symptom table + currency check:
-CAPTURE-NATIVE §"Era pairing" + §"Symptom list" (exit-101 from a
-current binary = engine defect, never an era problem).
+**The renderer string is the proof.** Setup reports GPU
+*preconditions* only (`/dev/dri`, flag state) — its wording is
+`PRECONDITIONS MET — not proven`: `/dev/dri` existing does not prove
+ANGLE got the GPU. Proof is the capability line every page-opening
+mode prints:
+`capture: gl_renderer="<string>" gpu=<yes|no|unknown>`. Believe
+that line: a SwiftShader / llvmpipe
+string means `gpu=no` plus an explicit `SOFTWARE RENDERING` warning
+— **correct output at CPU speed** (~3 s/frame), not a failure;
+`gpu=unknown` means no usable renderer string was obtained.
 
-**Retired (legacy history).** The Chrome/Chromium backend —
-`tools/capture.mjs`, `tools/capture.ts`, `CHROME`, `CHROME_FLAGS`,
-`SOFTWARE_GL`, the `preview` mode, `tools/perf_probe.mjs` — is
-**retired**: no effect on the native adapter.
+**Renderer.** This skill uses `tools/capture.mjs` and headless Chrome
+for every capture. `tools/perf_probe.mjs` is the frame-cost diagnostic.
 
 ---
 
@@ -111,42 +111,44 @@ myshort/
   script.json        YOU write: title, voice, music, lines[{who, text, caps?}]
   src/shots.ts       YOU write: the shots (from the template)
   src/core/          the engine (copied; read-only in a project)
-  tools/             capture_native.mjs (+ native_modes/, CAPTURE-NATIVE.md),
-                     cues_native.py, castsheet_native.py, mix.py, measure.py,
+  index.html         the film page capture serves (window.OP — the capture API)
+  sheet.html         the style-sheet page (regenerates the skill style sheet)
+  castsheet.html     the cast page (window.CAST)
+  build/             the built bundles (main.js, sheet.js, castsheet.js — bun run build)
+  tools/             capture.mjs (capture.ts = its Bun port), perf_probe.mjs,
+                     CAPTURE-CHROME.md, mix.py, measure.py,
                      script_lint.py, chunk_caps.py  (project copies)
-  native/            bridged film data (§5 step 4): film.json, scenes/film/*.scene.json,
-                     film/ (timing/anchors/captions + assets/)
   data/              generated: narration.wav, lines.json, words.json, cues.json, mix.wav
   review/            your QA sheets
-  renders/           final MP4s (+ <mp4>.render.json sidecars, native-frames/ cache)
+  renders/           final MP4s
 ```
 
 Run tools from inside the project folder. Every command appears in
-context at its step (§§5–7) and end-to-end in `QUICKSTART.md`.
+context at its step (§§5–7).
 
-**Native capture — the modes in one view.** `capture_native.mjs` is
-the only capture tool; invoking it *is* the native path (one guard: an
-explicit non-native `RENDERER` refuses, exit 2 — leave it unset). Full
-contract: `tools/CAPTURE-NATIVE.md` §Modes:
+**Chrome capture — the modes in one view.** `capture.mjs` is the
+only capture tool; invoking it *is* the Chrome path (there is no
+`RENDERER` variable in this edition). It serves the built page
+(`index.html`, `window.OP`) over its own ephemeral server and drives
+it over the DevTools protocol. Full contract:
+`tools/CAPTURE-CHROME.md` §Modes:
 
 | mode | verdict behaviour |
 |---|---|
-| `check` | telemetry audit, `CHECK OK` / `CHECK FAILED`; exits 0 / 1, **3 = telemetry could not run**. Caption width/fit = WARN unless `CAP_CHECK=strict` (§5 step 8) |
-| `frames` / `video` | gated: telemetry first; refuse on failed/missing verdict. Clean PNGs, integrity-checked cache |
-| `sheet` | tiles frames + audit lines report-only; audit unrunnable → `CANVAS OVERFLOW: audit unavailable`, exit 1. Review deliverable, **not a golden**: `docs/GOLDEN.md` owns "Golden" |
-| `castsheet` | one frame per pose/mood/look/held prop; no-plate props **skipped by name**, never faked (§6) |
-| `cues` | **routing only**: prints the emitter route, exit 1; never writes `data/cues.json` (§5 step 7) |
-| `preview` | **retired**; answers with sheet/frames/video, exit 1 |
+| `check` | boots the page; renderer + capability lines (§0), shots, captions, CAST/CONTINUITY, 0.25 s-step audit; `CHECK OK` / `CHECK FAILED`, exits 0 / non-zero. Caption width/fit = WARN unless `CAP_CHECK=strict` (§5 step 8) |
+| `cues` | evaluates `OP.cues()` in the page and **writes** `data/cues.json` (a real mode, not routing — §5 step 7) |
+| `frames` | full-size JPEGs (`t<time>.jpg`, q0.92) of the named times; no pre-render gate distinct from `check` itself |
+| `sheet` | tiles sampled page frames (JPEG q0.8, timestamp labels) + audit lines report-only; a lost sample prints `unknown` and exits non-zero. Review deliverable, **not a golden**: `docs/GOLDEN.md` owns "Golden" |
+| `castsheet` | one frame per pose/mood/look/held prop from `castsheet.html`; pre-flights on `castsheet.html` + `build/castsheet.js` (§6) |
+| `video` | per-frame JPEGs to ffmpeg, standing encode contract; kill-safe (`.part.mp4` renamed on success). Chrome capture writes **no** provenance sidecar |
+| `preview` | **live mode**: serves the project on `http://127.0.0.1:8765/` for a human to watch; launches no Chrome, never a production step |
 
-**No film data, no capture.** The renderer does not read
-`src/shots.ts`; a project must be bridged first (§5 step 4). An
-unbridged project fails loudly in every mode, naming the bridge step —
-the adapter never improvises film data or falls back to another
-backend. Film data is validated up front against the manifest
-(`talerender-film` v1; full validation list: CAPTURE-NATIVE §"Film
-data layout") — a broken bridge fails there with the full missing
-list. Environment: `TALERENDER_BIN`, `NATIVE_DIR`, `NATIVE_FILM_DIR`,
-`NATIVE_FRAMES_DIR`, `FPS` (= the manifest's fps), `CAP_CHECK`.
+**The built page is the capturable artefact.** Capture reads the
+project directly — `src/shots.ts` via the built bundle — so there
+is no bridge, no film data, and no transcription stage in this
+edition. Environment that matters: `CHROME`, `CHROME_FLAGS`,
+`SOFTWARE_GL`, `FPS`, `CAP_CHECK`, `QS`, `FRAME_TRANSPORT`
+(experimental raw transport, `video` only).
 
 More tools (skill-level): `SKILL/scripts/selftest.sh` (whole pipeline
 on the template — must print `SELFTEST PASSED`) and
@@ -285,6 +287,11 @@ contract between the user and you. Full spec: `library/modes.md`.
    - One named move per shot (`library/cameras.md`):
      hook-smash-in on line 1, dolly-reveal on the reveal word, final
      shot = first shot's framing (the loop).
+   - **Transitions:** use `transitionIn` camera travel when the story's
+     geography supports a continuous path; author the connector world and
+     align its endpoint with the incoming shot. Direct cuts remain right for
+     new places and time jumps. See `library/cameras.md` and review the route
+     start, midpoint, and end frames.
    - **Camera-distance rule:** at fov 36 a 10 m object read whole needs
      the camera **25–30 m** away (`distForHeight`; derivation in
      `library/cameras.md`). The framing linter (§6) warns on overflow
@@ -295,31 +302,12 @@ contract between the user and you. Full spec: `library/modes.md`.
    - Build after every meaningful edit (`bun run build` or npm) — a
      stale bundle is the #1 silent bug.
 
-   **Bridge — shots are not capturable until they are film data.**
-   The renderer does not read `src/shots.ts`: staging is transcribed
-   **once, upstream of capture**, into the project's `native/` film
-   data (§1). Assemble four inputs first: (1) timing data;
-   (2) transcribed segment scenes (`*.scene.json` with `shot` blocks);
-   (3) rasterised assets (a PNG per plate and caption strip, plus
-   calendar/sign PNGs **only for what the film declares — never invent
-   calendar/sign values**); (4) optional skeleton report. Then:
-
-   ```bash
-   TR=~/workspace/talerender
-   python3 $TR/tools/bridge/build_bridge.py \
-       --project . --scenes <transcribed-scenes-dir> \
-       --assets-dir <rasterised-assets-dir>
-   ```
-
-   Caption `fit` is **measured** by the builder, never assumed
-   (`--allow-assumed-fit` escape: explicit, manifest-recorded, never
-   for a master unreported). Done when: builder exits
-   0, the standalone validator prints `RESULT: OK`, and `node
-   tools/capture_native.mjs check` prints `CHECK OK`. **A fresh bridge
-   is not STALE**: STALE = drift from `MANIFEST-SHA` or the legacy flat
-   plates shape. **Re-bridge after any staging change**: a stale bridge
-   silently outvotes your `shots.ts` edits like a stale bundle. Full
-   procedure: `docs/NATIVE-BACKEND.md`.
+   **No bridge in this edition.** After `bun run build`, the built
+   page *is* the capturable artefact — capture reads the project
+   directly (§1). There is no film data, no transcription stage and
+   no re-bridge step: editing `shots.ts` + rebuilding is the whole
+   staging update, and a stale bundle silently outvotes your edits
+   exactly as the rule above says.
 5. **Animate with the v6 layer.** Compose `mergePartials`
    (`LAYER_ORDER`: base → locomotion → action → acting → face).
    **This step's full text lives in `library/intelligence-layer.md`** —
@@ -349,14 +337,15 @@ contract between the user and you. Full spec: `library/modes.md`.
    > words.json carries WORD timings only — no phonemes, no audio energy. Everything in this module is an APPROXIMATION layered on word spans: mouth openness is shaped by viseme CLASSES guessed from a word's letters (vowels open, b/p/m close, s/f narrow), never by measured phonetics. It reads as speech rhythm at cartoon scale. It is NOT phonetic truth, and no tool in the skill may claim otherwise. Dialogue TEXT is never altered by this module or by dialogue_plan.py — letters are read from a normalised COPY for classification; the original strings pass through untouched.
 7. **Cues & mix:** SFX cues are declared in `src/shots.ts`, anchored
    to words — `cue(Wd('1914', 0), 'ding', { gain: 0.7 })` (21 types:
-   `library/index.json`, kind `sfx`); extract with `python3
-   tools/cues_native.py` → `data/cues.json`, then `SKILL/scripts/py
-   tools/mix.py .`. The emitter reads the bridged cues (`shot.cues`);
-   an unbridged project fails there, naming the bridge step. **Clip
-   events are not cues:** clips/actions emit semantic event names
+   `library/index.json`, kind `sfx`); extract with `node
+   tools/capture.mjs cues` → `data/cues.json`, then
+   `SKILL/scripts/py tools/mix.py .`. Capture evaluates the page's
+   `OP.cues()` — the authored `cue()` literals in `shots.ts` are the
+   source — and writes exactly the shape `mix.py` consumes.
+   **Clip events are not cues:** clips/actions emit semantic event names
    (`takeoff`, `land`, `fall-impact`, …) outside the 21 FX types —
-   routed to a `data/clip-events.json` sidecar, never into cues.json
-   (mix.py skips event names; that beat would get no sound). Standard
+   they are handled as events, never merged into cues.json, because
+   mix.py skips each event name and that beat would get no sound. Standard
    path: `build_cues` (`tools/audio_recipes.py`) compiles recipe +
    events into mix-ready cues.json, *failing loudly* on unmappable
    events. Loop episodes: `"loop": true`, outro ≤ 0.3 s
@@ -368,8 +357,9 @@ contract between the user and you. Full spec: `library/modes.md`.
    floor is **advisory only** — **width wins** (ruling R5). Never fix
    a width/fit failure by shrinking below the floors; re-chunk the
    line.
-9. **Check:** `node tools/capture_native.mjs check` must print `CHECK
-   OK` (exits 0 / 1 / 3 when telemetry could not run). Read *every*
+9. **Check:** `node tools/capture.mjs check` must print `CHECK OK`
+   (exits 0 on OK and non-zero on FAILED; there is no exit-3 class
+   in this edition). Read *every*
    line: canvas overflow (hard fail), continuity, caption audit,
    framing warnings. Fix real warnings; rest of the gates: §6/§7.
 
@@ -380,16 +370,16 @@ contract between the user and you. Full spec: `library/modes.md`.
 Never describe a frame you haven't opened. Never ship on the check
 alone.
 
-1. Sheet: `node tools/capture_native.mjs sheet review/all.jpg 0.5 9` —
+1. Sheet: `node tools/capture.mjs sheet review/all.jpg 0.5 9` —
    read the whole sheet. Frame 0 **is** the hook: subject + situation
    legible with the sound off. On character-heavy
-   episodes, first run `node tools/capture_native.mjs castsheet
+   episodes, first run `node tools/capture.mjs castsheet
    review/cast` and read it — a broken look shows there before it
-   costs a film sheet. **Read the castsheet's skip list**: a skipped
-   held item is not a reviewed look; report it as skipped, never as
-   passed.
-2. Full-size frames at every story beat (`capture_native.mjs frames
-   review/full "<t,t,…>"` — clean PNGs, `t<time>.png`): faces clear of
+   costs a film sheet. Held props are drawn by the painter directly
+   in this edition — there is no plate skip list; read the castsheet
+   itself for broken looks.
+2. Full-size frames at every story beat (`capture.mjs frames
+   review/full "<t,t,…>"` — full-size JPEGs, `t<time>.jpg`): faces clear of
    the caption zone and the right rail; held props in frame at gesture
    peaks; no clipping; captions legible on the **brightest and
    darkest** frames (open both).
@@ -399,7 +389,7 @@ alone.
 4. Loop test (stills judgement): first and last frame side by side —
    same framing family, the button line lands, nothing in the last
    0.3 s fights the restart.
-5. Fix → rebuild → **re-bridge** → re-check → new sheet. One fix round
+5. Fix → rebuild → re-check → new sheet. One fix round
    per report.
 
 The full gate list (Gates 0–7, with exact pass lines) is
@@ -410,14 +400,12 @@ The full gate list (Gates 0–7, with exact pass lines) is
 
 ## 7. Finish — master, metadata, handoff
 
-1. **Master:** `node tools/capture_native.mjs video renders/<slug>.mp4`
-   — 1080×1920, 30 fps, CRF 18, faststart, with the provenance sidecar
-   `renders/<slug>.mp4.render.json` beside it (fields: CAPTURE-NATIVE
-   §video; unsupplied fields are `null`, never invented). A `--draft`
-   encode exists (veryfast, CRF 23) for
-   clips and tests; never a master. (On this class of VM the render is
-   slow and proves correctness only; the user's GPU machine renders
-   the same command in minutes — same file, same quality.)
+1. **Master:** `node tools/capture.mjs video renders/<slug>.mp4` —
+   1080×1920, 30 fps, CRF 18, faststart. Chrome capture writes no
+   provenance sidecar. A `--draft` encode exists (veryfast, CRF 23)
+   for clips and tests; never a master. (On a GPU machine the ANGLE
+   route renders in minutes; on a software machine the same command
+   is correct and slow (~3 s/frame) — same file, same quality.)
 2. **Loop test on the master:** play the last 3 s + first 3 s three
    times back-to-back. Any hitch, fade or level jump = fix the mix
    (`"loop": true`, outro ≤ 0.3 s) and re-render.
@@ -428,8 +416,8 @@ The full gate list (Gates 0–7, with exact pass lines) is
    SKILL/scripts/metadata_check.py .` Fix FAILs before handoff.
 5. **Report** (the delivery is the report): what the video is,
    duration, every gate's verdict line (CHECK / OVERFLOW / CONTINUITY
-   / CAPTION AUDIT / loudness / loop), the sheet path, the master path
-   and its sidecar, and the honest list of what's imperfect. If a gate
+   / CAPTION AUDIT / loudness / loop), the sheet path, the master path,
+   and the honest list of what's imperfect. If a gate
    didn't run, say so — never claim a test passed that didn't run.
 
 ---
@@ -437,16 +425,14 @@ The full gate list (Gates 0–7, with exact pass lines) is
 ## Hard rules (never break)
 
 - **Never lower resolution, fps or CRF for speed.** Speed comes from
-  the GPU, never from quality. A mode (§3) changes review depth and
+  the GPU (ANGLE over the machine's GL/Vulkan driver via Chrome on
+  the user's machine), never from quality. A mode (§3) changes review
+  depth and
   deliverables only — never a gate threshold.
-- **Native only.** No step of making a film launches a browser; there
-  is no other renderer to select. An unbridged project's next step is
-  the bridge (§5 step 4) — never a retired backend (**legacy
-  history**, not a fallback).
-- **Era pairing fails closed.** A missing or stale `talerender` binary
-  stops capture with the remedy printed (§0). Never work around a
-  failed or missing telemetry verdict — no flag renders past it, and a
-  partial frame directory is never a finished capture.
+- **Chrome only (this edition).** Every capture goes through
+  `tools/capture.mjs`; there is no other renderer to select within
+  this edition. If the built bundle is stale, the next step is
+  `bun run build` — never another backend.
 - **No AI-generated images or video** in a production. Everything on
   screen is engine code. (AI *voice* is the product; AI *pictures* are
   not.)

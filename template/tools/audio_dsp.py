@@ -1,7 +1,7 @@
 """audio_dsp.py — the DSP substrate for Tall Tale audio (v7 Slice 1).
 
 Imported by template/tools/mix.py ALONE. The neighbouring tools
-audio_recipes.py / music_plan.py / cues_native.py are stdlib-only by stated
+audio_recipes.py / music_plan.py are stdlib-only by stated
 contract and must never import this file (this module needs numpy/scipy,
 which the sanctioned setup already installs for mix.py — no new dependency).
 

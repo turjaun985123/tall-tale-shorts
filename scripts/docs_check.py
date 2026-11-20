@@ -43,7 +43,7 @@ Legs:
      duplicate carrying a second identity — must not exist.
      Class B (historical/provenance mentions, incl. library/index.json
      `since` fields and the "v6 layer" name), Class C (format/schema
-     versions) and Class D (the talerender binary pin, dependencies)
+     versions) and Class D (toolchain pins and external dependencies)
      are NEVER compared to the stamp (p2-11 §2.3–2.5).
   4. Word budget: SKILL.md must be <= 3,500 words by the Python
      str.split() counter (the counter this gate names in its output;
