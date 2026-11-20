@@ -270,13 +270,12 @@ here, before M-C, as §4.6 requires.
 - **Previews + sheets ship as a separate previews zip**
   (`tall-tale-previews-<version>.zip`), each release announced with
   filename, exact byte size and full sha256.
-- **Bootstrap**: a GitHub clone starts with zero previews. The two
-  ways to get them — unzip the previews artefact into
-  `library/previews/`, or run the PC/CI generation batch from the
-  manifest — must be documented in SKILL.md/QUICKSTART.md (b3-24 P-D).
-  **At freeze this documentation is NOT yet landed**; it is a named
-  P6-entry follow-on, flagged in the p2-09 finding, not silently
-  assumed.
+- **Bootstrap**: a GitHub clone starts with zero previews. `SKILL.md`
+  and `QUICKSTART.md` now explain how to verify and unzip the separately
+  supplied preview archive into `library/previews/`. `capture castsheet`
+  can render cast-level references from a project; full manifest-wide
+  animated preview generation remains a maintainer PC/CI task and is
+  not shipped as a one-command tool in the lean clone.
 - **Standing-rule check**: the user's standing rule (2026-11-15) —
   no rendered previews/frames to GitHub, previews delivered to the
   user as zips in chat — **does not conflict** with Option B: neither

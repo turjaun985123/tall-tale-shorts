@@ -96,8 +96,9 @@ note. So:
   (b2-15 M3): the capture check's `CAPTION ZONE GATE (M3)` line gates
   the telemetry's caption-zone entries whose first sampled frame is
   caption-visible — WARN by default, FAIL under `CAP_CHECK=strict`
-  (qa-gates Gate 2), sampled at the telemetry's 0.25 s cadence, not
-  every frame. Plaques and held props have no tracked box in either
+  (qa-gates Gate 2), sampled on the merged audit schedule: the 0.25 s
+  grid plus shot, word-anchor, cue, and transition beats (deduplicated
+  within 0.03 s), not every frame. Plaques and held props have no tracked box in either
   painter today (held plates paint into the holder's canvas, plaques
   are composited textures), so they remain sheet-review-only until a
   painter tracks their boxes; the gate consumes those kinds the

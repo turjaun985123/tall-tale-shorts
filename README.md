@@ -22,9 +22,8 @@ Paper Atlas). This standalone version adds two things the original stock skill d
    (e.g. an AMD Ryzen iGPU) renders run at ~0.15 s/frame on the GPU instead of ~3 s/frame in CPU software
    rendering — same resolution, same CRF, no quality trade. See `SKILL.md` section 0.
 2. **Field lessons** from the real Tall Tale projects (emu-war, two-bombs, 127 Hours, The Girl Who Fell From The Sky,
-   The Human Lightning Rod) in `STYLE.md` section 5: the visibility trap (set `group.visible` explicitly in every
-   shot — the state persists across shots, and there is no `hide()` helper), the narrow-FOV two-shot rule,
-   sight-line props, caption-safe heights, per-shot grading.
+   The Human Lightning Rod) in `STYLE.md` section 5: declarative `active` shot isolation (with explicit visibility
+   retained for legacy shots), the narrow-FOV two-shot rule, sight-line props, caption-safe heights, per-shot grading.
 
 **Example project** (`template/`): *The Girl Who Was Mailed To Grandma* (1914) — renders as-is and is what
 `new_video.sh` copies for every new video.
@@ -104,7 +103,7 @@ default a v3 project renders identically.**
   — a signature change is a `CONTINUITY VIOLATION` and **fails the check**. Sheet mode gains
   `--guides` (rule-of-thirds grid + caption-zone overlay) in both capture runtimes. The template
   example registers its whole LOOK table and builds every person via `castLook`. STYLE.md §12,
-  including two charter-reel field notes (the fixed-facing trap and attach origin semantics).
+  including fixed-facing legacy behavior and attach origin semantics.
 - **Gate evidence:** TypeScript strict typecheck clean across the template; the charter reel — a
   scratch project exercising every v4 feature — passes every gate: `CHECK OK`,
   `CANVAS OVERFLOW: none`, `CONTINUITY: clean (6 named characters tracked)`.
@@ -120,8 +119,9 @@ Golden A/B vs v3.1 (SwiftShader QA settings on the build VM; the renderer is det
 - **Build step** (`template/package.json` `build` script): a Bun build bundles `src/main.ts` + `src/sheet.ts` + `src/castsheet.ts`
   into `build/main.js` + `build/sheet.js` + `build/castsheet.js`, with `three` and `three/addons/` kept external (the vendor copies
   still load via the import map). `index.html` / `sheet.html` load the bundles in `build/` — after editing any
-  `src/*.ts`, re-run `bun run build` before capturing. `new_video.sh` scaffolds + builds a new project when Bun
-  is available, and prints the exact build command to run first when it is not.
+  `src/*.ts`, capture checks build hashes and auto-runs `bun run build` before capture when stale. If Bun is
+  unavailable, it fails closed with a clear error instead of using an old bundle. `new_video.sh` builds when Bun
+  is available and prints the build command otherwise.
 - **Bun recommended** (`setup.sh`, capture tooling): Bun is the recommended runtime — for the build step and
   as a faster runtime for the capture tooling (`bun run tools/capture.mjs …`, same commands as Node).
   `setup.sh` checks for Bun (PATH, `/opt/hatch-image/bin/bun`, `~/.bun/bin/bun`) and warns — without failing —
@@ -239,8 +239,8 @@ papers, not in this folder). Quality never drops: masters stay 1080×1920, x264 
   `mix.py` caps user-music decode length with `-t` before slicing, and normalises loudness with a linear gain
   to **−14 LUFS** integrated (sample peak ≤ −1 dBFS, achieved LUFS reported); `setup.sh` searches the Brave
   browser paths. *(a08, a09, a11, a12, r09, r10)*
-- **Docs & craft** (`SKILL.md`, `STYLE.md`, this README): the phantom `hide()` lesson rewritten around the real
-  pattern (set `p.group.visible` explicitly per shot — state persists across shots, so forgetting is the trap);
+- **Docs & craft** (`SKILL.md`, `STYLE.md`, this README): the phantom `hide()` lesson rewritten around declarative
+  `active` shot isolation, with explicit visibility retained for legacy shots;
   `example/` paths corrected to `template/`; FOV corrected (fov 36 at 9:16 ≈ 20.7° horizontal); the §4
   `SOFTWARE_GL` recipe labelled GPU-less-machines only, resolving the §4/§5 contradiction; "~150 words ≈ 60 s"
   corrected to ~175 words at speed 1.05; Python 3.10+ requirement added to `SKILL.md` §0; QA commands carry the

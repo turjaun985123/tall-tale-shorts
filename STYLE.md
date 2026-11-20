@@ -70,8 +70,7 @@ Example: `template/` = **THE GIRL WHO WAS MAILED TO GRANDMA** (1914; 52 s, 21 sh
 **Toon look**: `{ name?, body, shade?, pattern: plain│check│stripes│overalls│vest│apron│stamps, patCol, patCol2, hat: none│cap│bowler│boater│beanie│visor│tophat│bun│flower│bow│mailcap, hatCol, band, neck: none│bowtie│tie│scarf│collar, neckCol, dots, extra: [mustache, glasses, freckles, blush, pencil, monocle], head: round│square│long, kid, stamps, hairCol, mustacheCol }` (`shade` = a darker shade of the body colour for the far arm/leg; `patCol2` = the pattern's second colour; `head` picks the head outline).
 **Toon state**: `{ mood: neutral│smug│happy│laugh│shock│worried│angry│sad│sly│proud│tired│dizzy│determined│embarrassed│awe│suspicious│relieved│puzzled│deadpan, look: [dx, dy], blink, talk,
 sweat, tears, armL / armR: [shoulder°, elbow°] (0 = down, 150 = up), legs: stand│walk│run│sit│jump, phase, lean, bob,
-holdL / holdR: PROPS.x, flip, headTilt (° about the neck pivot, + = head top tips toward screen-right; default 0), headTurn: −1..1 (+ = face turns toward screen-right; default 0), camPitch: −1..1 (from `camPitchOf(toon, camPos)`; default 0), sitOn (seat height in metres above the feet line, with `legs: 'sit'`; §10) }` (§8–§10). A prop made with arguments (`PROPS.book('RULES', 1)`) needs a `v: 'something'` in the
-state that changes when the prop changes, so the cut-out redraws.
+holdL / holdR: PROPS.x, flip, headTilt (° about the neck pivot, + = head top tips toward screen-right; default 0), headTurn: −1..1 (+ = face turns toward screen-right; default 0), camPitch: −1..1 (from `camPitchOf(toon, camPos)`; default 0), sitOn (seat height in metres above the feet line, with `legs: 'sit'`; §10) }` (§8–§10). Parameterized `PROPS` factories attach deterministic `__key` values, and `Toon#set()` includes those keys in its repaint test. A prop made with arguments (`PROPS.book('RULES', 1)`) therefore needs no dummy `v` field; retain `v` only as an optional override for custom paint state.
 Positions: people stand at y 0 (boardwalks y 0.18, on a counter y 1.26). Interior counter: x 2.2..3.2, clerk at x 3.55.
 
 **Prop-reach contract:** Held props are drawn inside the character's canvas (1280×1408 logical units since v3: the 512×1024 stage sits with margins of 384 units to each side, 256 above the head and 128 below the feet). A prop is GUARANTEED fully drawn if no part of it extends more than 200 logical units from the grip point (the hand), in any direction, at any arm angle; a long-handled tool prop at full overhead raise (~198 units) is the reference case. Hats: every built-in hat fits. Lean rotates the figure about its feet, which shifts a raised hand sideways (and dips a foot a few units below the stage floor — what the below-feet margin is for): the whole built-in library and every hat are stress-reel-verified at leans up to ±15°, and the 200-unit guarantee holds there too for props near the grip's vertical axis; a near-limit prop swung wide at extreme lean is the check's call, not the contract's. If a prop needs more reach, draw it as a world prop instead. capture check fails on CANVAS OVERFLOW — never ship a project whose check reports one.
@@ -81,10 +80,13 @@ Positions: people stand at y 0 (boardwalks y 0.18, on a counter y 1.26). Interio
 **Custom canvas characters:** the overflow gate is not Toon-specific. Any project-local class that paints a character into its own canvas (an animal, a mascot, a one-off creature) registers that canvas once, where it is created — `registerOverflowCanvas(canvas, 'label', { res, pose })` from `core/toon` (also exposed as `window.__registerOverflowCanvas` for code that does not import the engine modules). Registered canvases are audited by the same check/sheet scans, reported under their label, and fail the check on overflow exactly like a built-in Toon. `res` = canvas pixels per logical unit of the drawing (default 1). Built-in Toons register automatically.
 
 ## 3. Shot anatomy (see `template/src/shots.ts`; the shot engine itself is `core/shots.ts`)
-Build every set once at the top, give each set its own cut-outs, then per shot: place people, set each person's and
-prop's visibility explicitly (`p.group.visible = true/false` — see the visibility lesson in §5), `set()` their state
-from `t`, `shoot(scene, people, camFrom, camTo, lookFrom, lookTo, k, LOOK)` (moves the camera, turns everyone to face
-it, renders with depth of field), `blit()`, then any 2D overlay (a RETURN TO SENDER stamp). Cues go on the word
+Build every set once at the top and give each set its own cut-outs. Prefer declarative shot isolation:
+set `active: { scene, show: [toon.group, ...] }` on a shot, register authored props once with
+`registerStageProps(scene, props)`, and list the props that shot should show. The stage hides other
+managed actors/props and resets Toon pivots before draw. Shots without `active` keep legacy persistent
+visibility, so set actor/prop visibility and fixed-facing pivot rotation explicitly there. Then set
+state from `t`, `shoot(scene, people, camFrom, camTo, lookFrom, lookTo, k, LOOK)` (moves the camera,
+turns everyone to face it, renders with depth of field), `blit()`, then any 2D overlay (a RETURN TO SENDER stamp). Cues go on the word
 (`cue(Wd('banned', 17), 'stamp')`).
 
 **Scene-to-scene camera travel (v7.1):** direct cuts remain the default. If two beats share geography, put a
@@ -397,6 +399,8 @@ Honest limits — this is a **sprite-space seat**, not a solved contact: on a hi
 floor line). And the group origin stays at **the ground under the seat** — `sitOn` raises the hips
 inside the drawing, it does not move the group — so position the character so the seat's edge is
 under them, with the group's feet line on the floor the seat stands on.
+`Toon#set()` reports `SEAT_HEIGHT_RISK` when `sitOn / heightM > 0.65`; treat it as a staging warning
+for small characters and verify contact in `capture check`.
 
 ## 11. Atmosphere & environment matching (v4)
 
@@ -483,11 +487,9 @@ signature (`OP.cutouts()` `sig`) across the shots it samples:
 
 **Field notes from the charter reel:**
 
-- **Fixed-facing trap.** A shot that never calls `face()` inherits the Toon's **previous pivot
-  rotation** — and capture draws shots out of order (check/sheet jump around the film), so "previous"
-  is whatever unrelated shot was drawn last, not the story-previous shot. For fixed-facing staging
-  (a character deliberately held at a set angle), **zero `pivot.rotation` explicitly** in the shot
-  (`p.pivot.rotation.set(0, 0, 0)`, or set the exact yaw you want) — never rely on it still being 0.
+- **Fixed-facing shots.** Opted-in `active` shots reset managed Toon pivots before draw, so a shot
+  that does not call `face()` starts from zero yaw. Legacy shots without `active` retain persistent
+  state; there, set `pivot.rotation` explicitly (`p.pivot.rotation.set(0, 0, 0)`, or the intended yaw).
 - **Attach origin semantics.** `attach()` (§2) anchors the object's **own origin** at the hand:
   offsets read from that origin. `WD.crate`'s origin is its **base**, so a crate attached with no
   offset sits its base at the hand — allow for the object's height in the offset (or in where you

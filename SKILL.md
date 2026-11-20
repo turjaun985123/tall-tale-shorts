@@ -61,11 +61,8 @@ bash SKILL/scripts/setup.sh        # once: venv, node deps, fonts, Chrome check
 that line only when it prints (setup fails loudly otherwise). Skill
 tools run through `scripts/py` (venv python), never system python.
 
-**Bun.** Recommended builder, *not* required: without it,
-`new_video.sh` scaffolds but cannot build edited sources (it prints
-the `bun run build` command for when Bun exists), and `selftest.sh`
-falls back to the prebuilt bundle (unedited template only). Edited
-`src/` needs Bun (or npm).
+**Bun.** Bun builds TypeScript and auto-rebuilds stale sources; without it,
+capture requires a fresh prebuilt bundle. `selftest.sh` supports the unedited template.
 
 **Chrome renderer.** Every capture goes through
 `tools/capture.mjs`, which drives **headless Chrome** (three.js /
@@ -103,6 +100,9 @@ for every capture. `tools/perf_probe.mjs` is the frame-cost diagnostic.
 ---
 
 ## 1. Project layout & tools
+
+**Visual references:** Git clones omit previews. Verify the supplied archive's SHA-256 and unzip it into
+`library/previews/`. From a project, `node tools/capture.mjs castsheet "$SKILL/library/previews"` renders cast references; full animation previews need maintainer PC/CI.
 
 A project is a folder made by `scripts/new_video.sh`:
 
@@ -435,8 +435,8 @@ The full gate list (Gates 0–7, with exact pass lines) is
   deliverables only — never a gate threshold.
 - **Chrome only (this edition).** Every capture goes through
   `tools/capture.mjs`; there is no other renderer to select within
-  this edition. If the built bundle is stale, the next step is
-  `bun run build` — never another backend.
+  this edition. It auto-builds stale sources with Bun and fails closed
+  when Bun is missing or the build fails — never render stale bundles.
 - **No AI-generated images or video** in a production. Everything on
   screen is engine code. (AI *voice* is the product; AI *pictures* are
   not.)

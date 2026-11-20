@@ -11,6 +11,10 @@ everything. Identity: 2D stickman characters in 3D environments —
 
 ## 1. Read, in this order (do not skip ahead)
 
+**Visual references:** Git clones omit `library/previews/`. If you received the separate
+`tall-tale-previews-<version>.zip`, verify its supplied SHA-256 and unzip it into
+`library/previews/`; otherwise render available cast references with `node tools/capture.mjs castsheet "$SKILL/library/previews"` from a project. Full manifest-wide animated previews remain a maintainer PC/CI generation task.
+
 1. `SKILL.md` — full. Environment (§0), layout (§1), the pipeline (§§4–7).
 2. `library/intelligence-layer.md` — how characters, clips, controllers
    and locomotion compose; you write shots with this layer.
@@ -79,16 +83,10 @@ modes → `library/modes.md`; craft rules → `STYLE.md`.
    shared connector set; `node tools/capture.mjs check` reports its span.
    Review the route's start, midpoint, and endpoint frames. See
    `library/cameras.md`; cuts remain appropriate for time/place changes.
-   > ⚠ **TRAP (ex06's own staging):** seat height matters — a 0.5 m
-   > character seated at ≈92% of her height (the shipped `fallenLog`
-   > r=0.26 seat) overflows her cutout canvas. Sanity-check seat height
-   > against character height before check.
-   > ⚠ **TRAP:** `tripFall`'s held lying end state overflows the canvas
-   > for a small character — play through impact, then crumple to a
-   > seated daze; do not hold the lie.
-   > ⚠ **TRAP:** example prose can be stale (ex06's docs call Pip's wing
-   > pending/non-flapping; the shipped engine paints `wingA` and it
-   > flaps). Trust the catalog and the code over example README text.
+   > Small-character guardrails: `capture check` reports `SEAT_HEIGHT_RISK`
+   > when `sitOn / heightM > 0.65`. For `tripFall`, pass `heightM`; below
+   > 0.9 m it defaults to a seated safe recovery, or set `safeRecovery: true`.
+   > The ex06 prose was corrected: the shipped engine paints Pip's `wingA` and it flaps; use the current README/CHECKS with the source.
 8. **No bridge in this edition.** Capture reads the project directly —
    `src/shots.ts` via the built bundle, served as the film page
    (`index.html`, `window.OP`) — so there is no bridge step, no film

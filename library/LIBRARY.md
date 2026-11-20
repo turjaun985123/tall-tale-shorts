@@ -78,13 +78,10 @@ named camera helpers in `core/shots.ts` (the check greps for the exported
 function); `look` entries are `LOOK_PRESETS` keys in `core/looks.ts`; `motion`
 entries are the acting-track helpers in `core/motion.ts`.
 
-**Reach, measured:** the 21 v5 held props were measured from the draw code at
-build time — all ≤ 190 units, inside the 200-unit guarantee; `shovel` is the
-tightest at 186 (re-measure it if its drawing is ever redrawn). **Not yet
-recorded:** per-prop measured `reach` for the 15 legacy held props — reach
-must be measured, never guessed. Two known exceptions are already flagged in
-their `captionSafe` text: `sign` (~250 units, outside the guarantee) and
-`parcels` (~220 units).
+**Reach, measured:** `library/index.json` records vertical alpha-pixel reach
+from the grip for all 36 built-in held props. `sign` measures 253 px and
+`parcels` 227 px, both beyond the 200-unit guarantee; `capture check` prints
+an advisory when either is used. The earlier 21-v5 / 15-legacy split is retired.
 
 ## index.json — schema (v2)
 
