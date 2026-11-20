@@ -645,9 +645,10 @@ export function pendulum(opts: PendulumOpts): Pendulum {
 // ---------------------------------------------------------------------
 
 /**
- * THE GRIP-POINT CONTRACT (defined here; Agent 19's interact.ts has
- * not landed — when it does, its carry/grip shapes should satisfy
- * this interface or supersede it via a phase-gate note).
+ * THE GRIP-POINT CONTRACT (defined here alongside the landed pair
+ * interactions in interact.ts). This module owns pure single-path
+ * carry/throw mechanics; interact.ts owns paired character interactions
+ * and handoffs under its InteractionPair contract.
  * A carry path is a PURE pair of functions of t giving a character's
  * grip point in stage space and its analytic velocity — e.g. built by
  * sampling handTarget() solutions along a reach, or by differentiating

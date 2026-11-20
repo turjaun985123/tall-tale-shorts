@@ -17,10 +17,8 @@ Example: `template/` = **THE GIRL WHO WAS MAILED TO GRANDMA** (1914; 52 s, 21 sh
 - Captions: **chunked by default** — set the per-line `caps` field in `script.json` to **2–3 word chunks broken at
   grammatical boundaries** (never split article+noun, preposition+phrase, or a name); **one-word pop is reserved
   for line 1 (the hook) and the punchline's key word**. White Inter Black with a black edge and soft shadow,
-  centre screen (y 1340). No colour highlight. Words keep their punctuation. (Note: the shipped template example
-  predates the current Gate 0 rules generally — not just this chunked default: its line 1 is 12 words, its caps
-  are missing on most lines, its loop pair and `tone` field are absent, and the lint FAILs it on all of those.
-  It is a worked example of the *format*, not a passing script — never copy its script habits into a new episode.)
+  centre screen (y 1340). No colour highlight. Words keep their punctuation. The shipped template example now
+  passes Gate 0; `script_lint.py` reports three advisory pacing/caption-style warnings.
 - Story shape: open on the most surprising fact ("they mailed their daughter"), then "See, ..." rewind and explain the
   trick step by step — but lines 2–3 must carry a **second surprise, a stake, or a proof of the hook**, not background
   alone — one picture per clause, short reaction beats, end on a punchline that flips the start **and loops back to
@@ -111,13 +109,12 @@ last pose to the next shot's starting camera and aim, and motivate its first pos
   ANGLE GPU rendering when `CHROME_FLAGS` is unset. The renderer capability
   line proves whether the GPU is active; `SOFTWARE_GL=1` forces the full
   quality software path when needed.
-- **Visibility is not automatic — and there is no helper for it.** Set `p.group.visible` **explicitly in every
-  shot**, for every person (and prop) the shot shows or hides: `may.group.visible = false;` hides May,
-  `may.group.visible = true;` shows her. **There is no `hide()` function in this kit — do not call one.**
-  The real trap is *forgetting*: visibility state **persists across shots** (nothing resets it between shots),
-  so a missed assignment leaves an actor invisible — or a prop (the parcel box, the chick crate, the scale)
-  visible — for several shots that never mention it. Set it for the whole cast of the set in every shot, not
-  just for whoever moves (a missed call cost a full debug loop in two-bombs).
+- **Prefer declarative shot isolation.** A shot may set `active: { scene, show: [toon.group, ...] }`;
+  the renderer hides every Toon in that scene, resets each Toon pivot, then shows the listed objects before
+  drawing. For authored props, call `registerStageProps(scene, [prop, ...])` once and include the active props
+  in that shot's `show` list. Do not register static set dressing. Shots without `active` retain the legacy
+  persistent visibility behavior, so explicitly set visibility there. `capture check` compares forward and
+  reverse draw order for opted-in shots and fails on a visibility or pivot state leak.
 - **The horizontal FOV is narrow.** At `fov: 36` on a 9:16 frame it is only **~20.7° wide (±10.4°)** — about
   1.46 m of frame width at 4 m distance. Two people 2 m apart at 4 m distance fall outside it. Aim at the midpoint
   between subjects and open the fov to 50-60 for two-shots, or back the camera off.
@@ -242,16 +239,16 @@ any props — can rely on **without re-testing**:
   512×1024 stage anchored centre-x: safety margins of 384 units to each side, 256 above the head
   and 128 below the feet (the below-feet margin absorbs the foot dip of a leaning figure).
   Nothing about a project's content changes this geometry.
-- **Prop reach.** A held prop is guaranteed fully drawn if no part extends more than **200 logical
-  units from the grip**, in any direction, at any arm angle; every built-in hat fits at any pose.
-  The whole built-in PROPS library at pose extremes (both arms, kid proportions, leans to ±15°,
-  two-shots at fov 36 and 55) is exercised by the stress reel and reports zero overflows.
+- **Prop reach.** `library/index.json` records the measured vertical pixel reach for all 36 built-in
+  `PROPS`. `PROPS.sign` (253 px) and `PROPS.parcels` (227 px) exceed the 200-unit contract; `capture
+  check` prints an advisory if either is used. Keep these high on the frame and clear of captions.
 - **Overflow gate.** `capture check` (and sheet mode) audits every registered canvas —
   built-in Toons automatically, project-local canvas characters via `registerOverflowCanvas` —
   and FAILS on any canvas overflow. An episode never ships with a clipped character.
-  **Sampling caveat (honest limit):** the audit samples the film every **0.25 s** — a pose held
-  entirely *between* two samples escapes it. Keep extreme poses on beats the sampler lands on,
-  and judge the sheet as well; the gate plus the sheet together are the guarantee, not the gate alone.
+  The audit merges a **0.25 s** grid with each shot's start/mid/end, word anchors used by `Wd()`,
+  authored cues, and camera-transition start/mid/end; times within 0.03 s are deduplicated. This catches
+  short poses on authored beats while retaining the regular sweep. Add an explicit anchor when a custom
+  motion reaches an extreme between those samples.
 - **Motion.** The `core/motion` curves and directors are pure functions of time/state with
   content-agnostic APIs: the beat rule, holds, arcs, distance-locked walk phase and irregular
   blinks (§6) apply to any action in any story.

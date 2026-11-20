@@ -31,7 +31,42 @@ export interface CameraTravelTransition {
   /** Render one continuous shared/connector world at the sampled camera pose. */
   draw: (pose: CameraPathPose, progress: number, lt: number, d: number, t: number, blit: () => void) => void;
 }
-export interface Shot { id: string; at: number; note: string; transitionIn?: CameraTravelTransition; draw: (lt: number, d: number, t: number, blit: () => void) => void }
+export interface Shot {
+  id: string; at: number; note: string;
+  /** Opt-in declarative actor isolation. Managed toons in this set are hidden
+   *  before either the transition or shot draw; `show` is then made visible. */
+  active?: { scene: THREE.Scene; show: THREE.Object3D[] };
+  transitionIn?: CameraTravelTransition;
+  draw: (lt: number, d: number, t: number, blit: () => void) => void;
+}
+
+const stagedProps = new WeakMap<THREE.Scene, Set<THREE.Object3D>>();
+
+/** Register only authored, shot-specific props (never static set dressing). */
+export function registerStageProps(scene: THREE.Scene, props: THREE.Object3D[]): void {
+  let registered = stagedProps.get(scene);
+  if (!registered) { registered = new Set(); stagedProps.set(scene, registered); }
+  props.forEach((prop) => registered!.add(prop));
+}
+
+/** Reset managed actors to a known state before an opted-in shot is drawn. */
+export function stage(scene: THREE.Scene, show: THREE.Object3D[]): void {
+  const managed = new Set<THREE.Object3D>();
+  scene.traverse((object) => {
+    if (object.userData?.toon) managed.add(object);
+  });
+  stagedProps.get(scene)?.forEach((prop) => managed.add(prop));
+  managed.forEach((object) => {
+    object.visible = false;
+    const toon = object.userData?.toon as Toon | undefined;
+    toon?.pivot.rotation.set(0, 0, 0);
+  });
+  show.forEach((object) => {
+    object.visible = true;
+    const toon = object.userData?.toon as Toon | undefined;
+    toon?.pivot.rotation.set(0, 0, 0);
+  });
+}
 export interface Cue {
   t: number; type: string; gain?: number; dur?: number;
   /** RESERVED (v7.0 cue-schema reservation — b2-16 P9 / b3-22 §3.4):

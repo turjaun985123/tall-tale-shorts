@@ -31,8 +31,8 @@
 //     'walk' (Option A). LegPose still has no 'crawl': a grounded-knee
 //     crawl leg pose (Option B, solveCrawlBody) is v7.1 scope, not a
 //     channel gap (p3-12).
-//   - kneelClip has no kneel LegPose either: it is a deep one-knee drop
-//     (bob + lean + support arm). Same integration note.
+//   - kneelClip steps through the landed 'kneel' LegPose. Its held pose is
+//     exact for kid proportions; the descent bob is still adult-tuned.
 //   - A 180° turn is the cut-out turnaround: profile → flip swap at the
 //     midpoint (masked by the squash bulge + stepping) → profile → front.
 //     The flip lives in the clip's returned state; pivotTurnEndState() tells

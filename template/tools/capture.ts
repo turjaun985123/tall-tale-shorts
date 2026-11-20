@@ -71,6 +71,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureFreshBuild, verifyAudioFresh } from './build_guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FPS = +(process.env.FPS || 30);
@@ -113,7 +114,10 @@ let rawBuf: Buffer | null = null, rawWaiter: ((b: Buffer) => void) | null = null
 function takeRawFrame(): Promise<Buffer> { if (rawBuf) { const b = rawBuf; rawBuf = null; return Promise.resolve(b); } return new Promise<Buffer>((res, rej) => { const to = setTimeout(() => { rawWaiter = null; rej(new Error('raw frame timeout — page did not deliver a frame')); }, 30000); rawWaiter = (b) => { clearTimeout(to); res(b); }; }); }
 function pushRawFrame(b: Buffer): void { if (rawWaiter) { const w = rawWaiter; rawWaiter = null; w(b); } else rawBuf = b; }
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-const args = process.argv.slice(2), flags = new Set(args.filter((a) => a.startsWith('--')));
+const rawArgs = process.argv.slice(2);
+const NO_AUTOBUILD = rawArgs.includes('--no-autobuild');
+const args = rawArgs.filter((a) => a !== '--no-autobuild');
+const flags = new Set(args.filter((a) => a.startsWith('--')));
 const [mode, ...rest] = args.filter((a) => !a.startsWith('--'));
 
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.otf': 'font/otf',
@@ -429,6 +433,10 @@ async function castsheetMode(P: Page): Promise<void> {
   console.log(`${out} (${n} items${kindFilter ? `, kind=${kindFilter}` : ''})`);
 }
 
+// Preflight before starting the local server or launching Chrome.
+if (mode !== 'castsheet' && ['check', 'cues', 'sheet', 'frames', 'video', 'preview'].includes(mode)) verifyAudioFresh(ROOT);
+ensureFreshBuild(ROOT, mode, { noAutobuild: NO_AUTOBUILD });
+
 const srv = await serve(mode === 'preview' ? 8765 : 0), port = (srv.address() as { port: number }).port;
 if (mode === 'preview') { console.log(`open http://127.0.0.1:${port}/  (Ctrl+C to stop)`); }
 else {
@@ -439,6 +447,10 @@ else {
   const P = await openPage(port, mode === 'castsheet' ? 'castsheet.html' : 'index.html', mode === 'castsheet' ? 'window.CAST ? (CAST.bootError ? "ERR:" + CAST.bootError : CAST.ready) : false' : null);
   try {
     if (mode === 'castsheet') { await castsheetMode(P); }
+    else if (mode === 'prop-reach') {
+      const reaches: Array<{ name: string; reach: number }> = await P.ev('OP.propReach()');
+      for (const item of reaches) console.log(`${item.name.padEnd(12)} ${item.reach}px`);
+    }
     else {
     const dur: number = await P.ev('OP.duration()');
     if (mode === 'check') {
@@ -451,11 +463,17 @@ else {
       for (const r of travelList) console.log(`  CAMERA TRAVEL → ${r.shot}  ${r.at.toFixed(2)}–${(r.at + r.duration).toFixed(2)} s  (${r.duration.toFixed(2)} s, ${r.path.length} path keys)`);
       const capList: CaptionInfo[] = await P.ev('OP.captions()');
       console.log('captions:'); for (const c of capList) console.log(`  ${c.s.toFixed(2).padStart(6)}–${c.e.toFixed(2).padEnd(6)} ${c.text}`);
+      const captionAnchors: Array<{ lineIndex: number; chunkText: string; expectedWord: string }> = await P.ev('OP.captionAudit ? OP.captionAudit() : []');
+      for (const issue of captionAnchors) console.log(`CAPTION ANCHOR FALLBACK: line ${issue.lineIndex + 1} chunk "${issue.chunkText}" expected word "${issue.expectedWord}"`);
+      const stateLeaks: Array<{ t: number; actors: string[] }> = await P.ev('OP.auditStates ? OP.auditStates() : []');
+      for (const leak of stateLeaks) console.log(`STATE LEAK: t=${leak.t.toFixed(3)}s actor state differs by draw order (${leak.actors.join(', ')})`);
       // WP2: the audit is merged into this same 0.25 s loop (no second pass) —
       // each sample does draw + cutouts in ONE evaluate so the cutouts describe
       // exactly the frame just drawn.
       const audit = makeAudit(shotList);
-      let bad = 0; for (let t = 0; t < dur; t += 0.25) { try { const cuts = await P.ev(`(async () => { OP.draw(${t}); return OP.cutouts(); })()`); auditSample(audit, t, cuts); } catch (e) { bad++; console.log(`ERROR at ${t.toFixed(2)}: ${(e as Error).message.split('\n')[0]}`); } }
+      const auditTimes: number[] = await P.ev('OP.auditTimes ? OP.auditTimes() : Array.from({length: Math.ceil(OP.duration() / 0.25)}, (_, i) => i * 0.25)');
+      console.log(`CHECK SAMPLES: ${auditTimes.length} (0.25 s grid plus shot/word/cue/transition beats)`);
+      let bad = 0; for (const t of auditTimes) { try { const cuts = await P.ev(`(async () => { OP.draw(${t}); return OP.cutouts(); })()`); auditSample(audit, t, cuts); } catch (e) { bad++; console.log(`ERROR at ${t.toFixed(2)}: ${(e as Error).message.split('\n')[0]}`); } }
       try { const castNames = await P.ev('OP.cast ? OP.cast() : null'); if (Array.isArray(castNames)) console.log(`CAST: ${castNames.join(', ')}`); } catch {}
       printAudit(audit);
       printContinuity(audit);
@@ -463,8 +481,12 @@ else {
       // the caption audit folds in ONLY under CAP_CHECK=strict.
       printComposition(audit);
       const capFails = printCaptionAudit(capList);
+      const seatRisks: string[] = await P.ev('OP.seatRisks ? OP.seatRisks() : []');
+      for (const warning of seatRisks) console.log(warning);
+      const propWarnings: string[] = await P.ev('OP.propReachWarnings ? OP.propReachWarnings() : []');
+      for (const warning of propWarnings) console.log(warning);
       if (P.logs.length) console.log(P.logs.join('\n'));
-      const failed = !!(bad || P.logs.length || audit.overflow.size || audit.violations.length || capFails);
+      const failed = !!(bad || stateLeaks.length || captionAnchors.length || P.logs.length || audit.overflow.size || audit.violations.length || capFails);
       console.log(failed ? 'CHECK FAILED' : 'CHECK OK');
       // v5 (P-01): a failed check must fail the process too — exitCode (not exit()) so buffered
       // stdout and the finally { P.close() } cleanup still run. Successful checks still exit 0.

@@ -42,11 +42,11 @@ rm -f "$DST/data/narration.wav" "$DST/data/mix.wav" "$DST/data/lines.json" "$DST
 # Authoring build (TypeScript compilation — this produces build/main.js,
 # build/sheet.js AND build/castsheet.js; the castsheet bundle is generated,
 # never shipped, and capture.mjs castsheet pre-flights on its existence).
-BUN=""; if command -v bun >/dev/null 2>&1; then BUN="$(command -v bun)"; elif [ -x /opt/hatch-image/bin/bun ]; then BUN=/opt/hatch-image/bin/bun; elif [ -x "$HOME/.bun/bin/bun" ]; then BUN="$HOME/.bun/bin/bun"; fi
+BUN=""; if command -v bun >/dev/null 2>&1; then BUN="$(command -v bun)"; elif [ -x "$HOME/.bun/bin/bun" ]; then BUN="$HOME/.bun/bin/bun"; elif [ -x /opt/hatch-image/bin/bun ]; then BUN=/opt/hatch-image/bin/bun; fi
 if [ -n "$BUN" ]; then (cd "$DST" && "$BUN" run build) || { echo "build failed — fix the error, delete $DST, and re-run" >&2; exit 1; }; else echo "Bun not found: before the first capture, install Bun (see setup.sh) and run this in the project:  cd $DST && bun run build"; fi
 
 echo "$DST"
-echo "style: tall-tale. Read $SKILL/STYLE.md, then rewrite script.json + src/shots.ts — and re-run the build after editing shots.ts (or any src/*.ts):  cd $DST && bun run build"
+echo "style: tall-tale. Read $SKILL/STYLE.md, then rewrite script.json + src/shots.ts — capture rebuilds edited TypeScript before Chrome starts (or run: cd $DST && bun run build)"
 echo "chrome flow (headless Chrome + GPU ANGLE; no bridge at any step):"
 echo "  1. voice + words:  the skill's scripts/voice.py + scripts/words.py (Kokoro / Whisper)"
 echo "  2. cues:           node tools/capture.mjs cues   (writes data/cues.json from the page), then tools/mix.py as before"

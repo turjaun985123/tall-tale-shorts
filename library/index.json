@@ -657,6 +657,8 @@
   },
   {
    "id": "parcels",
+   "reachPx": 227,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Parcels",
    "snippet": "p.set({ holdR: PROPS.parcels, v: 'parcels' });",
@@ -675,6 +677,8 @@
   },
   {
    "id": "book",
+   "reachPx": 173,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Book",
    "snippet": "p.set({ holdR: PROPS.book('RULES', 0), v: 'book' });",
@@ -692,6 +696,8 @@
   },
   {
    "id": "ticket",
+   "reachPx": 95,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Ticket",
    "snippet": "p.set({ holdR: PROPS.ticket, v: 'ticket' });",
@@ -709,6 +715,8 @@
   },
   {
    "id": "purse",
+   "reachPx": 67,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Purse",
    "snippet": "p.set({ holdR: PROPS.purse, v: 'purse' });",
@@ -726,6 +734,8 @@
   },
   {
    "id": "letters",
+   "reachPx": 93,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Letters",
    "snippet": "p.set({ holdR: PROPS.letters, v: 'letters' });",
@@ -743,6 +753,8 @@
   },
   {
    "id": "rubberStamp",
+   "reachPx": 123,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Rubber Stamp",
    "snippet": "p.set({ holdR: PROPS.rubberStamp, v: 'rubberStamp' });",
@@ -760,6 +772,8 @@
   },
   {
    "id": "stamp",
+   "reachPx": 72,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Stamp",
    "snippet": "p.set({ holdR: PROPS.stamp, v: 'stamp' });",
@@ -778,6 +792,8 @@
   },
   {
    "id": "cash",
+   "reachPx": 63,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Cash",
    "snippet": "p.set({ holdR: PROPS.cash(2), v: 'cash' });",
@@ -794,6 +810,8 @@
   },
   {
    "id": "bill",
+   "reachPx": 117,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Bill",
    "snippet": "p.set({ holdR: PROPS.bill, v: 'bill' });",
@@ -811,6 +829,8 @@
   },
   {
    "id": "stack",
+   "reachPx": 123,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Stack of Cash",
    "snippet": "p.set({ holdR: PROPS.stack, v: 'stack' });",
@@ -828,6 +848,8 @@
   },
   {
    "id": "paper",
+   "reachPx": 168,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Paper",
    "snippet": "p.set({ holdR: PROPS.paper('NEWS'), v: 'paper' });",
@@ -845,6 +867,8 @@
   },
   {
    "id": "mirror",
+   "reachPx": 167,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Mirror",
    "snippet": "p.set({ holdR: PROPS.mirror, v: 'mirror' });",
@@ -861,6 +885,8 @@
   },
   {
    "id": "cup",
+   "reachPx": 73,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Cup",
    "snippet": "p.set({ holdR: PROPS.cup, v: 'cup' });",
@@ -877,6 +903,8 @@
   },
   {
    "id": "key",
+   "reachPx": 85,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Key",
    "snippet": "p.set({ holdR: PROPS.key, v: 'key' });",
@@ -894,6 +922,8 @@
   },
   {
    "id": "sign",
+   "reachPx": 253,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Sign",
    "snippet": "p.set({ holdR: PROPS.sign('SALE'), v: 'sign' });",
@@ -1785,6 +1815,8 @@
   },
   {
    "id": "axe",
+   "reachPx": 156,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Axe",
    "snippet": "p.set({ holdR: PROPS.axe });",
@@ -1803,6 +1835,8 @@
   },
   {
    "id": "hammer",
+   "reachPx": 131,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Hammer",
    "snippet": "p.set({ holdR: PROPS.hammer });",
@@ -1820,6 +1854,8 @@
   },
   {
    "id": "wrench",
+   "reachPx": 126,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Wrench",
    "snippet": "p.set({ holdR: PROPS.wrench });",
@@ -1837,6 +1873,8 @@
   },
   {
    "id": "shovel",
+   "reachPx": 190,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Shovel",
    "snippet": "p.set({ holdR: PROPS.shovel });",
@@ -1854,6 +1892,8 @@
   },
   {
    "id": "apple",
+   "reachPx": 60,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Apple",
    "snippet": "p.set({ holdR: PROPS.apple });",
@@ -1871,6 +1911,8 @@
   },
   {
    "id": "bottle",
+   "reachPx": 115,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Bottle",
    "snippet": "p.set({ holdR: PROPS.bottle });",
@@ -1887,6 +1929,8 @@
   },
   {
    "id": "sandwich",
+   "reachPx": 43,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Sandwich",
    "snippet": "p.set({ holdR: PROPS.sandwich });",
@@ -1903,6 +1947,8 @@
   },
   {
    "id": "fish",
+   "reachPx": 78,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Fish",
    "snippet": "p.set({ holdR: PROPS.fish });",
@@ -1920,6 +1966,8 @@
   },
   {
    "id": "flower",
+   "reachPx": 113,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Flower",
    "snippet": "p.set({ holdR: PROPS.flower });",
@@ -1937,6 +1985,8 @@
   },
   {
    "id": "egg",
+   "reachPx": 58,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Egg",
    "snippet": "p.set({ holdR: PROPS.egg });",
@@ -1953,6 +2003,8 @@
   },
   {
    "id": "feather",
+   "reachPx": 102,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Feather",
    "snippet": "p.set({ holdR: PROPS.feather });",
@@ -1970,6 +2022,8 @@
   },
   {
    "id": "ball",
+   "reachPx": 73,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Ball",
    "snippet": "p.set({ holdR: PROPS.ball });",
@@ -1987,6 +2041,8 @@
   },
   {
    "id": "trophy",
+   "reachPx": 98,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Trophy",
    "snippet": "p.set({ holdR: PROPS.trophy });",
@@ -2004,6 +2060,8 @@
   },
   {
    "id": "phone",
+   "reachPx": 81,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Phone",
    "snippet": "p.set({ holdR: PROPS.phone });",
@@ -2020,6 +2078,8 @@
   },
   {
    "id": "camera",
+   "reachPx": 95,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Camera (canvas)",
    "snippet": "p.set({ holdR: PROPS.camera });",
@@ -2036,6 +2096,8 @@
   },
   {
    "id": "radio",
+   "reachPx": 148,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Radio",
    "snippet": "p.set({ holdR: PROPS.radio });",
@@ -2053,6 +2115,8 @@
   },
   {
    "id": "umbrella",
+   "reachPx": 116,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Umbrella",
    "snippet": "p.set({ holdR: PROPS.umbrella });",
@@ -2070,6 +2134,8 @@
   },
   {
    "id": "lantern",
+   "reachPx": 115,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Lantern (canvas)",
    "snippet": "p.set({ holdR: PROPS.lantern });",
@@ -2087,6 +2153,8 @@
   },
   {
    "id": "rope",
+   "reachPx": 72,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Rope Coil",
    "snippet": "p.set({ holdR: PROPS.rope });",
@@ -2104,6 +2172,8 @@
   },
   {
    "id": "medal",
+   "reachPx": 83,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Medal",
    "snippet": "p.set({ holdR: PROPS.medal });",
@@ -2121,6 +2191,8 @@
   },
   {
    "id": "map",
+   "reachPx": 120,
+   "reachMethod": "max vertical alpha pixel distance from hand grip",
    "kind": "held",
    "name": "Map",
    "snippet": "p.set({ holdR: PROPS.map('NORTH') });",

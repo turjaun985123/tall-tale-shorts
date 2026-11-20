@@ -136,7 +136,7 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
     inDad.group.visible = o.dad ?? true; inMom.group.visible = o.mom ?? true; inMay.group.visible = o.may ?? true;
   };
   { const st = s1b;
-    add({ id: 'S02', at: st, note: 'May stands on the post-office scale, clerk gasps, parents proud', draw(lt, d, t, blit) {
+    add({ id: 'S02', at: st, note: 'May stands on the post-office scale, clerk gasps, parents proud', active: { scene: IN.scene, show: inPeople.map((p) => p.group) }, draw(lt, d, t, blit) {
       const k = eo(clamp(lt / d)); counterScene(lt, t); scale.set(lerp(30, 48.5, eob(seg(lt, 0, 0.5))));
       if (inMay.look.stamps !== 4) inMay.restyle({ stamps: 4 });
       inMay.set({ mood: 'proud', armL: [20, 10], armR: [20, 10], blink: blink(t) });

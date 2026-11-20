@@ -27,7 +27,7 @@
     },
     {
       "text": "See, the post office had just started delivering packages,",
-      "caps": "See, the post | office had | just started | delivering packages,"
+      "caps": "See, the post | office had | just started | delivering | packages,"
     },
     {
       "text": "and May's parents wanted her to visit grandma,",
@@ -39,7 +39,7 @@
     },
     {
       "text": "But a train ticket wasn't cheap.",
-      "caps": "But a train | ticket wasn't cheap."
+      "caps": "But a train | ticket | wasn't cheap."
     },
     {
       "text": "So her dad walked her into the post office",
@@ -76,12 +76,12 @@
     {
       "text": "with her mom's cousin, who happened to be the mail clerk.",
       "beat": "open",
-      "caps": "with her mom's | cousin, who happened | to be the | mail clerk."
+      "caps": "with her mom's | cousin, who | happened | to be the | mail clerk."
     },
     {
       "text": "He walked her right up to grandma's front door.",
       "beat": "open",
-      "caps": "He walked her | right up to | grandma's front door."
+      "caps": "He walked her | right up to | grandma's | front door."
     },
     {
       "text": "Soon after, the post office banned mailing people.",

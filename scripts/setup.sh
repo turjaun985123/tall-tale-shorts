@@ -49,7 +49,7 @@ mkdir -p "$FH"
 # ---------------------------------------------------------------- node
 NODE_V=$(node -v 2>/dev/null | sed 's/v//' | cut -d. -f1)
 if [ -n "$NODE_V" ] && [ "$NODE_V" -ge 22 ]; then say node "ok ($(node -v)) — runs the capture tooling (capture.mjs, Node builtins only, no npm capture deps)"; else say node "MISSING or too old: need Node.js 22+ (nodejs.org, or your distro packages)"; ok=0; fi
-BUN=""; if command -v bun >/dev/null 2>&1; then BUN="$(command -v bun)"; elif [ -x /opt/hatch-image/bin/bun ]; then BUN=/opt/hatch-image/bin/bun; elif [ -x "$HOME/.bun/bin/bun" ]; then BUN="$HOME/.bun/bin/bun"; fi
+BUN=""; if command -v bun >/dev/null 2>&1; then BUN="$(command -v bun)"; elif [ -x "$HOME/.bun/bin/bun" ]; then BUN="$HOME/.bun/bin/bun"; elif [ -x /opt/hatch-image/bin/bun ]; then BUN=/opt/hatch-image/bin/bun; fi
 if [ -n "$BUN" ]; then say bun "ok ($("$BUN" --version 2>/dev/null)) — recommended builder for project sources"; else warnsay bun "not found — recommended, not required (Node still runs capture on the built output); needed to build edited project sources. Install via the bun.sh installer."; fi
 
 # ------------------------------------------------- TypeScript hub (kept)

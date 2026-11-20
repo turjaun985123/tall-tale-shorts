@@ -38,8 +38,9 @@ modes → `library/modes.md`; craft rules → `STYLE.md`.
    only by the `capture: gl_renderer="..." gpu=...` capability line
    of a real capture run — believe that line, not the preconditions
    report.
-1. **Scaffold:** `bash SKILL/scripts/new_video.sh myshort` (run it; do not
-   copy an old project — stale `data/` and bundles silently outvote edits).
+1. **Scaffold:** `bash SKILL/scripts/new_video.sh myshort`. When adapting an
+   existing project, capture auto-rebuilds stale bundles and fails with
+   `STALE AUDIO` if narration text no longer matches timing data.
 2. **Write `script.json`** (title, voice, speed, music, tone, `gap`,
    `lead`, `lines[]` with authored `caps` on every line). Beat-map first:
    hook → escalate → turn → button (`library/story.md`).
@@ -56,12 +57,10 @@ modes → `library/modes.md`; craft rules → `STYLE.md`.
    `SKILL/scripts/py SKILL/scripts/estimate.py myshort`, then from the
    project folder `SKILL/scripts/py tools/script_lint.py .` — fix FAILs
    now, before any render.
-   > ⚠ **TRAP:** the estimate runs ~20% long for a real take (the
-   > calibration refit lands in v7 P3). Since v7 P0 the lint enforces
-   > this itself: with a measured take in `data/lines.json`,
-   > `WORDS-TARGET` cannot FAIL — the estimate prints as an
-   > `INFO WORDS-MODEL` comparison line with the model error %. Never
-   > cut words to chase the estimate; the measured take is the truth.
+   > The estimator uses the spoken-form D3 refit, including digit expansion,
+   > voice rate, speed, lead/outro, and sentence gaps. It prints a voice-grade
+   > estimate band; the measured `data/lines.json` duration remains the final
+   > timing authority after voice generation.
 5. **Get the nod** (script + estimate + one-line-per-shot plan), unless
    autonomous mode applies (`SKILL.md` §2).
 6. **Voice + words (Gate 1):**
@@ -73,8 +72,9 @@ modes → `library/modes.md`; craft rules → `STYLE.md`.
    >15% off → fix the script and re-voice *before* writing shots.
 7. **Write `src/shots.ts`** (anchors: `cut(i)`, `Wd('word', i)`, `L(i)`;
    cast once in `registerCast`, one look per character for the whole
-   film). Then **rebuild after every edit:** `bun run build` — a stale
-   bundle is the #1 silent bug.
+   film). Capture checks source/page/bundle hashes before Chrome starts
+   and auto-builds stale sources. `--no-autobuild` or `AUTO_BUILD=0`
+   makes staleness fail closed instead.
    For connected locations, use a `transitionIn` camera route through a
    shared connector set; `node tools/capture.mjs check` reports its span.
    Review the route's start, midpoint, and endpoint frames. See
@@ -93,8 +93,8 @@ modes → `library/modes.md`; craft rules → `STYLE.md`.
    `src/shots.ts` via the built bundle, served as the film page
    (`index.html`, `window.OP`) — so there is no bridge step, no film
    data to assemble, and no transcription stage. After any staging
-   change, rebuild (`bun run build`) and re-check; a stale bundle
-   outvotes your edits. Project contract: `tools/CAPTURE-CHROME.md`.
+   change, re-check; capture rebuilds stale sources automatically.
+   Project contract: `tools/CAPTURE-CHROME.md`.
 9. **Cues + mix (Gate 4):** `node tools/capture.mjs cues` →
    `data/cues.json`, then `SKILL/scripts/py tools/mix.py .` →
    `data/mix.wav`. The mix must print `loudness: PASS` (−14 LUFS,

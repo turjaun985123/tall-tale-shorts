@@ -13,10 +13,31 @@ lack one (surgical text edit: no other field touched, key order and formatting k
 --force also replaces authored caps (one diff line printed per replaced line).
 --check verifies existing caps against the line text (the CAPS-MISMATCH equivalence
 shared with script_lint.py) and exits 0/1. Input errors exit 2.
-Python 3.10+, standard library only.
+Python 3.10+ and Pillow (the shipped Inter font is used for width measurement).
 """
 import argparse, json, re, sys
 from pathlib import Path
+from PIL import ImageFont
+
+try:
+    CAPTION_METRIC = ImageFont.truetype(str(Path(__file__).resolve().parents[1] / 'fonts' / 'Inter-Black.otf'), 88)
+except Exception as e:
+    raise SystemExit(f'caption width gate unavailable: cannot load fonts/Inter-Black.otf with Pillow: {e}')
+
+def constrain_width(caps):
+    """Split generated chunks at word boundaries until every drawable chunk is <=850 px."""
+    out = []
+    for chunk in caps.split('|'):
+        current = []
+        for word in chunk.strip().split():
+            candidate = ' '.join(current + [word])
+            if current and (len(current) >= 3 or CAPTION_METRIC.getlength(candidate) > 850):
+                out.append(' '.join(current)); current = [word]
+            else:
+                current.append(word)
+        if current:
+            out.append(' '.join(current))
+    return ' | '.join(out)
 
 ARTICLES = {'a', 'an', 'the', 'this', 'that', 'his', 'her', 'my', 'their', 'its'}
 PREPS = {'in', 'on', 'at', 'to', 'of', 'for', 'with', 'from', 'by', 'into', 'onto',
@@ -257,7 +278,8 @@ def chunk_line(text, key_word=None, hook_style=False, is_final=False):
         return '', []
     if hook_style:
         chunks = [[[i]] for i in range(len(toks))]
-        return _emit(chunks, toks)
+        caps, digitised = _emit(chunks, toks)
+        return constrain_width(caps), digitised
     atoms = build_atoms(toks)
     atom_words = [len(a) for a in atoms]
     total_words = len(toks)
@@ -368,7 +390,8 @@ def chunk_line(text, key_word=None, hook_style=False, is_final=False):
         if not moved:
             break
     chunks = [c for c in chunks if c]
-    return _emit(chunks, toks)
+    caps, digitised = _emit(chunks, toks)
+    return constrain_width(caps), digitised
 
 def _emit(chunks, toks):
     """Step 6: words exactly as in text; number words digitised where clean
@@ -605,6 +628,11 @@ def main(argv=None):
                 x = caps_stream[k] if k < len(caps_stream) else '<end>'
                 y = text_stream[k] if k < len(text_stream) else '<end>'
                 print(f'line {i + 1}: CAPS-MISMATCH at word {k + 1} (caps "{x}" vs text "{y}")')
+            for chunk in (c.strip() for c in ln['caps'].split('|') if c.strip()):
+                width = float(CAPTION_METRIC.getlength(chunk))
+                if width > 850 or min(1.0, 960.0 / width) < 0.68:
+                    bad += 1
+                    print(f'line {i + 1}: CAPS-WIDTH {width:.1f}px (fit {min(1.0, 960.0 / width):.3f}) for "{chunk}" — split it')
         print(f'CAPS CHECK: {"FAIL" if bad else "PASS"} ({bad} mismatched line(s))')
         return 1 if bad else 0
 

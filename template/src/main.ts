@@ -3,12 +3,13 @@
 // (labels, counters) and the captions go on top. window.OP is the API used by
 // this edition's Chrome capture tool.
 import { W, H, setCtx, ctx, clamp } from './core/lib';
-import { T, loadTiming } from './core/timing';
-import { buildCaptions, drawCaption, captionList } from './core/captions';
+import { T, getWordAnchors, loadTiming } from './core/timing';
+import { buildCaptions, drawCaption, captionList, CAPTION_ANCHOR_FALLBACKS } from './core/captions';
 import { makeEngine, RES, AA } from './core/engine';
-import { TOONS, OVERFLOW_CANVASES, scanCanvasOverflow, registerOverflowCanvas } from './core/toon';
+import { TOONS, SEAT_HEIGHT_RISKS, USED_PROPS, measurePropReach, OVERFLOW_CANVASES, scanCanvasOverflow, registerOverflowCanvas } from './core/toon';
 import * as THREE from 'three';
 import { buildShots, type Shot, type Cue } from './shots';
+import { stage } from './core/shots';
 import { CAST, lookSignature } from './core/cast';
 import { sampleCameraPath, validateCameraPath, type CameraPathKey } from './core/transitions';
 
@@ -20,6 +21,12 @@ export interface CaptureOP {
   transitions?: () => Array<{ shot: string; at: number; duration: number; path: CameraPathKey[] }>;
   captions?: () => Array<{ s: number; e: number; text: string; line: number; auto: boolean; rawW: number; fit: number; renderedW: number }>;
   cues?: () => Cue[]; cutouts?: () => Array<{ id: string; desc: string; pose: string; overflow: unknown; box: CutoutBox | null; sig: string }>;
+  auditStates?: () => Array<{ t: number; actors: string[] }>;
+  auditTimes?: () => number[];
+  seatRisks?: () => string[];
+  propReach?: () => Array<{ name: string; reach: number }>;
+  propReachWarnings?: () => string[];
+  captionAudit?: () => Array<{ lineIndex: number; chunkText: string; expectedWord: string }>;
   cast?: () => string[];
   bootError?: string;
 }
@@ -34,6 +41,7 @@ function draw(t: number) {
   const sh = S[i], end = i < S.length - 1 ? S[i + 1].at : T.dur, d = end - sh.at, lt = t - sh.at;
   const blit = () => ctx.drawImage(GL, 0, 0, W, H);
   ctx.save();
+  if (sh.active) stage(sh.active.scene, sh.active.show);
   const travel = sh.transitionIn;
   if (travel && lt < travel.duration) {
     const progress = clamp(lt / travel.duration);
@@ -76,11 +84,64 @@ function draw(t: number) {
     OP._shots = shots; OP.script = script;
     OP.duration = () => T.dur;
     OP.draw = draw;
+    OP.auditStates = () => {
+      const endOf = (i: number) => i < shots.length - 1 ? shots[i + 1].at : T.dur;
+      // Isolation is opt-in for compatibility; audit its samples here. Legacy
+      // shots keep their established persistent-visibility contract.
+      const times = [...new Set(shots.flatMap((shot, i) => {
+        if (!shot.active) return [];
+        const end = endOf(i), span = end - shot.at;
+        return [shot.at + Math.min(0.04, span / 4), (shot.at + end) / 2, end - Math.min(0.04, span / 4)];
+      }).filter((t) => t >= 0 && t < T.dur))].sort((a, b) => a - b);
+      const snapshot = () => TOONS.filter((toon) => {
+        let node: THREE.Object3D | null = toon.group;
+        while (node && node !== OP._scene) node = node.parent;
+        return node === OP._scene;
+      }).map((toon) => `${toon.name}:${toon.group.visible ? 1 : 0}:${toon.pivot.rotation.x},${toon.pivot.rotation.y},${toon.pivot.rotation.z}`).join('|');
+      const forward = new Map<number, string>();
+      times.forEach((t) => { draw(t); forward.set(t, snapshot()); });
+      const leaks: Array<{ t: number; actors: string[] }> = [];
+      [...times].reverse().forEach((t) => {
+        draw(t);
+        const expected = forward.get(t)!, actual = snapshot();
+        if (expected !== actual) {
+          const a = expected.split('|'), b = actual.split('|');
+          leaks.push({ t: +t.toFixed(3), actors: a.flatMap((state, i) => state === b[i] ? [] : [state.split(':')[0]]) });
+        }
+      });
+      return leaks;
+    };
     OP.frame = (t, q = 0.92) => { draw(t); return cv.toDataURL('image/jpeg', q); };
     OP.shots = () => shots.map((s, i) => ({ id: s.id, at: +s.at.toFixed(3), end: +(i < shots.length - 1 ? shots[i + 1].at : T.dur).toFixed(3), note: s.note || '' }));
     OP.transitions = () => shots.flatMap((s) => s.transitionIn ? [{ shot: s.id, at: +s.at.toFixed(3), duration: s.transitionIn.duration, path: s.transitionIn.path }] : []);
     OP.captions = () => captionList().map((c) => ({ s: +c.s.toFixed(3), e: +c.e.toFixed(3), text: c.words.map((w) => (w.hi ? '*' : '') + w.txt).join(' '), line: c.line, auto: c.auto, rawW: c.rawW, fit: c.fit, renderedW: c.renderedW }));
+    OP.captionAudit = () => CAPTION_ANCHOR_FALLBACKS.slice();
     OP.cues = () => cues.slice().sort((a, b) => a.t - b.t);
+    OP.seatRisks = () => SEAT_HEIGHT_RISKS.slice();
+    OP.propReach = () => measurePropReach();
+    OP.propReachWarnings = () => {
+      const unsafe: Record<string, number> = { parcels: 227, sign: 253 };
+      return [...USED_PROPS].flatMap((key) => {
+        const name = key.split(':', 1)[0];
+        return unsafe[name] ? [`PROP_REACH_ADVISORY: PROPS.${name} reaches about ${unsafe[name]} units from the grip (>200); keep the hand and prop clear of the caption band.`] : [];
+      });
+    };
+    OP.auditTimes = () => {
+      const times: number[] = [];
+      for (let t = 0; t < T.dur; t += 0.25) times.push(t);
+      shots.forEach((shot, i) => {
+        const end = shots[i + 1]?.at ?? T.dur, span = end - shot.at, inset = Math.min(0.04, span / 4);
+        times.push(shot.at + inset, (shot.at + end) / 2, end - inset);
+        if (shot.transitionIn) times.push(shot.at, shot.at + shot.transitionIn.duration / 2, shot.at + shot.transitionIn.duration);
+      });
+      cues.forEach((cue) => times.push(cue.t));
+      times.push(...getWordAnchors());
+      const unique: number[] = [];
+      [...new Set(times.filter((t) => Number.isFinite(t) && t >= 0 && t < T.dur))].sort((a, b) => a - b).forEach((t) => {
+        if (!unique.length || t - unique[unique.length - 1] > 0.03) unique.push(t);
+      });
+      return unique;
+    };
     // WP2: per-toon audit data (originally for the Chrome-era tools/capture.mjs) — canvas overflow (painted
     // pixels in the texture border strips, from Seat A's toon.js contract) plus
     // the toon plane's screen-space box, projected with the last render camera.

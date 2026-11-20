@@ -27,7 +27,47 @@ function measure(text: string): { w: number; fit: number } {
 export interface CaptionChunk { line: number; s: number; e: number; text: string; auto: boolean }
 export interface ScriptData { lines: Array<{ text: string; caps?: string }> }
 let caps: CaptionChunk[] = [];
+export const CAPTION_ANCHOR_FALLBACKS: Array<{ lineIndex: number; chunkText: string; expectedWord: string }> = [];
 const SHORT = /^(a|an|the|to|of|in|on|at|by|and|but|or|so|is|it|he|she|we|i|his|her|my|no|up|for|was)$/i;
+const UNITS = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+const TENS = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+function numberWords(value: string): string[] | null {
+  if (!/^\d+$/.test(value)) return null;
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) return null;
+  if (n < 20) return [UNITS[n]];
+  if (n < 100) return [TENS[Math.floor(n / 10)], ...(n % 10 ? [UNITS[n % 10]] : [])];
+  if (n < 1000) return [...numberWords(String(Math.floor(n / 100)))!, 'hundred', ...(n % 100 ? numberWords(String(n % 100))! : [])];
+  if (n >= 1100 && n <= 2099) {
+    const hi = Math.floor(n / 100), lo = n % 100;
+    return [...numberWords(String(hi))!, ...(lo ? numberWords(String(lo))! : n < 2000 ? ['hundred'] : [])];
+  }
+  if (n < 10000) return [...numberWords(String(Math.floor(n / 1000)))!, 'thousand', ...(n % 1000 ? numberWords(String(n % 1000))! : [])];
+  return [String(n)];
+}
+function spokenToken(token: string): string[] {
+  const clean = token.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '');
+  const digits = numberWords(clean);
+  if (digits) return digits;
+  const parts = clean.split('-');
+  if (parts.length > 1 && parts.every((part) => UNITS.includes(part) || TENS.includes(part) || ['hundred','thousand'].includes(part))) return parts;
+  return [clean.replace(/[^a-z0-9']/g, '')].filter(Boolean);
+}
+function matchesAnchor(words: ReadonlyArray<{ w: string }>, start: number, expected: string): boolean {
+  const target = spokenToken(expected);
+  if (!target.length) return false;
+  const actual: string[] = [];
+  for (let i = start; i < words.length; i++) {
+    actual.push(...spokenToken(words[i].w));
+    if (actual.length === target.length) return target.every((word, j) => word === actual[j]);
+    if (actual.length > target.length) return false;
+  }
+  return false;
+}
+function findAnchor(words: ReadonlyArray<{ w: string }>, expected: string, from: number): number {
+  for (let i = Math.max(0, from); i < words.length; i++) if (matchesAnchor(words, i, expected)) return i;
+  return -1;
+}
 
 function autoChunks(ws: ReadonlyArray<string>): Array<[number, number]> {
   const out: Array<[number, number]> = [];
@@ -39,18 +79,20 @@ function autoChunks(ws: ReadonlyArray<string>): Array<[number, number]> {
 }
 
 export function buildCaptions(script: ScriptData) {
-  caps = [];
+  caps = []; CAPTION_ANCHOR_FALLBACKS.length = 0;
   script.lines.forEach((ln, i) => {
     const ws = lineWords(i); if (!ws.length) return;
     const textWords = ln.text.split(/\s+/).filter(Boolean);
     const spoken = ws.length === textWords.length ? textWords : ws.map((w) => w.w);
     if (ln.caps) {
-      const nm = (w: string) => String(w).toLowerCase().replace(/[^a-z0-9']+/g, '');
       let from = 0;
       ln.caps.split('|').map((c) => c.trim()).filter(Boolean).forEach((c, j) => {
-        const first = nm(c.split(/\s+/)[0]);
-        let idx = j === 0 ? 0 : ws.findIndex((w, k) => k > from && nm(w.w) === first);
-        if (idx < 0) idx = Math.min(ws.length - 1, from + 1);
+        const expectedWord = c.split(/\s+/)[0];
+        let idx = findAnchor(ws, expectedWord, j === 0 ? 0 : from + 1);
+        if (idx < 0) {
+          CAPTION_ANCHOR_FALLBACKS.push({ lineIndex: i, chunkText: c, expectedWord });
+          idx = Math.min(ws.length - 1, j === 0 ? 0 : from + 1);
+        }
         from = idx; caps.push({ line: i, s: ws[idx].s - 0.03, e: 0, text: c.replace(/\*/g, ''), auto: false });
       });
     } else autoChunks(spoken).forEach(([a, b]) => caps.push({ line: i, s: ws[a].s - 0.03, e: 0, text: spoken.slice(a, b + 1).join(' '), auto: true }));

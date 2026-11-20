@@ -7,39 +7,27 @@ failure, not by guessing. The lint (`tools/script_lint.py`, CAPS-* checks)
 and the chunker (`tools/chunk_caps.py`) exist to enforce this contract
 before render; this doc is so a human can keep it by hand.
 
-## 1. The anchoring rule — first word exact, or the chunk shifts
+## 1. The anchoring rule — every chunk must find its spoken start
 
 Chunks are timed by searching words.json for each chunk's **first word**
-(normalised: lowercase, stripped to `[a-z0-9']`). If that word is not found,
-the engine **silently falls back to one word after the previous chunk's
-position** (captions.ts, `buildCaptions`) — the chunk displays one word
-late, captions overlap, and nothing anywhere reports it. The lint's
-**CAPS-ANCHOR** check is the one normative simulation of this search
-(v7 P2, b2-15 S5): it replays the engine's sequential first-word search
-on the line's spoken stream and FAILs any chunk that cannot anchor, so
-the silent fallback is caught before render. This section summarises
-that check; the check is the contract.
+(normalised: lowercase, stripped to `[a-z0-9']`). It accepts either a
+literal match or a spoken-number equivalent (`73` ↔ `seventy three`,
+`1914` ↔ `nineteen fourteen`). If no match exists, the renderer records a
+`CAPTION ANCHOR FALLBACK` with the line, chunk, and expected word; `capture
+check` fails instead of silently shifting the chunk. The lint's
+**CAPS-ANCHOR** check mirrors this search before voice/render.
 
-**Contract: the first word of every chunk must match a spoken word exactly
-(after normalisation).** Corollary: the chunk words, concatenated, must
+**Contract: the first word of every chunk must match the spoken stream
+literally or through number equivalence.** Corollary: the chunk words, concatenated, must
 equal the line's spoken words — any divergence (a word edited in `text`
 but not in `caps`, a typo, a dropped word) misanchors every chunk after
 it. script_lint's CAPS-MISMATCH is the only place this failure surfaces
 early; chunk_caps `--check` verifies it after hand edits.
 
-**Digits: equality is not anchoring.** For CAPS-MISMATCH (caps ≡ text),
-digits in caps mean the spoken number word — caps `"73 miles"` ≡ text
-"seventy-three miles", `"48 and a half"` ≡ "forty-eight and a half" —
-and the lint's equivalence table accepts exactly this and nothing else.
-But that equivalence is **not** an anchoring sanction: the engine's
-first-word search has no digit equivalence, so a chunk *opening* on
-`"73"` cannot anchor to the spoken token "seventy-three" and silently
-shifts a word late. CAPS-ANCHOR FAILs exactly that case. Authoring
-rule: digits ride **mid-chunk** (`"weighed 48"`), or the chunk opens
-on the number word itself. Where the line's own *text* writes digits
-("In 1914, …"), the spoken token is the digit string and a digit-led
-chunk anchors normally — CAPS-ANCHOR judges against the line's own
-stream, not a blanket ban on digits.
+**Digits:** number equivalence applies during both CAPS-MISMATCH and
+caption anchoring. A chunk may start with `"73 miles"` when Whisper's
+timed words are `"seventy"`, `"three"`, `"miles"`; the engine anchors it
+at the first word in that spoken phrase.
 
 ## 2. The hold rule — a chunk outlives its line by 0.25 s
 
@@ -70,18 +58,14 @@ rediscover it.
 defect on every frame it touches; a marginally fast caption is a pacing
 note. So:
 
-- **Width ≤850 px and fit ≥0.68 are hard.** Enforcement note (R1): the
+- **Width ≤850 px and fit ≥0.68 are hard.** Gate 0 uses Pillow with the
+  shipped Inter Black 88 px font before TTS or Chrome. `script_lint.py`
+  prints the exact measured width and fails over the threshold;
+  `chunk_caps.py` splits generated chunks to stay under it. The Chrome
+  `measureText()` audit remains the final renderer-specific check. The
   renderer constant `CAP.maxW` stays 960 in code — v4 projects must render
-  pixel-identically — and the floors are enforced as a **caption audit in
-  capture check** (WARN by default, FAIL under `CAP_CHECK=strict`; all v5
-  test shorts must pass strict). The audit **has landed**: capture check
-  prints `CAPTION AUDIT: N chunks, A/L lines authored, min fit …, max
-  rendered width … px` from the renderer's own measureText metrics on
-  every run. CAPS-CHUNK + CAPS-MISMATCH in the lint remain
-  *pre-render* enforcement for chunk shape and caps↔text divergence
-  only — the lint never measures rendered width or fit, so it does
-  NOT catch the width/fit failures above; those are caught only by
-  the capture check's caption audit, after a capture is spent.
+  pixel-identically — and strict capture QA remains available for the
+  final branch-relative measurement.
 - **The 0.33 s/word display floor is advisory**: aim for it (chunk display
   median ≥0.65 s per 2-word chunk, ≤20 % of chunks under 0.45 s — the
   qa-gates Gate 1 numbers), fix violations by re-chunking or splitting

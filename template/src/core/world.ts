@@ -111,8 +111,10 @@ export const T = {
 export function facade(name: string, { wall = '#C9603F', kind = 'brick', trim = '#F2E6CF', sign = '#2E4E3F', signText = '#F2D37A', awning = null, w = 5, h = 7, seed = 1 }: FacadeOptions = {}): THREE.Texture {
   const px = 110, cw = Math.round(w * px), ch = Math.round(h * px);
   return canvasTex('fac' + name + wall + w + h + seed, cw, ch, (g) => {
-    if (kind === 'brick') { const b = T.brick(wall).image; for (let y = 0; y < ch; y += 512) for (let x = 0; x < cw; x += 512) g.drawImage(b, x, y); }
-    else { const b = T.siding(wall).image; for (let y = 0; y < ch; y += 256) for (let x = 0; x < cw; x += 256) g.drawImage(b, x, y); }
+    // These generated textures are backed by canvases; three's Texture.image
+    // is typed as unknown, so narrow it at the canvas draw boundary.
+    if (kind === 'brick') { const b = T.brick(wall).image as CanvasImageSource; for (let y = 0; y < ch; y += 512) for (let x = 0; x < cw; x += 512) g.drawImage(b, x, y); }
+    else { const b = T.siding(wall).image as CanvasImageSource; for (let y = 0; y < ch; y += 256) for (let x = 0; x < cw; x += 256) g.drawImage(b, x, y); }
     // cornice
     g.fillStyle = trim; g.fillRect(0, 0, cw, 40); g.fillStyle = shade(trim, 0.7); g.fillRect(0, 40, cw, 10);
     for (let x = 10; x < cw; x += 34) { g.fillStyle = trim; g.fillRect(x, 50, 16, 16); }

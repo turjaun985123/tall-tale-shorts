@@ -57,8 +57,10 @@ bun run tools/capture.ts check   # the Bun port — same CLI, same env
    template carries `build/main.js` + `build/sheet.js`;
    **`build/castsheet.js` is generated, never shipped** — the
    scaffold-time `bun run build` produces it, and `castsheet`
-   pre-flights on it (below). A stale bundle is the #1 silent bug:
-   after editing any `src/*.ts`, re-run `bun run build`.
+   pre-flights on it (below). Before Chrome starts, capture hashes
+   `src/**/*.ts`, project pages/config, and the requested bundle. Stale
+   sources auto-build with Bun; `--no-autobuild` / `AUTO_BUILD=0`
+   makes staleness a hard error.
 3. **ffmpeg** on `PATH` (sheet/castsheet tiling + video finishing).
 4. **No bridge, no film data.** Capture reads the project directly
    — `src/shots.ts` via the built page. There is nothing to
@@ -77,7 +79,7 @@ bun run tools/capture.ts check   # the Bun port — same CLI, same env
 | `preview` | `node tools/capture.mjs preview` | Serves the project on fixed port 8765 and prints the URL. **No Chrome is launched** — the human's own browser is the renderer. Never a production step. | blocks until killed |
 
 An unknown or absent mode prints
-`modes: check · cues · sheet · frames · video · preview · castsheet`
+`modes: check · cues · sheet · frames · video · preview · castsheet · prop-reach`
 and exits 0 (it falls through the mode chain; there is no
 usage-error exit).
 
@@ -85,14 +87,19 @@ usage-error exit).
 
 `check` opens `index.html` and prints: `duration <d> s`; the
 renderer probe (below); the shot list from `OP.shots()`; the
-`captions:` list from `OP.captions()`; then a 0.25 s-step audit
+`captions:` list from `OP.captions()`; then a forward/reverse actor-state audit for opted-in shots and a union audit of the 0.25 s grid plus shot, word, cue, and transition beats
 loop (`OP.draw(t)` + `OP.cutouts()` in one evaluate per sample)
 producing the `CANVAS OVERFLOW`, `EDGE TOUCH`, `CONTINUITY`,
 composition/framing and caption-audit lines; and the final
 `CHECK OK` / `CHECK FAILED`. Exit 1 on any failure: bad samples,
-page logs, overflow, a continuity violation, or caption failures
+page logs, actor state leaks, overflow, a continuity violation, or caption failures
 under `CAP_CHECK=strict` (default: caption WIDTH > 850 px /
 FIT < 0.68 print as WARN and are verdict-neutral).
+
+`prop-reach` measures all 36 built-in held props from the hand grip and
+prints their maximum vertical alpha-pixel reach. Results live in
+`library/index.json`; `check` warns when `PROPS.sign` or `PROPS.parcels`
+is used because both exceed the 200-unit contract.
 
 ### sheet
 
@@ -323,12 +330,12 @@ read-only and never writes into it. Three divergences from
   at it explicitly.
 - **SOFTWARE_GL + CHROME_FLAGS conflict warning.** Unset one: the
   two select opposite backends.
-- **Stale frames / stale cues.** The bundle is stale. `bun run
-  build`, then re-run — capture executes the built page, not
-  `src/` directly.
+- **Stale frames / stale cues.** Capture normally rebuilds stale source
+  automatically. For diagnosis without rebuilding, use
+  `--no-autobuild` or `AUTO_BUILD=0`.
 - **`castsheet` refuses.** `castsheet.html` /
   `build/castsheet.js` missing: the project predates the template
-  or was never built. Rebuild (`bun run build`); for an old
+  or was never built. Capture rebuilds it automatically; for an old
   project, add `castsheet.html` + `src/castsheet.ts` from the
   template first.
 

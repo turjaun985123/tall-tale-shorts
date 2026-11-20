@@ -17,6 +17,6 @@ Finn trots through the pine forest (line 0). Beneath a fallen log, a tiny cry (l
 Copy `script.json`, `src/shots.ts` and `data/` into a fresh template copy, then the usual pipeline. The shipped `data/` is estimate.py output (22.42 s estimated — inside this miniature's 20–30 s brief).
 
 ## Honest limits
-- Pip's flight is a position arc + lean/bob staging: ex06's S05 never sets `wingA`, so her wing does not visibly flap in this example. The wing appendage painter HAS landed — it draws the wing rotating on the `wingA` state channel (`template/src/core/toon.ts`, wing appendage block; 0 = folded along the body) — ex06 simply does not drive it, so the release reads through trajectory, posture and Finn's reaction. Driving `wingA` in S05 is an example-staging choice, not an engine gap.
+- Pip's short release uses a position arc with lean and bob; this example leaves her wing folded. The engine's wing painter accepts `wingA` for flight beats that need flapping, while this release reads through trajectory, posture and Finn's reaction.
 - The berry's pair→world mapping assumes the frontal staging of S04 (both characters on one ground line facing camera) — stated in the code where the mapping lives.
 - Pip's S02→S03 relocation (log → ground) happens across a cut, as productions stage it.

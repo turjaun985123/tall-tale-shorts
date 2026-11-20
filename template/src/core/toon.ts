@@ -67,7 +67,7 @@ export const HATS: readonly HatKind[] = ['none', 'cap', 'bowler', 'boater', 'bea
 export const NECKS: readonly NeckKind[] = ['none', 'bowtie', 'tie', 'scarf', 'collar'];
 export type PatternKind = 'plain' | 'check' | 'stripes' | 'overalls' | 'vest' | 'apron' | 'stamps';
 /** draws a prop held in a hand: (context, hand x, hand y, hand angle in radians, side -1|+1) */
-export type PropFn = (g: CanvasRenderingContext2D, x: number, y: number, angle: number, side: number) => void;
+export type PropFn = ((g: CanvasRenderingContext2D, x: number, y: number, angle: number, side: number) => void) & { __key?: string };
 export interface ToonLook {
   name?: string; body?: string; shade?: string; pattern?: PatternKind; patCol?: string; patCol2?: string;
   hat?: HatKind; hatCol?: string; band?: string; neck?: NeckKind; neckCol?: string; dots?: number;
@@ -438,6 +438,9 @@ export const STAGE = { W: GEO.stage.w, H: GEO.stage.h, CW: GEO.stage.canvasW, CH
 
 /** every constructed Toon, in construction order (Toon#overflow / capture checks scan this list) */
 export const TOONS: Toon[] = [];
+export const SEAT_HEIGHT_RISKS: string[] = [];
+export const USED_PROPS = new Set<string>();
+const seatRiskKeys = new Set<string>();
 
 /**
  * A canvas registered for overflow auditing. The built-in Toon registers itself; a project-local
@@ -1578,6 +1581,43 @@ export const PROPS: PropsMap = {
   rope: (g, x, y) => { g.strokeStyle = '#9A6A43'; g.lineWidth = 9; [-16, -34, -52].forEach((cy) => { g.beginPath(); g.ellipse(x, y + cy, 40, 15, 0, 0, 7); g.stroke(); }); g.strokeStyle = INK; g.lineWidth = 3; [-16, -34, -52].forEach((cy) => { g.beginPath(); g.ellipse(x, y + cy, 40, 15, 0, 0, 7); g.stroke(); }); g.strokeStyle = '#9A6A43'; g.lineWidth = 8; g.beginPath(); g.moveTo(x + 34, y - 20); g.quadraticCurveTo(x + 48, y + 6, x + 30, y + 26); g.stroke(); },
   medal: (g, x, y) => { g.strokeStyle = INK; g.lineWidth = 5; g.fillStyle = '#3C6FB6'; g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x - 18, y + 36); g.lineTo(x - 6, y + 40); g.lineTo(x, y + 10); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#D8343F'; g.beginPath(); g.moveTo(x + 4, y); g.lineTo(x, y + 10); g.lineTo(x + 6, y + 40); g.lineTo(x + 18, y + 36); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#E6B850'; g.beginPath(); g.arc(x, y + 58, 23, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#FFF3C4'; g.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * (Math.PI * 4 / 5); g.lineTo(x + Math.cos(a) * 12, y + 58 + Math.sin(a) * 12); } g.closePath(); g.fill(); },
 };
+const withPropKey = (draw: PropFn, key: string): PropFn => {
+  Object.defineProperty(draw, '__key', { value: key, configurable: false, enumerable: false });
+  return draw;
+};
+const parameterizedProps = new Set<keyof PropsMap>(['book', 'cash', 'paper', 'sign', 'map']);
+for (const name of Object.keys(PROPS) as Array<keyof PropsMap>) {
+  const entry = PROPS[name];
+  if (parameterizedProps.has(name)) {
+    const factory = entry as (...args: unknown[]) => PropFn;
+    (PROPS as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => withPropKey(factory(...args), `${name}:${JSON.stringify(args)}`);
+  } else {
+    withPropKey(entry as PropFn, String(name));
+  }
+}
+const PROP_FACTORY_ARGS: Partial<Record<keyof PropsMap, unknown[]>> = {
+  book: ['RULES', 0], cash: [1], paper: ['NEWS'], sign: ['POST', '#B5372E'], map: [''],
+};
+/** Pixel-exact maximum vertical reach from the hand grip, for the library audit. */
+export function measurePropReach(): Array<{ name: string; reach: number }> {
+  const size = 2048, grip = size / 2, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d', { willReadFrequently: true })!;
+  const results: Array<{ name: string; reach: number }> = [];
+  for (const name of Object.keys(PROPS) as Array<keyof PropsMap>) {
+    g.clearRect(0, 0, size, size);
+    const entry = PROPS[name] as PropFn | ((...args: unknown[]) => PropFn);
+    const draw = (PROP_FACTORY_ARGS[name] ? (entry as (...args: unknown[]) => PropFn)(...PROP_FACTORY_ARGS[name]!) : entry) as PropFn;
+    draw(g, grip, grip, 0, 1);
+    const pixels = g.getImageData(0, 0, size, size).data;
+    let maxReach = 0;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      if (pixels[(y * size + x) * 4 + 3] > 0) maxReach = Math.max(maxReach, Math.abs(y - grip));
+    }
+    results.push({ name, reach: Math.ceil(maxReach) });
+  }
+  return results;
+}
 function bill(g: CanvasRenderingContext2D, x: number, y: number, rot: number) {
   g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = '#9ED39A'; g.strokeStyle = INK; g.lineWidth = 5;
   g.beginPath(); g.roundRect(-10, -26, 100, 52, 6); g.fill(); g.stroke();
@@ -1599,7 +1639,7 @@ export class Toon {
   _overflowKey: string | null; _overflowCache: OverflowCounts | null;
   canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; tex: THREE.CanvasTexture;
   mat: THREE.MeshBasicMaterial; mesh: THREE.Mesh; blob: THREE.Mesh;
-  group: THREE.Group; pivot: THREE.Group; key: string; H: number;
+  group: THREE.Group; pivot: THREE.Group; key: string; H: number; heightM: number;
   _facePos: THREE.Vector3; st: ToonState | undefined; hands: Hands | undefined;
   perspective: boolean; envMatch: boolean; multiPlane: boolean;
   /** canvas re-anchor of the last painted state (v7 P2 D4): the mesh is
@@ -1615,7 +1655,7 @@ export class Toon {
   private _envC = new THREE.Color(); private _envFog = new THREE.Color();
   /** height = metres from feet to the top of the head (≈1.75); res = canvas scale (2 = 2560x2816, canvas is 1280x1408 logical — see STAGE) */
   constructor(look: ToonLook = {}, { height = GEO.heightDefaultM, res = 2, castShadow = true, perspective = false, multiPlane = false, envMatch = false }: ToonOptions = {}) {
-    this.look = look; this.res = res;
+    this.look = look; this.res = res; this.heightM = height;
     this.perspective = perspective; this.multiPlane = multiPlane; this.envMatch = envMatch;
     this.headCanvas = null; this.headG = null; this.headTex = null; this.headMesh = null; this.headPivot = null;
     this.name = look.name || `toon#${TOONS.length}`;
@@ -1675,6 +1715,13 @@ export class Toon {
     // shots re-call set() every frame for every toon they show, so the first visible frame re-issues
     // its state and repaints iff it differs from the last *painted* key.
     if (this.group.visible === false) return this;
+    if (st.sitOn != null && this.heightM > 0 && st.sitOn / this.heightM > 0.65) {
+      const key = `${this.name}:${st.sitOn}:${this.heightM}`;
+      if (!seatRiskKeys.has(key)) {
+        seatRiskKeys.add(key);
+        SEAT_HEIGHT_RISKS.push(`SEAT_HEIGHT_RISK: ${this.name} sitOn=${st.sitOn.toFixed(2)}m is ${(st.sitOn / this.heightM * 100).toFixed(0)}% of heightM=${this.heightM.toFixed(2)}m (safe max ~0.30m)`);
+      }
+    }
     // REPAINT KEY (audited v7 P3, p3-04; F-1 fixed v7 P3, p3-04 §F-1):
     // this stringify is GENERIC over the whole state object — every
     // enumerable field of st is in the key, including bodyPitch /
@@ -1721,7 +1768,9 @@ export class Toon {
       (st.tears ? '1' : '0') +
       (st.sweat ? '1' : '0') +
       (st.strideU != null && st.strideU > 0 ? '1' : '0');
-    const key = JSON.stringify(st, (k: string, v: unknown) => (typeof v === 'function' ? (v.name || String(v).length) : v)) + '|' + thrBits;
+    const heldPropKeys = [st.holdL, st.holdR].map((prop) => prop ? (prop.__key ?? String(prop)) : '').join('|');
+    [st.holdL, st.holdR].forEach((prop) => { if (prop) USED_PROPS.add(prop.__key ?? 'custom'); });
+    const key = JSON.stringify(st, (k: string, v: unknown) => (typeof v === 'function' ? (v.name || String(v).length) : v)) + `|props=${heldPropKeys}|` + thrBits;
     if (key === this.key) { this.syncBlob(); return this; }
     this.key = key; this.st = st;
     // sitOn (metres above the feet line) becomes sitDrop (stage units) for drawToon; the repaint

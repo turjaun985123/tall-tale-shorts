@@ -440,6 +440,11 @@ export interface TripFallParams extends FallParams {
   tipSecs?: number;
   /** stage units covered during the stumble (def 48) */
   travel?: number;
+  /** character height; with no explicit safeRecovery, heights below 0.9 m
+   *  get a seated daze recovery after the impact beat */
+  heightM?: number;
+  /** replace the held lying end pose with a short seated recovery */
+  safeRecovery?: boolean;
 }
 
 /**
@@ -456,6 +461,7 @@ export function tripFall(opts: TripFallParams = {}): ActionClip {
   const depth = sane(opts.impactSquash ?? 0.17, 0.17);
   const lieSecs = Math.max(0, sane(opts.lieSecs ?? 0.6, 0.6));
   const travel = sane(opts.travel ?? 48, 48);
+  const safeRecovery = opts.safeRecovery ?? (opts.heightM != null && opts.heightM < 0.9);
   const tHit = Ts + Tt, duration = tHit + LIE_BEAT + lieSecs;
 
   const fn: ClipFn = (rawT) => {
@@ -482,6 +488,10 @@ export function tripFall(opts: TripFallParams = {}): ActionClip {
     const s = lieTail(t, tHit, dir, depth);
     s.armL = lerpArm([152, -8], [150, 20], smootherstep(seg(t - tHit, 0, 0.2)));
     s.armR = lerpArm([152, -8], [138, -30], smootherstep(seg(t - tHit, 0, 0.2)));
+    if (safeRecovery && t >= tHit + 0.2) {
+      const u = smootherstep(seg(t, tHit + 0.2, tHit + 0.45));
+      return { ...s, lean: dir * lerp(LIE_LEAN_DEG, 8, u), legs: u < 0.35 ? 'stand' : 'sit', mood: 'dizzy', headTilt: dir * lerp(4, 0, u) };
+    }
     return s;
   };
   const rootX = (rawT: number) => dir * travel * seg(rawT, 0, Ts);

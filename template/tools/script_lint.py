@@ -29,6 +29,13 @@ Python 3.10+, standard library only.
 """
 import argparse, json, os, re, sys
 from pathlib import Path
+from PIL import ImageFont
+
+try:
+    CAPTION_METRIC = ImageFont.truetype(str(Path(__file__).resolve().parents[1] / 'fonts' / 'Inter-Black.otf'), 88)
+    CAPTION_METRIC_ERROR = None
+except Exception as _font_error:
+    CAPTION_METRIC, CAPTION_METRIC_ERROR = None, str(_font_error)
 
 # --- shared per-voice rate table: words/sec AT SPEED 1.0 (D3 §4.2).
 # --- CANONICAL HOME (v7 P0 D3-contract, b2-15 S3): scripts/voice_rates.json —
@@ -137,7 +144,8 @@ CODES = [
     ('CAPS-TYPE',    'FAIL', '"caps" must be a pipe-joined string, never an array/number'),
     ('CAPS-CHUNK',   'FAIL/WARN', 'no chunk over 3 words (4-word proper-name chunk = WARN)'),
     ('CAPS-MISMATCH', 'FAIL', 'caps words must equal the line text words (digit <-> number-word allowed)'),
-    ('CAPS-ANCHOR',  'FAIL', 'every chunk\'s first word anchors under the engine rule (captions.ts sequential first-word search on the line\'s spoken stream) — the ONE anchoring truth, simulated by this lint; digit-led chunks FAIL when the spoken token is the number word (the CAPS-MISMATCH digit equivalence does not anchor)'),
+    ('CAPS-ANCHOR',  'FAIL', 'every chunk\'s first word anchors under the engine rule (literal or digit/number-word equivalent) on the spoken stream'),
+    ('CAPS-WIDTH',   'FAIL', 'each authored caption chunk measures <=850 px at 88 px Inter Black (Gate 0 exact font metric)'),
     ('CAPS-POP',     'FAIL/WARN', 'one-word chunks outside line 1 / final line: FAIL over 25%, WARN over 15%'),
     ('TONE-MUSIC',   'FAIL', 'music must match the declared tone (the silent wrong-tone kill-switch)'),
     ('TONE-VOICE',   'WARN', 'voice outside the tone table row for the declared/inferred tone'),
@@ -551,6 +559,17 @@ def run_lint(S, mode, tl_lines, tl_words, actual_dur, target_override, lenient_c
             ' — un-authored lines fall back to ~1-word auto-chunks (rubric C1)')
     for i, c in all_chunks:
         cw = c.split()
+        try:
+            if CAPTION_METRIC is None:
+                raise RuntimeError(CAPTION_METRIC_ERROR or 'font unavailable')
+            width = float(CAPTION_METRIC.getlength(c))
+            fit = min(1.0, 960.0 / width) if width else 1.0
+            if width > 850 or fit < 0.68:
+                add('CAPS-WIDTH', 'FAIL', i + 1,
+                    f'line {i + 1} chunk "{c}" is {width:.1f}px (fit {fit:.3f}); hard limits are 850px and fit 0.68 — split this chunk')
+        except Exception as e:
+            add('CAPS-WIDTH', 'FAIL', i + 1,
+                f'cannot measure caption width with shipped fonts/Inter-Black.otf and Pillow: {e}')
         if len(cw) > 3:
             cap_run = any(cw[k][0].isupper() and cw[k + 1][0].isupper()
                           for k in range(len(cw) - 1))
@@ -576,51 +595,28 @@ def run_lint(S, mode, tl_lines, tl_words, actual_dur, target_override, lenient_c
                     f'line {i + 1}: caps diverge from text at word {k + 1} '
                     f'(caps "{a}" vs text "{b}") — captions.ts anchors each chunk by '
                     'its first word and silently misanchors on divergence')
-    # ---- CAPS-ANCHOR (v7 P2, b2-15 S5): the ONE anchoring truth ----
-    # captions.ts buildCaptions anchors each authored chunk by its FIRST
-    # word: chunk 0 sits at word 0; chunk j>0 sits at the first word AFTER
-    # the previous chunk's anchor whose norm() equals the chunk's first
-    # word (norm: lowercase, keep only [a-z0-9']). A miss is SILENT in the
-    # engine — it falls back to one word after the previous anchor and the
-    # chunk displays a word late. This check simulates that search exactly,
-    # on the line's spoken stream = its text tokens (words.py writes
-    # words.json with the SCRIPT's spelling — "The words keep the SCRIPT's
-    # spelling with the times Whisper heard" — so the text stream IS the
-    # stream the engine searches, in script mode and full mode alike).
-    # The digit<->number-word equivalence CAPS-MISMATCH allows does NOT
-    # apply here: the engine has no such equivalence, so a chunk opening
-    # "48" cannot anchor to the spoken token "forty-eight". (A chunk
-    # opening on a digit DOES anchor when the line's own text writes the
-    # digit — the stream is the line's, not a blanket ban.) Every other
-    # statement of this rule (the captions.ts header, library/captions.md
-    # §1) is a summary pointing here; this simulation is the contract.
+    # ---- CAPS-ANCHOR: mirrors captions.ts literal + spoken-number matching ----
     chunks_by_line = {}
     for i, c in all_chunks:
         chunks_by_line.setdefault(i, []).append(c)
     for i, chunks in chunks_by_line.items():
-        ws = [norm(w) for w in texts[i].split()]
+        ws = spoken_stream(texts[i])
         if not ws:
             continue
-        frm = 0  # engine: chunk 0 is forced to word 0 — it cannot miss
+        frm = -1
         for j, c in enumerate(chunks):
-            if j == 0:
-                continue
             ctoks = c.split()
             if not ctoks:
                 continue
-            first = norm(ctoks[0])
-            hit = next((k for k in range(frm + 1, len(ws)) if ws[k] == first), None)
+            first = spoken_stream(ctoks[0])
+            start = 0 if j == 0 else frm + 1
+            hit = next((k for k in range(start, len(ws) - len(first) + 1)
+                        if ws[k:k + len(first)] == first), None)
             if hit is None:
                 add('CAPS-ANCHOR', 'FAIL', i + 1,
                     f'line {i + 1} chunk "{c}": first word "{ctoks[0]}" cannot anchor '
-                    f'— no spoken word after word {frm + 1} of the line normalises to '
-                    f'"{first}" under the engine rule (captions.ts searches the spoken '
-                    'stream exactly; the digit<->number-word equivalence is '
-                    'CAPS-MISMATCH-only). The engine would silently fall back to one '
-                    'word after the previous chunk, displaying this chunk a word late '
-                    '— re-chunk so the chunk opens on a spoken word (digits ride '
-                    'mid-chunk, or the chunk opens on the number word itself)')
-                frm = min(len(ws) - 1, frm + 1)  # the engine's fallback position
+                    f'— no spoken word at or after position {start + 1} matches its literal or number-word form')
+                frm = min(len(ws) - 1, start)
             else:
                 frm = hit
     if all_chunks:

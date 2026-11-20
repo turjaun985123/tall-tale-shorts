@@ -1,5 +1,5 @@
 {
- "_about": "CLAIMS REGISTRY — every approximation / stand-in / pending label the shipped docs and catalog metadata currently carry, plus the landed-claims whose regression would re-create the D5 class (docs claiming what the code does not do). Seeded by P2 Seat 5 (2026-11-16) from a full sweep of SKILL.md, STYLE.md, README.md, QUICKSTART.md, library/*.md, library/examples/*/*.md, library/index.json and the template/src honesty headers. Checked by scripts/docs_check.py: anchors must stay verbatim in their files, retire_check tripwires fire when the retiring evidence appears (or vanishes), and any label-vocabulary line in the standing doc set that no entry or reviewed exclusion covers FAILS the gate. An entry is removed only in the same commit that removes/rewrites its label in the docs. CHANGELOG.md is append-only release history and is NOT scanned for new labels; entries may anchor there for the record. Entries of class 'stale-claim' carry no live label: they record text already proven false against the code (tracked_stale) so its fix, when it lands, is forced to update this registry in the same commit.",
+ "_about": "CLAIMS REGISTRY — every approximation / stand-in / pending label the shipped docs and catalog metadata currently carry, plus the landed-claims whose regression would re-create the D5 class (docs claiming what the code does not do). Seeded by P2 Seat 5 (2026-11-16) from a full sweep of SKILL.md, STYLE.md, README.md, QUICKSTART.md, library/*.md, library/examples/*/*.md, library/index.json and the template/src honesty headers. Checked by scripts/docs_check.py: anchors must stay verbatim in their files, retire_check tripwires fire when the retiring evidence appears (or vanishes), and any label-vocabulary line in the standing doc set that no entry or reviewed exclusion covers FAILS the gate. An entry is removed only in the same commit that removes/rewrites its label in the docs. CHANGELOG.md is append-only release history and is NOT scanned for new labels; entries may anchor there for the record. The optional tracked_stale field records source text already proven false; remove that record in the same patch that fixes its source comment.",
  "entries": [
   {
    "anchors": [
@@ -23,14 +23,7 @@
    "retire": "kneelClip's descent solve becomes proportion-aware (kid-exact descent through the clip, not only in the held pose).",
    "retire_check": {
     "type": "manual"
-   },
-   "tracked_stale": [
-    {
-     "file": "template/src/core/moves.ts",
-     "note": "STALE code-comment in the moves.ts CHANNEL HONESTY header; contradicted by the KNEEL block in the same file ('landed the kneel LegPose this clip asked for'). Comment fix owned by the animation seats; recorded by P2 Seat 5.",
-     "quote": "kneelClip has no kneel LegPose either: it is a deep one-knee drop"
-    }
-   ]
+   }
   },
   {
    "anchors": [
@@ -99,10 +92,10 @@
    ],
    "census": {
     "items": 502,
-    "rendered": 114,
+    "rendered": 0,
     "exempt_nonvisual": 75,
     "exempt_with_reason": 60,
-    "pending": 253,
+    "pending": 367,
     "preview_sheets": "0/183"
    },
    "claim": "Visual-kind catalog items owe a preview file; unrendered ones are PENDING and listed by name in library_check.py's census. The numbers below are the registry snapshot; scripts/docs_check.py recounts via library_check.py on every run and FAILS if the recount disagrees, so this snapshot cannot silently rot the way the v6 CHANGELOG snapshot (291 pending) did.",
@@ -188,11 +181,11 @@
    "anchors": [
     {
      "file": "library/examples/ex06-finn-pip/README.md",
-     "quote": "The wing appendage painter HAS landed"
+     "quote": "The engine's wing painter accepts `wingA` for flight beats that need flapping"
     },
     {
      "file": "library/examples/ex06-finn-pip/CHECKS.md",
-     "quote": "The wing painter itself has landed"
+     "quote": "this short release holds Pip's wing folded; `wingA` remains available to animate the wing"
     },
     {
      "file": "QUICKSTART.md",
@@ -235,47 +228,7 @@
     "symbol": "earA",
     "type": "symbol-present"
    }
-  },
-  {
-   "anchors": [],
-   "claim": "template/src/core/interact.ts EXISTS and is a full grip/carry module (shared anchor functions, grip targets, carry reads). The physics.ts grip-contract header's premise ('Agent 19's interact.ts has not landed — when it does, its carry/grip shapes should satisfy this interface') is false as written; whether interact.ts satisfies or supersedes the CarryPath contract is a judgement its owner must record when the comment is fixed.",
-   "class": "stale-claim",
-   "id": "physics-grip-contract-interact-stale",
-   "index_items": [],
-   "label": "STALE: physics.ts grip-contract comment says interact.ts 'has not landed'",
-   "owner_phase": "animation/prop seats (code comment; recorded by P2 Seat 5, not edited — outside the docs set)",
-   "retire": "The physics.ts grip-contract header is rewritten to state interact.ts's actual relationship to the CarryPath contract.",
-   "retire_check": {
-    "type": "manual"
-   },
-   "tracked_stale": [
-    {
-     "file": "template/src/core/physics.ts",
-     "note": "STALE code comment (D5 class, in-code): interact.ts has landed (template/src/core/interact.ts). While present the gate reports TRACKED-STALE; when the comment is fixed the gate FAILS until this record is removed.",
-     "quote": "not landed — when it does, its carry/grip shapes should satisfy"
-    }
-   ]
-  },
-  {
-   "anchors": [],
-   "claim": "mechanics.ts's squashStretch NOTE says today's drawToon approximates the horizontal response inside its squash painter (1 - 0.3*squash) and that scaleX is the factor 'the rig seam consumes for exact work'. toon.ts's squash block states the opposite and the code beneath it agrees: drawToon uses mechanics' EXACT squashStretchFactors (scaleX * scaleY = 1) and calls 1 - 0.3*squash 'the pre-v6 approximation'. The mechanics.ts NOTE is the stale one.",
-   "class": "stale-claim",
-   "id": "mechanics-drawtoon-squash-note-stale",
-   "index_items": [],
-   "label": "STALE: mechanics.ts NOTE says drawToon approximates squash horizontal response 'today'",
-   "owner_phase": "animation/mechanics seats (code comment; recorded by P2 Seat 5, not edited — outside the docs set)",
-   "retire": "The mechanics.ts NOTE is rewritten to state that drawToon consumes squashStretchFactors exactly.",
-   "retire_check": {
-    "type": "manual"
-   },
-   "tracked_stale": [
-    {
-     "file": "template/src/core/mechanics.ts",
-     "note": "STALE code comment (D5 class, in-code): contradicted by template/src/core/toon.ts's squash block + code (squashStretchFactors consumed exactly). While present the gate reports TRACKED-STALE; when fixed the gate FAILS until this record is removed.",
-     "quote": "today's drawToon approximates the horizontal response inside its"
-    }
-   ]
   }
- ],
+  ],
  "version": 1
 }

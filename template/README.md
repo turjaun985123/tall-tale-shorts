@@ -40,8 +40,9 @@ The master encode is unchanged: x264 CRF 18 (draft: `--draft`,
 CRF 23). The browser comes from `CHROME` or capture's discovery
 list; the GPU route and its proof (the `capture: gl_renderer=…`
 capability line) are specified in `tools/CAPTURE-CHROME.md`.
-There is no bridge step: editing `src/shots.ts` + rebuilding is
-the whole staging update.
+There is no bridge step. Capture checks source, page, and bundle hashes
+before Chrome starts and automatically runs `bun run build` when needed.
+Use `--no-autobuild` or `AUTO_BUILD=0` to make stale sources fail closed.
 
 Shot boundaries cut directly by default. For adjacent beats in connected
 geography, an incoming shot may define `transitionIn` with a shared connector

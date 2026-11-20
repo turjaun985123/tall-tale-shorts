@@ -135,7 +135,7 @@ it over the DevTools protocol. Full contract:
 
 | mode | verdict behaviour |
 |---|---|
-| `check` | boots the page; renderer + capability lines (§0), shots, captions, CAST/CONTINUITY, 0.25 s-step audit; `CHECK OK` / `CHECK FAILED`, exits 0 / non-zero. Caption width/fit = WARN unless `CAP_CHECK=strict` (§5 step 8) |
+| `check` | boots the page; renderer + capability lines (§0), shots, captions, forward/reverse actor-state audit for opted-in shots, and a 0.25 s grid merged with shot, word, cue, and transition beats; `CHECK OK` / `CHECK FAILED`, exits 0 / non-zero. Caption width/fit = WARN unless `CAP_CHECK=strict` (§5 step 8) |
 | `cues` | evaluates `OP.cues()` in the page and **writes** `data/cues.json` (a real mode, not routing — §5 step 7) |
 | `frames` | full-size JPEGs (`t<time>.jpg`, q0.92) of the named times; no pre-render gate distinct from `check` itself |
 | `sheet` | tiles sampled page frames (JPEG q0.8, timestamp labels) + audit lines report-only; a lost sample prints `unknown` and exits non-zero. Review deliverable, **not a golden**: `docs/GOLDEN.md` owns "Golden" |
@@ -234,9 +234,10 @@ contract between the user and you. Full spec: `library/modes.md`.
 
 ## 4. Plan — script, discover, estimate, get the nod
 
-1. Scaffold: `bash SKILL/scripts/new_video.sh myshort`. **If you copy
-   an existing project instead, delete its `data/` and `build/` first**
-   — stale timings and bundles silently outvote your edits.
+1. Scaffold: `bash SKILL/scripts/new_video.sh myshort`. When adapting an
+   existing project, capture auto-rebuilds stale source bundles and refuses
+   capture when `script.json` no longer matches `data/lines.json`; rerun
+   `voice.py` and `words.py` after changing narration text.
 2. Write `script.json`: `title`, `voice`, `speed`, `music`, `tone`,
    `mode` (§3), `sources`, and `lines`: `[{ "who": "narrator", "text":
    "...", "caps": "authored | caption | chunks" }]`. Author `caps` on
@@ -244,9 +245,8 @@ contract between the user and you. Full spec: `library/modes.md`.
    (pause between lines; template 0.18, voice.py fallback 0.30 — always
    explicitly) and `"lead"` (silence before line 1; template 0.3, keep
    ≤ 0.5 — Gate 0 checks it). Beat-map on paper first: hook (line 1) →
-   escalate → turn → button/loop (`library/story.md`). **Template
-   honesty:** the shipped template example passes Gate 0 (0 FAIL; two
-   advisory WARNs) — the format reference as well as a passing script.
+   escalate → turn → button/loop (`library/story.md`). **Template Gate 0:
+   PASS** (0 FAIL, 3 advisory WARNs).
 3. **Discover before you write shots.** Search `library/index.json` by
    kind/category for every set, character, clip and prop the beat map
    needs, library-first: **reuse → parameterize → extend → create**.
@@ -258,8 +258,8 @@ contract between the user and you. Full spec: `library/modes.md`.
    SECONDS` is the inverse — words/lines that fit SECONDS. Target the
    requested length ±10%.
 5. Lint: from inside the project folder, `SKILL/scripts/py
-   tools/script_lint.py .` — gates hook, chunk shape, loop and tone
-   *before* you spend a render. Fix FAILs now.
+   tools/script_lint.py .` — gates story structure, caption anchors and
+   exact font width, loop and tone *before* TTS or render. Fix FAILs now.
 6. **"Build it?"** Show the user the script, the estimate, the shot
    plan (one line per shot: framing + camera move + the word it lands
    on). Wait for the nod. *(Autonomous mode — §2: report and proceed.)*
@@ -292,6 +292,11 @@ contract between the user and you. Full spec: `library/modes.md`.
      align its endpoint with the incoming shot. Direct cuts remain right for
      new places and time jumps. See `library/cameras.md` and review the route
      start, midpoint, and end frames.
+   - Prefer `active: { scene, show: [toon.group, ...] }` for declarative
+     visibility; it hides managed Toons and resets their pivots before either
+     the shot or its incoming transition. Register authored props with
+     `registerStageProps(scene, props)` when they need the same isolation.
+     `capture check` fails if visibility or pivot state changes with draw order in opted-in shots.
    - **Camera-distance rule:** at fov 36 a 10 m object read whole needs
      the camera **25–30 m** away (`distForHeight`; derivation in
      `library/cameras.md`). The framing linter (§6) warns on overflow
@@ -299,15 +304,13 @@ contract between the user and you. Full spec: `library/modes.md`.
    - Cast once, in `registerCast`, one look per character (channel
      rule: same face/proportions/signature items every scene; ageing =
      posture and clothing, never a new face). Presets: `core/looks.ts`.
-   - Build after every meaningful edit (`bun run build` or npm) — a
-     stale bundle is the #1 silent bug.
+   - Capture verifies `src/**/*.ts`, the project pages, and target
+     bundle before Chrome starts. Stale sources auto-build with Bun;
+     `--no-autobuild` / `AUTO_BUILD=0` fails closed.
 
-   **No bridge in this edition.** After `bun run build`, the built
-   page *is* the capturable artefact — capture reads the project
-   directly (§1). There is no film data, no transcription stage and
-   no re-bridge step: editing `shots.ts` + rebuilding is the whole
-   staging update, and a stale bundle silently outvotes your edits
-   exactly as the rule above says.
+   **No bridge.** Capture reads the built page directly (§1), without
+   transcription or re-bridging. It rebuilds stale TypeScript and refuses
+   a stale bundle.
 5. **Animate with the v6 layer.** Compose `mergePartials`
    (`LAYER_ORDER`: base → locomotion → action → acting → face).
    **This step's full text lives in `library/intelligence-layer.md`** —
@@ -351,9 +354,10 @@ contract between the user and you. Full spec: `library/modes.md`.
    events. Loop episodes: `"loop": true`, outro ≤ 0.3 s
    (seamless join, no terminal fade). The mix prints `loudness:
    PASS/FAIL` (non-zero exit on FAIL). Target −14 LUFS, peak ≤ −1.
-8. **Captions:** authored `caps` per line (§4). Floors: **width
-   ≤ 850 px and fit ≥ 0.68 are HARD** (WARN by default;
-   `CAP_CHECK=strict` makes them fail the check). The ≥ 0.33 s/word
+8. **Captions:** authored `caps` per line (§4). Gate 0 checks width
+   ≤ 850 px and fit ≥ 0.68 with the shipped Inter font before TTS. Chrome's
+   `measureText()` audit is the final pixel check (WARN by default;
+   `CAP_CHECK=strict` makes it fail the check). The ≥ 0.33 s/word
    floor is **advisory only** — **width wins** (ruling R5). Never fix
    a width/fit failure by shrinking below the floors; re-chunk the
    line.

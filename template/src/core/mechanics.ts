@@ -157,10 +157,8 @@ export function squashStretchFactors(
  *                 lifts it (− px), keeping the feet planted
  *   scaleX/scaleY/headOffsetY — the exact factors, for rig/secondary
  *                 consumers that scale horizontally themselves.
- * NOTE: today's drawToon approximates the horizontal response inside its
- * squash painter (1 − 0.3·squash); scaleX is the canonical factor the rig
- * seam (Agent 07) consumes for exact work — see the integration note in
- * findings6/p2-13.md. verticalScale 1 is the identity (all-zero channels).
+ * drawToon consumes these exact volume-preserving factors in its squash
+ * painter. verticalScale 1 is the identity (all-zero channels).
  * Usage: `const ss = squashStretch(0.84); p.set({ ...base, squash: ss.squash, bob: (base.bob ?? 0) + (ss.headOffsetY ?? 0) });`
  */
 export function squashStretch(verticalScale = 0.88, opts: SquashStretchOptions = {}): MechanicsPartial {

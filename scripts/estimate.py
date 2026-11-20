@@ -266,7 +266,9 @@ dur = lines[-1]['end'] + float(S.get('outro', 0.9))
 (P / 'data/words.json').write_text(json.dumps(words, indent=1))
 print(f'estimated timing: {len(lines)} lines, {len(words)} words, {dur:.2f} s → data/lines.json, data/words.json')
 print(f'word provenance: aligned 0, interpolated 0, clamped 0, fallback {len(words)} (estimate-grade spread — no voice take; M4 tags in data/words.json)')
-print(voice_grade(voice)[1])
+band, grade = voice_grade(voice)
+print(grade)
+print(f'Predicted: {dur:.1f} s (estimate band ±{band * 100:.0f}%: {dur * (1 - band):.1f}–{dur * (1 + band):.1f} s)')
 # Advisory lines only (v5, p1-D3 §4.2): estimate is a preview tool — no exit-code change, ever.
 target = a.target if a.target is not None else S.get('target')
 if target is not None:
