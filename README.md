@@ -1,6 +1,6 @@
 # Tall Tale Shorts: a standalone Chrome-rendered skill
 
-**Current version: 7.1 (Chrome edition)** — `renderer: chrome-gpu` (see `CHANGELOG.md`; the pre-v5 history is in the CHANGELOG section below).
+**Current version: 7.1** — `renderer: chrome-gpu` (see `CHANGELOG.md`).
 
 One style from the faceless-shorts family, packaged on its own: funny (or amazing) **true stories** told with flat 2D
 cartoon people acting in a sunny 3D world — script, local AI voice, chunked word-synced captions, procedural music
@@ -33,17 +33,14 @@ Paper Atlas). This standalone version adds two things the original stock skill d
 (downloaded by `scripts/setup.sh`). **Bun is recommended** (the build step for the TypeScript sources, and the
 faster capture runtime) but not required — Node runs captures on the built output. A GPU is not required but is strongly recommended for the 3D render.
 
-**Install:** put this folder at `~/workspace/custom-skills/tall-tale-shorts-chrome/` (Muse) or
-`~/.claude/skills/tall-tale-shorts-chrome/` (Claude Code), run `bash scripts/setup.sh` (prints "All set"), then
-`bash scripts/selftest.sh` (prints "SELFTEST PASSED"). Then ask: "Make a Tall Tale short about …".
-Install this skill in `~/.agents/skills/tall-tale-shorts/`, run
-`bash scripts/setup.sh` (prints "All set"), then `bash scripts/selftest.sh`
-(prints "SELFTEST PASSED"). All project captures run through headless
-Chrome.
+**Install:** place this folder at `~/.agents/skills/tall-tale-shorts/`
+(or your preferred skill path), run `bash scripts/setup.sh` (prints
+"All set"), then `bash scripts/selftest.sh` (prints "SELFTEST PASSED").
+All project captures run through headless Chrome.
 
 **Layout:** `SKILL.md` (what the agent follows) · `STYLE.md` (look rules + engine manual + field lessons) ·
-`library/` (the built-in skill library: machine catalog + area docs) · `CHANGELOG.md` (v5.0 and later) ·
-`style-sheet.png` (the look in one image) · `scripts/` (setup, selftest, new_video, voice, words, estimate, library_check, metadata_check) ·
+`library/` (the built-in skill library: machine catalog + area docs) · `CHANGELOG.md` ·
+`scripts/` (setup, selftest, new_video, voice, words, estimate, library_check, metadata_check) ·
 `template/` (a complete project that renders as-is).
 
 **Licenses:** the skill's own code is MIT (`LICENSE`); stories, drawings and sound are original and free to use
