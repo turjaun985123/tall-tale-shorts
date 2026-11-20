@@ -1,10 +1,8 @@
 # OPERATING MODES — the declared field and its gate deltas
 
-A mode is **a declared field plus a gate delta** — the same shape as
-`"loop": true`, the skill's one existing format flag. It is not an
-engine switch and there is no mode code: the operating agent reads the
-declaration and runs the pipeline accordingly. This file is the full
-spec; SKILL.md §3 carries the summary table.
+A mode is a declared `script.json` field plus a gate delta. `scripts/run.py`
+validates the mode and applies its pipeline defaults; this file is the full
+spec and SKILL.md §3 carries the summary table.
 
 ## Declaring a mode
 
@@ -16,11 +14,10 @@ spec; SKILL.md §3 carries the summary table.
 - Modes compose with **tone** (mode × tone: the mode says *how the work
   is run*, the tone says *what the film feels like*) and with
   `"loop": true` (a loop episode can run in any mode).
-- **Honesty note:** no tool reads `"mode"` today — `script_lint.py`
-  checks `tone`, not `mode`. The declaration is a contract between the
-  user and the operating agent, recorded in the project so the handoff
-  report can be audited against it. Do not describe a mode as enforced
-  by tooling.
+- `scripts/run.py` is the supported orchestrator. It rejects unknown modes,
+  applies mode defaults, blocks restricted master renders, and records
+  educational/experimental opt-in notes in `review/NOTES.md`. Direct tool
+  commands remain available for debugging and do not replace the orchestrator.
 
 ## The inviolable line (Rule 9)
 
@@ -129,3 +126,7 @@ used), and Gate 7's record carries the list. Gates run as in standard
 mode — experimental describes the *material*, never a weaker bar. An
 experimental episode is not a client deliverable unless the user
 explicitly asks for it as one.
+
+## Unified runner
+
+Use `scripts/py scripts/run.py {plan|audio|check|review|master} PROJECT`. Add `--json` for a single structured diagnostic object. `init SLUG` delegates to `scripts/new_video.sh`.

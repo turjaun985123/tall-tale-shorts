@@ -9,6 +9,15 @@ skill's folder. Format: 1080×1920 · 30 fps · ~30–60 s · narration drives
 everything. Identity: 2D stickman characters in 3D environments —
 `CHARTER.md` is law.
 
+| Stage | Command |
+|---|---|
+| Plan | `scripts/py scripts/run.py plan PROJECT` |
+| Audio | `scripts/py scripts/run.py audio PROJECT` |
+| Check | `scripts/py scripts/run.py check PROJECT --json` |
+| Review | `scripts/py scripts/run.py review PROJECT --guides` |
+| Master | `scripts/py scripts/run.py master PROJECT` |
+
+
 ## 1. Read, in this order (do not skip ahead)
 
 **Visual references:** Git clones omit `library/previews/`. If you received the separate

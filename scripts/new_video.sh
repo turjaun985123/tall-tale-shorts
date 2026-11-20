@@ -19,6 +19,8 @@ SRC="$SKILL/template"
 DST="$PARENT/$NAME"
 [ -e "$DST" ] && { echo "$DST already exists: pick another name" >&2; exit 2; }
 mkdir -p "$PARENT"; cp -R "$SRC" "$DST"; mkdir -p "$DST/renders" "$DST/review"
+# Keep the opt-in storyboard compiler self-contained in the generated project.
+cp "$SKILL/library/schemas/storyboard.schema.json" "$DST/tools/storyboard.schema.json"
 
 # Chrome tooling assertion: a template without the full Chrome capture
 # set is broken — fail here, at scaffold time, not at first capture.

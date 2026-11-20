@@ -5880,11 +5880,15 @@ function draw(t) {
             xs.push(clampPx((v.x + 1) / 2 * 1080));
             ys.push(clampPx((1 - v.y) / 2 * 1920));
           }
+          const cameraPosition = cam.getWorldPosition(new THREE7.Vector3);
+          const subjectPosition = t.group.getWorldPosition(new THREE7.Vector3);
           box = {
             x0: Math.round(Math.min(...xs)),
             y0: Math.round(Math.min(...ys)),
             x1: Math.round(Math.max(...xs)),
-            y1: Math.round(Math.max(...ys))
+            y1: Math.round(Math.max(...ys)),
+            cameraFov: "fov" in cam && Number.isFinite(cam.fov) ? cam.fov : undefined,
+            distance: cameraPosition.distanceTo(subjectPosition)
           };
           if (behind)
             box.behind = true;

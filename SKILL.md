@@ -47,6 +47,7 @@ lives in the library; follow the pointers:
 | results back (views → what to fix) | `library/analytics.md` |
 | pre-publish gates | `library/qa-gates.md` |
 | format / caption / frame rules in depth | `STYLE.md` (the craft spec) |
+| current v7.1 APIs and gates at a glance | `library/CHEATSHEET.md` |
 | whether an item exists at all | `library/index.json` · `scripts/library_check.py` validates it |
 
 ---
@@ -57,17 +58,15 @@ lives in the library; follow the pointers:
 bash SKILL/scripts/setup.sh        # once: venv, node deps, fonts, Chrome check
 ```
 
-`SKILL` = this skill's folder. It prints `All set` when ready — trust
-that line only when it prints (setup fails loudly otherwise). Skill
-tools run through `scripts/py` (venv python), never system python.
+`SKILL` = this skill's folder. It prints `All set` when ready. Run skill tools through `scripts/py`
+(venv Python).
 
 **Bun.** Bun builds TypeScript and auto-rebuilds stale sources; without it,
 capture requires a fresh prebuilt bundle. `selftest.sh` supports the unedited template.
 
 **Chrome renderer.** Every capture goes through
 `tools/capture.mjs`, which drives **headless Chrome** (three.js /
-WebGL) — no npm packages, Node 22+ builtins only. Three
-prerequisites, checked up front by `setup.sh`:
+WebGL) — no npm packages, Node 22+ builtins only. Prerequisites, checked up front by `setup.sh`:
 
 1. **A Chrome / Chromium / Brave binary** — discovered, never
    downloaded (`CHROME=/path` overrides; full 9-step order:

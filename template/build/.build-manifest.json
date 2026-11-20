@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fingerprint": "103b286d4551187e3ca410e4ef402054425f456b16677f86ae8d8644c87457d3",
+  "fingerprint": "cb15e85fc63256ad8a80146775449682d84574adcaaf21ceef52ea5d532ef299",
   "inputs": {
     "castsheet.html": "319bc03e238f1095e46f9d2c730400d733b61bbb2ee1d18b7d1c6d9fcd256988",
     "index.html": "3d2853c848cd687d3e82521ea98baf0655be9a634e5387cdd94b4eb7cecb39aa",
@@ -48,13 +48,13 @@
     "src/core/transitions.ts": "bbd7d0eb72fdab023a51b71ed9295aa3e07e8110eeacbf950e1a90d22e0d3ad4",
     "src/core/world.ts": "c09661f941f99a6b921223596ab0d1729f197457b619bac3fc297ce37c2232d3",
     "src/core/world2.ts": "d17611715edd72bf0ec0eaa93a195d02ecc773b4409981194e77e02beaaa3dad",
-    "src/main.ts": "8f13a1b3a25dd96d0f24ad2502945dfd7934507e809c990a154181ebcbbc44b1",
+    "src/main.ts": "cae7501721d78dfb05c3aa29fc01df7db7ccdcc598965a2e2268084aaa788ede",
     "src/sheet.ts": "1eeb106110dd674b8ba7005a6378600a157d07a1307b6bae0e5466329dd573ce",
     "src/shots.ts": "16fc4cfd0735bbae6ba552777859861200020804beccea577aae5f9a7aa82c11",
     "tsconfig.json": "5c55d5cfbe5c3f6abe089ce3039d5a0acbbe69e5b85eaa32f49a496494ffc3d1"
   },
   "outputs": {
-    "main": "16a3f94597756f87eaea91967728316c16905f8fb9837e0aba4edb61da48713a",
+    "main": "dbf69f8f24bd07c2a7ce768a5321741854b24dc61f168727c7f6cabff1bae405",
     "sheet": "b405f82f6a58f63867d838672e2de98c0bcf693c46e6b256e739adc0b4d7f630",
     "castsheet": "5655072694dbae019fd397c1fc865a757e8c6ba5602ec3deb238ce0adb4e7fd1"
   }

@@ -13,7 +13,7 @@ import { stage } from './core/shots';
 import { CAST, lookSignature } from './core/cast';
 import { sampleCameraPath, validateCameraPath, type CameraPathKey } from './core/transitions';
 
-export interface CutoutBox { x0: number; y0: number; x1: number; y1: number; behind?: boolean }
+export interface CutoutBox { x0: number; y0: number; x1: number; y1: number; behind?: boolean; cameraFov?: number; distance?: number }
 export interface CaptureOP {
   ready: boolean; _shots?: Shot[]; _cam?: THREE.Camera; _scene?: THREE.Scene; script?: unknown;
   duration?: () => number; draw?: (t: number) => void; frame?: (t: number, q?: number) => string;
@@ -190,9 +190,13 @@ function draw(t: number) {
           xs.push(clampPx((v.x + 1) / 2 * 1080));
           ys.push(clampPx((1 - v.y) / 2 * 1920));
         }
+        const cameraPosition = cam.getWorldPosition(new THREE.Vector3());
+        const subjectPosition = t.group.getWorldPosition(new THREE.Vector3());
         box = {
           x0: Math.round(Math.min(...xs)), y0: Math.round(Math.min(...ys)),
           x1: Math.round(Math.max(...xs)), y1: Math.round(Math.max(...ys)),
+          cameraFov: 'fov' in cam && Number.isFinite((cam as THREE.PerspectiveCamera).fov) ? (cam as THREE.PerspectiveCamera).fov : undefined,
+          distance: cameraPosition.distanceTo(subjectPosition),
         };
         if (behind) box.behind = true;
       }

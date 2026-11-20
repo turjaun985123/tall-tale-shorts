@@ -116,16 +116,15 @@ fi
 
 # =====================================================================
 # Leg 2 — library gate. Any skill-tree change must keep the catalog
-# in sync: LIBRARY OK (502 items) at the shared v6/v7 baseline. A
-# deliberate count change must be recorded in BOTH editions'
-# selftests together.
+# in sync: LIBRARY OK (505 items) at the v7.1 P1 baseline. When this
+# catalog changes, update the expected count in this selftest as well.
 # =====================================================================
 LIB_OUT="$("$PY" "$SKILL/scripts/library_check.py" 2>&1)"; LIB_RC=$?
 printf '%s\n' "$LIB_OUT" >> "$LOG"
-if [ $LIB_RC -eq 0 ] && printf '%s\n' "$LIB_OUT" | grep -q "LIBRARY OK (502 items)"; then
-  pass "leg 2: LIBRARY OK (502 items)"
+if [ $LIB_RC -eq 0 ] && printf '%s\n' "$LIB_OUT" | grep -q "LIBRARY OK (505 items)"; then
+  pass "leg 2: LIBRARY OK (505 items)"
 elif [ $LIB_RC -eq 0 ] && printf '%s\n' "$LIB_OUT" | grep -q "LIBRARY OK"; then
-  fail_leg "leg 2: library item count changed ($(printf '%s\n' "$LIB_OUT" | grep 'LIBRARY OK')) — expected 502 at the shared baseline; remedy: if deliberate, record the new count in both editions' selftests together"
+  fail_leg "leg 2: library item count changed ($(printf '%s\n' "$LIB_OUT" | grep 'LIBRARY OK')) — expected 505 at the v7.1 P1 baseline; update this expectation when the catalog changes"
 else
   fail_leg "leg 2: library_check.py failed (exit $LIB_RC; see $LOG) — remedy: fix the catalog drift it names"
 fi

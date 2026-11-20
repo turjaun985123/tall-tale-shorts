@@ -24389,6 +24389,88 @@
    "transitions": [
     "cut"
    ]
-  }
+  },
+  {
+   "id": "run",
+   "kind": "tool",
+   "name": "Pipeline Runner",
+   "snippet": "scripts/py scripts/run.py check PROJECT --json",
+   "captionSafe": "Coordinates local pipeline stages and reports structured diagnostics without changing rendering quality or gate thresholds.",
+   "preview": "library/previews/tool-run.jpg",
+   "optIn": false,
+   "since": "7.1",
+   "category": "tool",
+   "file": "scripts/run.py",
+   "call": "scripts/run.py <stage> <project>",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": null,
+     "loop": false
+   },
+   "params": [
+     {
+       "name": "stage",
+       "type": "enum",
+       "default": "check",
+       "desc": "init, plan, audio, check, review, or master"
+     }
+   ]
+ },
+ {
+   "id": "storyboard_compile",
+   "kind": "tool",
+   "name": "Storyboard Compiler",
+   "snippet": "scripts/py template/tools/storyboard_compile.py PROJECT",
+   "captionSafe": "Validates storyboard.json and emits editable shots.ts without overwriting manual edits unless --force is explicit.",
+   "preview": "library/previews/tool-storyboard_compile.jpg",
+   "optIn": true,
+   "since": "7.1",
+   "category": "tool",
+   "file": "template/tools/storyboard_compile.py",
+   "call": "storyboard_compile.py <project>",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": null,
+     "loop": false
+   },
+   "params": [
+     {
+       "name": "project",
+       "type": "string",
+       "default": "."
+     },
+     {
+       "name": "--force",
+       "type": "boolean",
+       "default": false,
+       "desc": "Allow replacing hand-edited shots.ts"
+     }
+   ]
+ },
+ {
+   "id": "starter_sheets",
+   "kind": "tool",
+   "name": "Starter Reference Sheets",
+   "snippet": "scripts/py scripts/starter_sheets.py PROJECT",
+   "captionSafe": "Creates local review contact sheets from castsheet output; sheets are gitignored.",
+   "preview": "library/previews/tool-starter_sheets.jpg",
+   "optIn": true,
+   "since": "7.1",
+   "category": "tool",
+   "file": "scripts/starter_sheets.py",
+   "call": "starter_sheets.py <project>",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": null,
+     "loop": false
+   },
+   "params": [
+     {
+       "name": "project",
+       "type": "string",
+       "default": "."
+     }
+   ]
+ }
  ]
 }

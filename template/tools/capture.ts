@@ -72,6 +72,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureFreshBuild, verifyAudioFresh } from './build_guard.mjs';
+import { framingHint } from './framing_math.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FPS = +(process.env.FPS || 30);
@@ -203,11 +204,11 @@ const RAW_FRAME = (t: number): string => `(async () => { OP.draw(${t}); const cv
 // id+pose+sides (first-seen counts kept), and edge-touch entries keyed by
 // (shotId, id, side) with the first sampled t and a sampled-frame count.
 interface ShotInfo { id: string; at: number; end: number; note: string }
-interface Cutout { id: string; desc: string; pose?: string; overflow?: Record<string, number>; box?: { x0: number; y0: number; x1: number; y1: number; behind?: boolean } | null; sig?: string }
+interface Cutout { id: string; desc: string; pose?: string; overflow?: Record<string, number>; box?: { x0: number; y0: number; x1: number; y1: number; behind?: boolean; cameraFov?: number; distance?: number } | null; sig?: string }
 interface OverflowEntry { id: string; desc: string; pose?: string; sides: string[] }
 interface EdgeEntry { shot: string; id: string; side: string; first: number; n: number }
 interface ViolationEntry { id: string; shotId: string; fields: string[] }
-interface CompEntry { kind: string; shot: string; id: string; first: number; n: number; detail?: string }
+interface CompEntry { kind: string; shot: string; id: string; first: number; n: number; detail?: string; hint?: string }
 interface CompShotAgg { samples: number; focalSamples: number; centreSamples: number }
 interface CaptionInfo { s: number; e: number; text: string; line: number; auto: boolean; rawW: number; fit: number; renderedW: number }
 interface Audit { shots: ShotInfo[]; overflow: Map<string, OverflowEntry>; edge: Map<string, EdgeEntry>; sigs: Map<string, string>; violations: ViolationEntry[]; violationKeys: Set<string>; comp: Map<string, CompEntry>; compShots: Map<string, CompShotAgg> }
@@ -268,16 +269,17 @@ function auditSample(audit: Audit, t: number, cuts: unknown): void {
       // CHECK verdict expression never sees these findings.
       if (!b.behind) {
         const fig = figBox(b), face = faceBox(fig);
-        const rec = (kind: string, detail?: string): void => { const key = `${shotId}\0${c.id}\0${kind}`; const prev = audit.comp.get(key); if (prev) prev.n++; else audit.comp.set(key, { kind, shot: shotId, id: c.id, first: t, n: 1, detail }); };
+        const rec = (kind: string, detail?: string, hint?: string): void => { const key = `${shotId}\0${c.id}\0${kind}`; const prev = audit.comp.get(key); if (prev) prev.n++; else audit.comp.set(key, { kind, shot: shotId, id: c.id, first: t, n: 1, detail, hint }); };
         const faceArea = Math.max(0, face.x1 - face.x0) * Math.max(0, face.y1 - face.y0);
         const zoneX = Math.max(0, Math.min(face.x1, 1080) - Math.max(face.x0, 0)), zoneY = Math.max(0, Math.min(face.y1, 1550) - Math.max(face.y0, 1340));
-        if (faceArea > 0 && zoneX * zoneY > 0.05 * faceArea) rec('zone');
+        const fov = Number(b.cameraFov) || 36, distance = Number(b.distance) || 0;
+        if (faceArea > 0 && zoneX * zoneY > 0.05 * faceArea) rec('zone', undefined, framingHint({ kind: 'zone', fov, distance }));
         const fcx = (face.x0 + face.x1) / 2, fcy = (face.y0 + face.y1) / 2;
         if (fcx > 920) rec('rail');
         if (fcy > 1620) rec('bottom');
         const figW = fig.x1 - fig.x0, figH = fig.y1 - fig.y0;
-        if (figW > 1080 || figH > 1920) rec('exceeds', `${Math.round(figW)}×${Math.round(figH)} px vs the 1080×1920 frame`);
-        else if (figH > 0 && figH < 288) rec('small', `${Math.round((figH / 1920) * 100)}% of frame height`);
+        if (figW > 1080 || figH > 1920) rec('exceeds', `${Math.round(figW)}×${Math.round(figH)} px vs 1080×1920; fov ${fov.toFixed(0)}°, dist ${distance.toFixed(1)} m`, framingHint({ kind: 'exceeds', heightFraction: figH / 1920, widthFraction: figW / 1080, fov, distance }));
+        else if (figH > 0 && figH < 288) rec('small', `${Math.round((figH / 1920) * 100)}% of frame height; fov ${fov.toFixed(0)}°, dist ${distance.toFixed(1)} m`, framingHint({ kind: 'small', heightFraction: figH / 1920, widthFraction: figW / 1080, fov, distance }));
         if (!focalFig || figH > focalFig.h) focalFig = { h: figH, cx: (fig.x0 + fig.x1) / 2, cy: (fig.y0 + fig.y1) / 2 };
       }
     }
@@ -319,9 +321,9 @@ function faceBox(f: FigBox): FigBox { const w = f.x1 - f.x0, h = f.y1 - f.y0;
 function printComposition(audit: Audit): void {
   let zone = 0, safe = 0, thirds = 0, framing = 0;
   for (const e of audit.comp.values()) {
-    if (e.kind === 'zone') { zone++; console.log(`CAPTION ZONE (warning): ${e.shot} ${e.id} face in caption zone (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames)`); }
+    if (e.kind === 'zone') { zone++; console.log(`CAPTION ZONE (warning): ${e.shot} ${e.id} face in caption zone (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames) → hint: ${e.hint}`); }
     else if (e.kind === 'rail' || e.kind === 'bottom') { safe++; console.log(`SAFE AREA (warning): ${e.shot} ${e.id} face centre ${e.kind === 'rail' ? 'under right rail' : 'in bottom UI band'} (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames)`); }
-    else if (e.kind === 'exceeds' || e.kind === 'small') { framing++; console.log(`FRAMING (warning): ${e.shot} ${e.id} subject ${e.kind === 'exceeds' ? 'exceeds the frame' : 'under 15% of frame height'} (${e.detail}) (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames)`); }
+    else if (e.kind === 'exceeds' || e.kind === 'small') { framing++; console.log(`FRAMING (warning): ${e.shot} ${e.id} subject ${e.kind === 'exceeds' ? 'exceeds the frame' : 'under 15% of frame height'} (${e.detail}) (first at t=${e.first.toFixed(2)}s, ${e.n} sampled frames) → hint: ${e.hint}`); }
   }
   for (const [shot, a] of audit.compShots) {
     if (a.focalSamples >= 4 && a.focalSamples >= 0.8 * a.samples && a.centreSamples >= 0.9 * a.focalSamples) { thirds++; console.log(`COMPOSITION (advisory): ${shot} subject dead-centre for the whole shot — check the --guides sheet`); }

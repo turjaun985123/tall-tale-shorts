@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Tall Tale Shorts storyboard v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cast", "sets", "shots"],
+  "properties": {
+    "cast": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/cast"}},
+    "sets": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/set"}},
+    "shots": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/shot"}}
+  },
+  "definitions": {
+    "vec3": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "cast": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "preset"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
+        "preset": {"type": "string", "enum": ["adult", "kid", "tall", "elder", "stocky"]},
+        "look": {"type": "object"}
+      }
+    },
+    "set": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
+        "type": {"type": "string", "enum": ["meadow", "mainStreet", "interior"]},
+        "atmosphere": {"type": "string", "enum": ["dawn", "noon", "golden", "dusk", "night", "storm", "fog", "snow", "underwater", "dust"]},
+        "options": {"type": "object"},
+        "props": {"type": "array", "items": {"$ref": "#/definitions/prop"}}
+      }
+    },
+    "prop": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "factory", "position"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
+        "factory": {"type": "string", "enum": ["parcel", "platformScale", "chickCrate", "mailSack", "house", "train", "aircraft", "parachute", "windsock", "barn", "tent", "sandbags", "watchtower", "boat", "balloon", "lander", "table", "chair", "shelf", "lantern3D", "bucket", "toolbox"]},
+        "args": {"type": "array"}, "position": {"$ref": "#/definitions/vec3"},
+        "rotationY": {"type": "number"}
+      }
+    },
+    "actor": {
+      "type": "object", "additionalProperties": false,
+      "required": ["cast", "position"],
+      "properties": {
+        "cast": {"type": "string"}, "position": {"$ref": "#/definitions/vec3"},
+        "groundY": {"type": "number"},
+        "mood": {"type": "string", "enum": ["neutral", "smug", "happy", "laugh", "shock", "worried", "angry", "sad", "sly", "proud", "tired", "dizzy", "determined", "embarrassed", "awe", "suspicious", "relieved", "puzzled", "deadpan"]},
+        "pose": {"type": "string", "enum": ["point", "wave", "shrug", "think", "celebrate", "mourn", "explain", "listen", "react", "facepalm", "sneak", "exhausted", "dazed", "boast", "salute", "read", "elderStoop"]},
+        "legs": {"type": "string", "enum": ["stand", "walk", "run", "sit", "jump"]},
+        "phase": {"type": "number"}, "lean": {"type": "number"}
+      }
+    },
+    "camera": {
+      "type": "object", "additionalProperties": false,
+      "required": ["helper", "from", "to", "look"],
+      "properties": {
+        "helper": {"type": "string", "enum": ["hook-smash-in", "slow-push", "whip-pan", "dolly-reveal", "punch-in", "over-shoulder", "dutch", "orbit", "crane-down", "crane-up", "reaction-cut-in", "wide-gag"]},
+        "from": {"$ref": "#/definitions/vec3"}, "to": {"$ref": "#/definitions/vec3"},
+        "look": {"$ref": "#/definitions/vec3"}, "lookTo": {"$ref": "#/definitions/vec3"},
+        "fov": {"type": "number", "minimum": 24, "maximum": 65}
+      }
+    },
+    "transition": {
+      "type": "object", "additionalProperties": false,
+      "required": ["connectorSet", "duration", "path"],
+      "properties": {
+        "connectorSet": {"type": "string"}, "duration": {"type": "number", "exclusiveMinimum": 0},
+        "path": {"type": "array", "minItems": 2, "items": {"type": "object", "additionalProperties": false, "required": ["at", "pos", "look"], "properties": {"at": {"type": "number", "minimum": 0, "maximum": 1}, "pos": {"$ref": "#/definitions/vec3"}, "look": {"$ref": "#/definitions/vec3"}, "fov": {"type": "number", "minimum": 24, "maximum": 65}}}}
+      }
+    },
+    "cue": {
+      "type": "object", "additionalProperties": false,
+      "required": ["line", "word", "type"],
+      "properties": {
+        "line": {"type": "integer", "minimum": 0}, "word": {"type": "string"},
+        "type": {"type": "string", "enum": ["ding", "chirp", "chug", "stamp", "inhale", "heartbeat", "whoosh", "slide", "pop", "plop", "gulp", "boing", "bubbles", "sizzle", "sparkle", "thud", "slam", "sting", "tock", "zip", "alarm"]},
+        "gain": {"type": "number", "minimum": 0, "maximum": 2}, "dur": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "shot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "at", "note", "set", "show", "camera", "actors"],
+      "properties": {
+        "id": {"type": "string"}, "at": {"type": "object", "additionalProperties": false, "required": ["line"], "properties": {"line": {"type": "integer", "minimum": 0}, "word": {"type": "string"}}},
+        "note": {"type": "string"}, "set": {"type": "string"}, "show": {"type": "array", "items": {"type": "string"}},
+        "camera": {"$ref": "#/definitions/camera"}, "actors": {"type": "array", "items": {"$ref": "#/definitions/actor"}},
+        "transitionIn": {"$ref": "#/definitions/transition"}, "cues": {"type": "array", "items": {"$ref": "#/definitions/cue"}}
+      }
+    }
+  }
+}

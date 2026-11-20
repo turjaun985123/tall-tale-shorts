@@ -91,9 +91,9 @@
     }
    ],
    "census": {
-    "items": 502,
+    "items": 505,
     "rendered": 0,
-    "exempt_nonvisual": 75,
+    "exempt_nonvisual": 78,
     "exempt_with_reason": 60,
     "pending": 367,
     "preview_sheets": "0/183"
@@ -229,6 +229,6 @@
     "type": "symbol-present"
    }
   }
-  ],
+ ],
  "version": 1
 }
