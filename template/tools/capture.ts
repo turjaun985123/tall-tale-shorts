@@ -8,7 +8,7 @@
 //   capture sheet review/all.jpg [step=0.5] [cols=9] [--guides]   contact sheet, a frame every `step` s, time-stamped; --guides overlays a grid + caption zone
 //   capture frames review/full "1.2,8.4"  full-size JPEGs of those times
 //   capture castsheet <outdir> [kind]     library previews: one staged frame per pose/mood/look/held prop as <kind>-<id>.jpg, plus a labelled castsheet.jpg contact sheet ([kind] renders one kind only)
-//   capture video renders/out.mp4 [start end] [--draft]   the film (30 fps) with data/mix.wav if it exists
+//   capture video renders/out.mp4 [start end] [--draft] [--video-only]   the film or a silent video segment
 //   capture preview                       serve the project and print a URL to watch it in a browser
 // CHROME=/path/to/chrome overrides the browser. Without it, discovery tries (in order) the
 // system Chrome/Chromium/Edge installs, then the faceless-shorts bundled Chrome
@@ -476,8 +476,11 @@ else {
       // exactly the frame just drawn.
       const audit = makeAudit(shotList);
       const auditTimes: number[] = await P.ev('OP.auditTimes ? OP.auditTimes() : Array.from({length: Math.ceil(OP.duration() / 0.25)}, (_, i) => i * 0.25)');
-      console.log(`CHECK SAMPLES: ${auditTimes.length} (0.25 s grid plus shot/word/cue/transition beats)`);
-      let bad = 0; for (const t of auditTimes) { try { const cuts = await P.ev(`(async () => { OP.draw(${t}); return OP.cutouts(); })()`); auditSample(audit, t, cuts); } catch (e) { bad++; console.log(`ERROR at ${t.toFixed(2)}: ${(e as Error).message.split('\n')[0]}`); } }
+      const shardCount = Number(process.env.CAPTURE_CHECK_SHARDS || 1), shardIndex = Number(process.env.CAPTURE_CHECK_SHARD_INDEX || 0);
+      if (!Number.isInteger(shardCount) || shardCount < 1 || !Number.isInteger(shardIndex) || shardIndex < 0 || shardIndex >= shardCount) throw new Error('CAPTURE_CHECK_SHARDS/INDEX must be integers with 0 <= INDEX < SHARDS');
+      const selectedTimes = auditTimes.filter((_, i) => i % shardCount === shardIndex);
+      console.log(`CHECK SHARD: ${shardIndex + 1}/${shardCount} · ${selectedTimes.length}/${auditTimes.length} samples (0.25 s grid plus shot/word/cue/transition beats)`);
+      let bad = 0; for (const t of selectedTimes) { try { const cuts = await P.ev(`(async () => { OP.draw(${t}); return OP.cutouts(); })()`); auditSample(audit, t, cuts); } catch (e) { bad++; console.log(`ERROR at ${t.toFixed(2)}: ${(e as Error).message.split('\n')[0]}`); } }
       try { const castNames = await P.ev('OP.cast ? OP.cast() : null'); if (Array.isArray(castNames)) console.log(`CAST: ${castNames.join(', ')}`); } catch {}
       printAudit(audit);
       printContinuity(audit);
@@ -541,6 +544,7 @@ else {
       const part = `${out}.part.mp4`;
       const mix = path.join(ROOT, 'data/mix.wav'), hasMix = fs.existsSync(mix), a0 = rest[1] ? +rest[1] : 0, a1 = rest[2] ? Math.min(+rest[2], dur) : dur, n = Math.round((a1 - a0) * FPS);
       const draft = flags.has('--draft');
+      const videoOnly = flags.has('--video-only');
       // I4 (experimental, r07): FRAME_TRANSPORT=raw swaps only the input declaration + frame source;
       // the x264/output argument sets below are identical on both transports.
       const useRaw = process.env.FRAME_TRANSPORT === 'raw';
@@ -552,11 +556,13 @@ else {
       // The -x264-params colour triple backs up the generic -color_* options: verified on ffmpeg
       // 8.1.2, the generic options alone tag matrix+range but leave primaries/transfer "unknown"
       // with libx264, while the x264-params triple lands all three in the VUI (tags only, no pixels).
-      const encArgs = draft ? ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000']
+      const encArgs = videoOnly
+        ? ['-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-threads', '4', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709']
+        : draft ? ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000']
         : ['-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-threads', '4', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709', '-c:a', 'aac', '-b:a', '256k', '-ar', '48000'];
       const ff = spawn('ffmpeg', ['-v', 'error', '-y', ...inArgs,
-        ...(hasMix ? ['-ss', String(a0), '-t', String(a1 - a0), '-i', mix] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']), '-map', '0:v', '-map', '1:a',
-        ...encArgs, '-shortest', '-movflags', '+faststart', part], { stdio: ['pipe', 'inherit', 'inherit'] });
+        ...(!videoOnly ? (hasMix ? ['-ss', String(a0), '-t', String(a1 - a0), '-i', mix] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']) : []), '-map', '0:v', ...(!videoOnly ? ['-map', '1:a'] : []),
+        ...encArgs, ...(!videoOnly ? ['-shortest'] : []), '-movflags', '+faststart', part], { stdio: ['pipe', 'inherit', 'inherit'] });
       // I4: ffmpeg failures were previously invisible — the close code was discarded and success was
       // printed unconditionally. Capture spawn/stdin errors and fail loudly on a non-zero exit.
       let ffErr: Error | null = null; ff.on('error', (e: Error) => { ffErr = ffErr || e; }); ff.stdin!.on('error', (e: Error) => { ffErr = ffErr || e; });
@@ -580,7 +586,7 @@ else {
         if (ffErr) throw new Error('ffmpeg: ' + (ffErr as Error).message);
         if (ffCode !== 0) throw new Error(`ffmpeg failed with exit code ${ffCode} — ${out} is missing or incomplete, do NOT use it`);
         fs.renameSync(part, out);
-        console.log(`\r${out} (${n} frames, ${hasMix ? 'with data/mix.wav' : 'SILENT: no data/mix.wav'}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+        console.log(`\r${out} (${n} frames, ${videoOnly ? 'video-only chunk' : hasMix ? 'with data/mix.wav' : 'SILENT: no data/mix.wav'}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
       } catch (e) { try { fs.rmSync(part, { force: true }); } catch {} throw e; }
     } else console.log('modes: check · cues · sheet · frames · video · preview · castsheet');
     }

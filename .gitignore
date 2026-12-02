@@ -1,4 +1,5 @@
 node_modules/
+.ci/
 __pycache__/
 *.py[cod]
 .venv/

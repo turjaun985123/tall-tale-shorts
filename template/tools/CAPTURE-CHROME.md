@@ -70,12 +70,12 @@ bun run tools/capture.ts check   # the Bun port — same CLI, same env
 
 | Mode | Command | Outputs | Exit |
 |---|---|---|---|
-| `check` | `node tools/capture.mjs check` | The full QA report (below), ending `CHECK OK` / `CHECK FAILED` | 0 OK; 1 on any failure |
+| `check` | `node tools/capture.mjs check` | The full QA report (below), ending `CHECK OK` / `CHECK FAILED`; `CAPTURE_CHECK_SHARDS=N CAPTURE_CHECK_SHARD_INDEX=I` audits one interleaved N-th of samples | 0 OK; 1 on any failure |
 | `cues` | `node tools/capture.mjs cues` | `data/cues.json` (`{duration, cues}` from `OP.cues()`) — the input `tools/mix.py` consumes | 0 |
 | `sheet [out] [step] [cols] [--guides]` | `node tools/capture.mjs sheet review/all.jpg 0.5 9` | Tiled contact-sheet JPEG + the cutouts audit at the sheet's own sample times | 0; 1 if any audit sample was lost |
 | `frames [dir] "<t,…>"` | `node tools/capture.mjs frames review/full "1.2,8.4"` | One full-size JPEG per time (`t<time>.jpg`, q0.92) | 0 |
 | `castsheet [outdir] [kind]` | `node tools/capture.mjs castsheet review/cast` | `<kind>-<id>.jpg` per item (the `library/index.json` preview naming) + labelled `castsheet.jpg` | 0; 1 on missing page/bundle or empty kind |
-| `video [out] [start] [end] [--draft]` | `node tools/capture.mjs video renders/x.mp4` | The finished master at `<out>` (kill-safe, below). **No provenance sidecar is written.** | 0; non-zero on ffmpeg or frame-transport failure |
+| `video [out] [start] [end] [--draft] [--video-only]` | `node tools/capture.mjs video renders/x.mp4` | The finished master at `<out>` (kill-safe, below); `--video-only` writes a silent H.264 segment for parallel CI assembly. **No provenance sidecar is written.** | 0; non-zero on ffmpeg or frame-transport failure |
 | `preview` | `node tools/capture.mjs preview` | Serves the project on fixed port 8765 and prints the URL. **No Chrome is launched** — the human's own browser is the renderer. Never a production step. | blocks until killed |
 
 An unknown or absent mode prints

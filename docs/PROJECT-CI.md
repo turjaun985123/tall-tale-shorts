@@ -50,7 +50,9 @@ downloads/verifies Kokoro and Whisper models, then:
 
 1. Builds TypeScript and runs the script/story lint against measured voice timings.
 2. Generates narration and requires Whisper word timings (`FS_WORDS_STRICT=1`).
-3. Runs `capture.mjs check` with strict caption gates across the full film.
+3. Runs `capture.mjs check` with strict caption gates across the full film,
+   split into five concurrent workers. Each worker audits one fifth of the
+   timeline, and the review job requires all five reports to pass.
 4. Extracts cues, mixes audio, and checks loudness/true peak.
 5. Captures a full-film contact sheet, cast sheet, and purpose-composed cover
    and thumbnail images.
@@ -73,9 +75,11 @@ that exact commit. Repeat until the user accepts the review package.
 After the user says the review package is good, open **Actions → Tall Tale
 short review and render → Run workflow**, choose the final code branch, and
 enable `render_video`. The workflow reruns the review gates before rendering
-the full 1080×1920, 30 fps H.264/AAC video. It verifies the MP4 streams and
-uploads a separate `tall-tale-video-*` artifact. Download that artifact for
-delivery; do not commit the rendered file.
+the full 1080×1920, 30 fps H.264/AAC video. Five concurrent workers render
+non-overlapping frame ranges; CI joins those segments and muxes the complete
+soundtrack once, then verifies frame count and MP4 streams. It uploads a
+separate `tall-tale-video-*` artifact. Download that artifact for delivery;
+do not commit the rendered file.
 
 If the final render exposes a problem, edit the local project and push the
 fix. CI reviews the new revision first; wait for approval again before
@@ -85,7 +89,8 @@ required check failed or the user has not accepted the visual review.
 ## CI limits
 
 GitHub-hosted renderers use SwiftShader, so they produce the same frame size,
-frame rate, and encode quality as the local GPU path but take longer. The
-review job uses the contact sheet rather than encoding a throwaway video; the
-full-length encode runs only after approval. No API keys or paid services are
-needed by the workflow.
+frame rate, and encode quality as a GPU path but take longer. Five workers
+share scene checks and the approved master render to cut wall time without
+dropping frames. The review job uses the contact sheet rather than encoding a
+throwaway video; the full-length encode runs only after approval. No API keys
+or paid services are needed by the workflow.

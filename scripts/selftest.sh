@@ -45,12 +45,13 @@
 set -u
 
 # ---- arguments -------------------------------------------------------
-VOICE=1; KEEP=0
+VOICE=1; KEEP=0; PREPARE_ONLY=0
 for a in "$@"; do
   case "$a" in
     --no-voice) VOICE=0 ;;
     --keep) KEEP=1 ;;
-    *) echo "SELFTEST FAILED: unknown flag '$a' (usage: selftest.sh [--no-voice] [--keep])"; exit 1 ;;
+    --prepare-only) PREPARE_ONLY=1 ;;
+    *) echo "SELFTEST FAILED: unknown flag '$a' (usage: selftest.sh [--no-voice] [--keep] [--prepare-only])"; exit 1 ;;
   esac
 done
 
@@ -169,6 +170,16 @@ say "selftest capture env: CHROME=${CHROME:-<capture auto-discovery>} CHROME_FLA
   if [ $VOICE = 1 ]; then "$PY" "$SKILL/scripts/voice.py" . && "$PY" "$SKILL/scripts/words.py" . || exit 1
   else "$PY" "$SKILL/scripts/estimate.py" . || exit 1; fi
 ) >> "$LOG" 2>&1 && pass "leg 4: $([ $VOICE = 1 ] && echo 'voice + words OK' || echo 'estimate timing OK (--no-voice)')" || fail_leg "leg 4: voice/words failed (see $LOG) — remedy: run scripts/setup.sh for the models, or use --no-voice"
+
+if [ "$PREPARE_ONLY" -eq 1 ]; then
+  if [ $FAIL -eq 0 ]; then
+    pass "prepared project with build, narration, and word timings ($P)"
+    say "SELFTEST PREPARED"
+    exit 0
+  fi
+  say "SELFTEST FAILED during preparation (see $LOG)"
+  exit 1
+fi
 
 GPU_CLASS="UNVERIFIED"
 if [ $FAIL -eq 0 ]; then

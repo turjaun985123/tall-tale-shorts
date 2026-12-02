@@ -40,8 +40,9 @@ node tools/capture.mjs video renders/<name>.mp4
 
 Fresh projects also include `.github/workflows/short.yml`. Pushes to the
 public project repository run narration, strict word timing, build/lint,
-scene and caption checks, audio mix/measurement, and contact-sheet capture.
-The review artifact contains the report, full-film sheet, cast sheet, posters,
+five parallel scene and caption audit workers, audio mix/measurement, and
+contact-sheet capture. The review artifact contains all five worker reports,
+the full-film sheet, cast sheet, posters,
 timing text, narration, and mix. The workflow does not render an MP4 on push. After approving
 the review artifact, run **Actions → Tall Tale short review and render → Run
 workflow** with `render_video` enabled to produce and download the full MP4.

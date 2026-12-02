@@ -37,7 +37,7 @@ faster capture runtime) but not required — Node runs captures on the built out
 "All set"), then `bash scripts/selftest.sh` (prints "SELFTEST PASSED").
 All project captures run through headless Chrome.
 
-**Project CI:** each new project includes a GitHub Actions review workflow. Pushes create a downloadable scene/audio review package; a separate manual dispatch renders the full MP4 after approval. See [`docs/PROJECT-CI.md`](docs/PROJECT-CI.md).
+**Project CI:** each new project includes a GitHub Actions review workflow. Five concurrent workers audit the scene timeline, and pushes create a downloadable scene/audio review package. A separate manual dispatch renders five video segments concurrently, joins them in CI, and uploads the full MP4 after approval. See [`docs/PROJECT-CI.md`](docs/PROJECT-CI.md).
 
 **Layout:** `SKILL.md` (what the agent follows) · `STYLE.md` (look rules + engine manual + field lessons) ·
 `library/` (the built-in skill library: machine catalog + area docs) · `CHANGELOG.md` ·
