@@ -83,6 +83,8 @@ jobs:
           scripts/py scripts/docs_check.py
           scripts/py scripts/library_check.py
       - name: Run Python and Node regression tests
+        env:
+          CHROME: ${{ steps.chrome.outputs.chrome-path }}
         run: |
           scripts/py tests/v73/test_v73.py
           scripts/py tests/examples-gate/test_examples_gate.py
