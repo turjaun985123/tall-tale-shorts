@@ -118,6 +118,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
       - name: Install Chrome for Testing
         id: chrome
         uses: browser-actions/setup-chrome@v2
@@ -129,6 +133,8 @@ jobs:
         with:
           name: tall-tale-prepared-${{ github.run_id }}
           path: .
+      - name: Rebuild project
+        run: bun run build
       - name: Audit this fifth of the scene timeline
         env:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
@@ -136,6 +142,7 @@ jobs:
           CAPTURE_CHECK_SHARDS: "5"
           CAPTURE_CHECK_SHARD_INDEX: ${{ matrix.worker }}
         run: |
+          set -euo pipefail
           mkdir -p review
           node tools/capture.mjs check 2>&1 | tee "review/check-${{ matrix.worker }}.txt"
       - name: Upload worker report
@@ -158,6 +165,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
       - name: Install Chrome for Testing
         id: chrome
         uses: browser-actions/setup-chrome@v2
@@ -171,6 +182,8 @@ jobs:
         with:
           name: tall-tale-prepared-${{ github.run_id }}
           path: .
+      - name: Rebuild project
+        run: bun run build
       - name: Capture contact sheet, cast sheet, and posters
         env:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
@@ -254,6 +267,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
       - name: Install Chrome for Testing
         id: chrome
         uses: browser-actions/setup-chrome@v2
@@ -267,6 +284,8 @@ jobs:
         with:
           name: tall-tale-prepared-${{ github.run_id }}
           path: .
+      - name: Rebuild project
+        run: bun run build
       - name: Calculate exact frame boundaries
         id: bounds
         env:

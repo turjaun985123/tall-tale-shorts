@@ -131,6 +131,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
       - name: Install Chrome for Testing
         id: chrome
         uses: browser-actions/setup-chrome@v2
@@ -142,6 +146,9 @@ jobs:
         with:
           name: tall-tale-prepared-${{ github.run_id }}
           path: .ci/_selftest-tall-tale/tall-tale-selftest
+      - name: Rebuild prepared project
+        working-directory: .ci/_selftest-tall-tale/tall-tale-selftest
+        run: bun run build
       - name: Audit this fifth of the scene timeline
         env:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
@@ -149,6 +156,7 @@ jobs:
           CAPTURE_CHECK_SHARDS: "5"
           CAPTURE_CHECK_SHARD_INDEX: ${{ matrix.worker }}
         run: |
+          set -euo pipefail
           mkdir -p .ci/review
           cd .ci/_selftest-tall-tale/tall-tale-selftest
           node tools/capture.mjs check | tee "$GITHUB_WORKSPACE/.ci/review/check-${{ matrix.worker }}.txt"
@@ -210,6 +218,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
       - name: Install Chrome for Testing
         id: chrome
         uses: browser-actions/setup-chrome@v2
@@ -223,6 +235,9 @@ jobs:
         with:
           name: tall-tale-prepared-${{ github.run_id }}
           path: project
+      - name: Rebuild prepared project
+        working-directory: project
+        run: bun run build
       - name: Calculate exact frame boundaries
         id: bounds
         run: |
