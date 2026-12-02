@@ -100,6 +100,9 @@ jobs:
           node tools/capture.mjs cues | tee review/cues.txt
           "$FACELESS_HOME/venv/bin/python" tools/mix.py . | tee review/mix.txt
           "$FACELESS_HOME/venv/bin/python" tools/measure.py . | tee review/measure.txt
+          node tools/capture.mjs sheet review/all.jpg 1 8 | tee review/sheet.txt
+          node tools/capture.mjs castsheet review/cast | tee review/cast.txt
+          node tools/render_thumbs.mjs | tee review/posters.txt
       - name: Add preparation report to project
         run: cp .ci/_selftest-tall-tale/selftest.log .ci/_selftest-tall-tale/tall-tale-selftest/review/selftest-prepare.txt
       - name: Upload prepared project
@@ -155,49 +158,9 @@ jobs:
           if-no-files-found: error
           path: .ci/review/check-${{ matrix.worker }}.txt
 
-  review-assets:
-    name: Build audio and visual review assets
-    needs: prepare
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-      - name: Install Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-      - name: Install Chrome for Testing
-        id: chrome
-        uses: browser-actions/setup-chrome@v2
-        with:
-          chrome-version: "157.0.8103.50"
-          install-dependencies: true
-      - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install --yes ffmpeg
-      - name: Download prepared project
-        uses: actions/download-artifact@v7
-        with:
-          name: tall-tale-prepared-${{ github.run_id }}
-          path: .ci/_selftest-tall-tale/tall-tale-selftest
-      - name: Generate and verify audio and review images
-        env:
-          CHROME: ${{ steps.chrome.outputs.chrome-path }}
-        run: |
-          cd .ci/_selftest-tall-tale/tall-tale-selftest
-          node tools/capture.mjs sheet review/all.jpg 1 8 | tee review/sheet.txt
-          node tools/capture.mjs castsheet review/cast | tee review/cast.txt
-          node tools/render_thumbs.mjs | tee review/posters.txt
-      - name: Upload review assets
-        uses: actions/upload-artifact@v7
-        with:
-          name: tall-tale-assets-${{ github.run_id }}
-          if-no-files-found: error
-          path: .ci/_selftest-tall-tale/tall-tale-selftest/
-
   review-package:
     name: Verify and upload the review package
-    needs: [prepare, scene-review, review-assets]
+    needs: [prepare, scene-review]
     runs-on: ubuntu-24.04
     steps:
       - name: Download prepared project
@@ -205,11 +168,6 @@ jobs:
         with:
           name: tall-tale-prepared-${{ github.run_id }}
           path: review-package/project
-      - name: Download review assets
-        uses: actions/download-artifact@v7
-        with:
-          name: tall-tale-assets-${{ github.run_id }}
-          path: review-package/assets
       - name: Download five scene reports
         uses: actions/download-artifact@v7
         with:
@@ -223,8 +181,8 @@ jobs:
             grep -q "CHECK SHARD: $((worker + 1))/5" "$report"
             grep -q "CHECK OK" "$report"
           done
-          test -s review-package/assets/review/all.jpg
-          test -s review-package/assets/review/cast/castsheet.jpg
+          test -s review-package/project/review/all.jpg
+          test -s review-package/project/review/cast/castsheet.jpg
       - name: Upload complete human-review package
         uses: actions/upload-artifact@v7
         with:
@@ -235,7 +193,7 @@ jobs:
   render-chunk:
     name: Render video chunk ${{ matrix.worker }} of 5
     if: github.event_name == 'workflow_dispatch' && inputs.render_video
-    needs: [prepare, scene-review, review-assets]
+    needs: [prepare, scene-review]
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
@@ -297,7 +255,7 @@ jobs:
   assemble-video:
     name: Assemble and verify the final video
     if: github.event_name == 'workflow_dispatch' && inputs.render_video
-    needs: [render-chunk, review-assets]
+    needs: [render-chunk, prepare]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -310,11 +268,6 @@ jobs:
         with:
           pattern: tall-tale-video-chunk-${{ github.run_id }}-*
           path: chunks
-      - name: Download project audio
-        uses: actions/download-artifact@v7
-        with:
-          name: tall-tale-assets-${{ github.run_id }}
-          path: assets
       - name: Download project timing data
         uses: actions/download-artifact@v7
         with:
