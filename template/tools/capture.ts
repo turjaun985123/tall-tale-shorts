@@ -104,7 +104,9 @@ const GPU_DEFAULT_FLAGS = '--no-sandbox --use-gl=angle --use-angle=gl';
 const VULKAN_PRESET_FLAGS = '--no-sandbox --use-gl=angle --use-angle=vulkan --enable-features=Vulkan';
 const ENV_FLAGS = String(process.env.CHROME_FLAGS ?? '').split(/\s+/).filter(Boolean);
 const GPU_DEFAULTED = !ENV_FLAGS.length && !SOFTWARE_GL && process.platform === 'linux';
-const CHROME_FLAGS_EFF = GPU_DEFAULTED ? GPU_DEFAULT_FLAGS.split(/\s+/) : ENV_FLAGS;
+const CHROME_FLAGS_EFF = GPU_DEFAULTED ? GPU_DEFAULT_FLAGS.split(/\s+/)
+  : ENV_FLAGS.length ? ENV_FLAGS
+  : SOFTWARE_GL && process.platform === 'linux' ? ['--no-sandbox'] : [];
 // I4 (experimental, r07): raw frame transport state for FRAME_TRANSPORT=raw in video mode.
 // #cv is fixed at 1080x1920 (index.html); QS res only shrinks the hidden WebGL canvas, which draw()
 // upscales onto #cv — exactly as on the JPEG path — so raw frames are always 1080x1920 RGBA.

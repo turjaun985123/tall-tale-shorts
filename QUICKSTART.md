@@ -17,6 +17,9 @@ everything. Identity: 2D stickman characters in 3D environments —
 | Review | `scripts/py scripts/run.py review PROJECT --guides` |
 | Master | `scripts/py scripts/run.py master PROJECT` |
 
+For new project repositories and the push → downloadable review artifact →
+approval-gated full render loop, follow [`docs/PROJECT-CI.md`](docs/PROJECT-CI.md).
+
 
 ## 1. Read, in this order (do not skip ahead)
 

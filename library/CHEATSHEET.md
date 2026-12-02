@@ -1,4 +1,4 @@
-# Tall Tale v7.3 — production cheatsheet
+# Tall Tale v7.4 — production cheatsheet
 
 ## Episode pipeline
 

@@ -32,6 +32,8 @@ for need in \
   tools/perf_probe.mjs \
   tools/render_thumbs.mjs \
   tools/CAPTURE-CHROME.md \
+  .github/workflows/short.yml \
+  requirements-ci.txt \
   index.html \
   sheet.html \
   castsheet.html \
@@ -39,6 +41,13 @@ for need in \
   src/thumb.ts ; do
   [ -f "$DST/$need" ] || { echo "new_video: Chrome tooling missing from template copy: $need — the template is not Chrome-complete; fix the skill template, delete $DST, and re-run" >&2; exit 1; }
 done
+
+# Keep the generated public project self-contained for its Actions review
+# and render workflow; the skill itself remains the canonical script source.
+cp "$SKILL/scripts/voice.py" "$DST/tools/voice.py"
+cp "$SKILL/scripts/words.py" "$DST/tools/words.py"
+[ -s "$DST/tools/voice.py" ] && [ -s "$DST/tools/words.py" ] || { echo "new_video: voice/word tools missing from generated project" >&2; exit 1; }
+cp "$SKILL/docs/PROJECT-CI.md" "$DST/CI.md"
 
 # v5 P-05 (carried over): remove the template film's FULL timing set, not
 # just its audio — a fresh project must not be checkable against the
@@ -54,10 +63,12 @@ if [ -n "$BUN" ]; then (cd "$DST" && "$BUN" run build) || { echo "build failed �
 echo "$DST"
 echo "style: tall-tale. Read $SKILL/STYLE.md, then rewrite script.json + src/shots.ts — capture rebuilds edited TypeScript before Chrome starts (or run: cd $DST && bun run build)"
 echo "chrome flow (headless Chrome + GPU ANGLE; no bridge at any step):"
-echo "  1. voice + words:  the skill's scripts/voice.py + scripts/words.py (Kokoro / Whisper)"
+echo "  1. voice + words:  python tools/voice.py . && python tools/words.py . (Kokoro / Whisper)"
 echo "  2. cues:           node tools/capture.mjs cues   (writes data/cues.json from the page), then tools/mix.py as before"
 echo "  3. check:          node tools/capture.mjs check   (read its 'capture: gl_renderer=' line — gpu=yes is the GPU proof)"
-echo "  4. review:         node tools/capture.mjs sheet review/all.jpg   ·   node tools/capture.mjs castsheet review/cast"
-echo "  5. film:           node tools/capture.mjs video renders/$NAME.mp4   (master: x264 CRF 18, as always)"
-echo "  6. posters:        node tools/render_thumbs.mjs   (close-up -cover.jpg, -thumb.jpg, -thumb-16x9.jpg)"
+echo "  4. local review:   node tools/capture.mjs sheet review/all.jpg · castsheet review/cast · node tools/render_thumbs.mjs"
+echo "  5. CI review:      git push runs strict scene/audio review and uploads the review artifact (no MP4 yet)"
+echo "  6. final video:    after user approval, Actions -> Tall Tale short review and render -> Run workflow -> render_video=true"
+echo "public repo: cd $DST && git init -b main && git add . && git commit -m 'Start $NAME Tall Tale short'"
+echo "             gh repo create codevideccooddee/$NAME --public --source=. --remote=origin --push"
 echo "browser: set CHROME=/path/to/chrome to override discovery; CHROME_FLAGS overrides the GPU default flags (see tools/CAPTURE-CHROME.md)"

@@ -160,7 +160,7 @@ settings (the no-quality-loss rule).
 |---|---|
 | `CHROME_FLAGS` set (non-empty), any platform | The env value, whitespace-split. **Explicit always wins** — it suppresses the default below. |
 | Unset/empty, Linux, `SOFTWARE_GL` unset | **Default:** `--no-sandbox --use-gl=angle --use-angle=gl` |
-| Unset/empty, Linux, `SOFTWARE_GL=1` | *(none)* — plus `--use-angle=swiftshader` |
+| Unset/empty, Linux, `SOFTWARE_GL=1` | `--no-sandbox` — plus `--use-angle=swiftshader` |
 | Unset/empty, non-Linux | *(none)* |
 
 - The default is the "Chrome-GPU" route: ANGLE on desktop GL —
@@ -265,7 +265,7 @@ First existing path in this exact ordered list wins
 |---|---|
 | `CHROME` | Explicit browser path; wins over all discovery. |
 | `CHROME_FLAGS` | Extra Chrome flags, whitespace-split. An explicit value always wins and suppresses the GPU default. |
-| `SOFTWARE_GL` | Only `1`/`true` count. Forces `--use-angle=swiftshader`; conflicts loudly with `CHROME_FLAGS`. |
+| `SOFTWARE_GL` | Only `1`/`true` count. Forces `--use-angle=swiftshader`; on Linux it retains `--no-sandbox`; conflicts loudly with `CHROME_FLAGS`. |
 | `FPS` | Default 30. Positive finite number; drives `video` frame count `round((a1-a0)*FPS)` and output cadence (use `FPS=24` for 24 fps cinema deliverables, e.g. `70 s = 1,680` frames). |
 | `FACELESS_HOME` | Base for the bundled-Chrome discovery slot (default `~/.faceless-shorts`). |
 | `QS` | Raw string appended to the page URL after `?capture=1` (engine query-string overrides). |

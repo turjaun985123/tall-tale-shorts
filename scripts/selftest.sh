@@ -58,10 +58,15 @@ SKILL="${SELFTEST_SKILL:-$(cd "$(dirname "$0")/.." && pwd)}"
 PY="$SKILL/scripts/py"
 FH="${FACELESS_HOME:-$HOME/.faceless-shorts}"
 
-WORK="$HOME/faceless-shorts/_selftest-tall-tale"
-rm -rf "$WORK"; mkdir -p "$WORK"
+WORK="${SELFTEST_WORK:-$HOME/faceless-shorts/_selftest-tall-tale}"
+case "${WORK##*/}" in
+  _selftest-tall-tale) ;;
+  *) echo "SELFTEST FAILED: SELFTEST_WORK must end in /_selftest-tall-tale (got: $WORK)"; exit 1 ;;
+esac
+mkdir -p "$WORK"
 LOG="$WORK/selftest.log"; : > "$LOG"
 P="$WORK/tall-tale-selftest"
+rm -rf "$P"
 
 FAIL=0
 say()  { printf '%s\n' "$*" | tee -a "$LOG"; }

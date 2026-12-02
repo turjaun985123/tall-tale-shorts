@@ -1,5 +1,12 @@
 # Changelog — Tall Tale Shorts
 
+## v7.4 — project repositories with CI review and approval-gated render
+
+- Added a project-local GitHub Actions workflow for public shorts repos: every push builds and lints, voices the script, requires Whisper word timings, audits all scenes/captions, mixes and measures audio, and uploads review sheets and reports without rendering a video.
+- Added a manual `render_video` dispatch that reruns the review gates, renders the full 1080×1920 master only when selected, checks the MP4 streams, and uploads the final video artifact.
+- Updated the scaffold to include the workflow, Python dependency lock list, generated-output ignores, and standalone voice/word tools; documented the public `codevideccooddee/<slug>` repo review/fix/render loop.
+- Added repository CI for the skill itself, including docs/catalog gates, focused regression tests, model-backed voice/Whisper validation, and an end-to-end Chrome render smoke test with downloadable artifacts.
+
 ## v7.3 — theatrical poster studio, work/child wardrobe, feathered lighting, 2D isolation, and dramatic foley
 
 - Added out-of-the-box close-up theatrical poster studio (`template/thumb.html`, `template/src/thumb.ts`, `template/tools/render_thumbs.mjs`, bundled via `bun run build` and tracked by `build_guard.mjs`) rendering native `1080×1920` `-cover.jpg` / `-thumb.jpg` and `1280×721` `-thumb-16x9.jpg` posters with `Inter-Black` typography and atmospheric depth.

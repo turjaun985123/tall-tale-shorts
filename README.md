@@ -1,6 +1,6 @@
 # Tall Tale Shorts: a standalone Chrome-rendered skill
 
-**Current version: 7.3** — `renderer: chrome-gpu` (see `CHANGELOG.md`).
+**Current version: 7.4** — `renderer: chrome-gpu` (see `CHANGELOG.md`).
 
 One style from the faceless-shorts family, packaged on its own: funny (or amazing) **true stories** told with flat 2D
 cartoon people acting in a sunny 3D world — script, local AI voice, chunked word-synced captions, procedural music
@@ -36,6 +36,8 @@ faster capture runtime) but not required — Node runs captures on the built out
 (or your preferred skill path), run `bash scripts/setup.sh` (prints
 "All set"), then `bash scripts/selftest.sh` (prints "SELFTEST PASSED").
 All project captures run through headless Chrome.
+
+**Project CI:** each new project includes a GitHub Actions review workflow. Pushes create a downloadable scene/audio review package; a separate manual dispatch renders the full MP4 after approval. See [`docs/PROJECT-CI.md`](docs/PROJECT-CI.md).
 
 **Layout:** `SKILL.md` (what the agent follows) · `STYLE.md` (look rules + engine manual + field lessons) ·
 `library/` (the built-in skill library: machine catalog + area docs) · `CHANGELOG.md` ·

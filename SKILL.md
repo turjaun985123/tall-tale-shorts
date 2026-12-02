@@ -1,6 +1,6 @@
 ---
 name: tall-tale-shorts
-version: 7.3
+version: 7.4
 renderer: chrome-gpu
 description: Tall Tale Shorts — make a finished faceless vertical short (1080×1920, 30 fps, ~30–60 s): recorded-style AI narration (Kokoro), word-level timing (Whisper), expressive 2D cartoon characters inside real-time 3D scenes (three.js), aimed 3D cameras, word-captions, procedural sound — rendered locally through headless Chrome with GPU ANGLE acceleration, free, no API keys. Use for any request to make a narrated vertical story video, a "faceless short", or a Tall Tale episode.
 ---
@@ -47,7 +47,8 @@ lives in the library; follow the pointers:
 | results back (views → what to fix) | `library/analytics.md` |
 | pre-publish gates | `library/qa-gates.md` |
 | format / caption / frame rules in depth | `STYLE.md` (the craft spec) |
-| current v7.3 APIs and gates at a glance | `library/CHEATSHEET.md` |
+| repo-based project review and render loop | `docs/PROJECT-CI.md` |
+| current v7.4 APIs and gates at a glance | `library/CHEATSHEET.md` |
 | whether an item exists at all | `library/index.json` · `scripts/library_check.py` validates it |
 
 ---
@@ -92,9 +93,6 @@ that line: a SwiftShader / llvmpipe
 string means `gpu=no` plus an explicit `SOFTWARE RENDERING` warning
 — **correct output at CPU speed** (~3 s/frame), not a failure;
 `gpu=unknown` means no usable renderer string was obtained.
-
-**Renderer.** This skill uses `tools/capture.mjs` and headless Chrome
-for every capture. `tools/perf_probe.mjs` is the frame-cost diagnostic.
 
 ---
 
@@ -233,7 +231,8 @@ contract between the user and you. Full spec: `library/modes.md`.
 
 ## 4. Plan — script, discover, estimate, get the nod
 
-1. Scaffold: `bash SKILL/scripts/new_video.sh myshort`. When adapting an
+1. Scaffold: `bash SKILL/scripts/new_video.sh myshort`. Public repo/CI flow:
+   `docs/PROJECT-CI.md`. When adapting an
    existing project, capture auto-rebuilds stale source bundles and refuses
    capture when `script.json` no longer matches `data/lines.json`; rerun
    `voice.py` and `words.py` after changing narration text.
