@@ -144,10 +144,71 @@ def chug(d=2.0, **_):
 def stampit(**_):
     t = tt(0.18); x = np.sin(2 * np.pi * 95 * t) * env(len(t), 0.001, 10) + bp(noise(0.18), 1500, 5000) * env(len(t), 0.001, 14) * 0.6; return x * 0.9
 
+
+# ---------- dramatic foley cues (v7.3) ----------
+def pencil_draw(d=1.2, **_):
+    d = max(0.3, float(d))
+    x = np.zeros(int(d * SR))
+    step = 0.24
+    for k, st in enumerate(np.arange(0.02, max(0.04, d - 0.16), step)):
+        sd = min(0.18, d - st)
+        if sd < 0.04: break
+        s = bp(coloured_noise(sd, 1.0, rng), 900, 3200) * env(int(sd * SR), 0.015, 4.5)
+        peak = np.abs(s).max() + 1e-9
+        i = int(st * SR)
+        x[i:i + len(s)] += (s / peak)[:len(x) - i] * (0.34 if k % 2 == 0 else 0.26)
+    return lp(x, 3800)
+
+def paper_soft(**_):
+    d = 0.45; n = int(d * SR)
+    rustle = bp(coloured_noise(d, 0.8, rng), 600, 2800) * env(n, 0.018, 6.0)
+    crease = bp(noise(0.12), 1400, 4200) * env(int(0.12 * SR), 0.004, 10.0)
+    x = rustle / (np.abs(rustle).max() + 1e-9) * 0.45
+    st = int(0.09 * SR)
+    x[st:st + len(crease)] += crease / (np.abs(crease).max() + 1e-9) * 0.28
+    return lp(x, 3600)
+
+def cloth_rustle(**_):
+    d = 0.42; n = int(d * SR)
+    n1 = bp(coloured_noise(d, 1.2, rng), 240, 1350) * np.sin(np.pi * np.linspace(0, 1, n)) ** 1.4
+    return lp(n1 / (np.abs(n1).max() + 1e-9) * 0.48, 2200)
+
+def door_latch(**_):
+    d = 0.36; n = int(d * SR)
+    x = modal(0.28, [(88, 0.85, 0.045, 62), (176, 0.25, 0.022, 140)], attack=0.002) * 0.65
+    pad = np.zeros(n)
+    pad[:len(x)] += x
+    click = bp(noise(0.06), 1400, 3600) * env(int(0.06 * SR), 0.001, 14)
+    st = int(0.055 * SR)
+    pad[st:st + len(click)] += click / (np.abs(click).max() + 1e-9) * 0.42
+    return lp(pad, 3600)
+
+def rain_window(d=2.0, **_):
+    d = max(0.4, float(d)); n = int(d * SR)
+    base = lp(coloured_noise(d, 1.0, rng), 2100)
+    drops = lp(bp(noise(d), 1800, 4400) * (rng.random(n) < 0.0025).astype(float), 3600)
+    fade = np.minimum(1.0, np.linspace(0, 8, n)) * np.minimum(1.0, np.linspace(8, 0, n))
+    x = (base / (np.abs(base).max() + 1e-9) * 0.34 + drops / (np.abs(drops).max() + 1e-9) * 0.14) * fade
+    return x
+
+def clock_tick(d=2.0, **_):
+    d = max(0.2, float(d)); n = int(d * SR)
+    x = np.zeros(n)
+    tick_a = modal(0.045, [(1150, 1.0, 0.010), (2350, 0.35, 0.007)], attack=0.001) * 0.45
+    tick_b = modal(0.045, [(980, 0.9, 0.011), (1960, 0.28, 0.007)], attack=0.001) * 0.35
+    for k, st in enumerate(np.arange(0.04, max(0.05, d - 0.05), 0.5)):
+        i = int(st * SR)
+        tk = tick_a if k % 2 == 0 else tick_b
+        x[i:i + len(tk)] += tk[:n - i]
+    return lp(x, 3400)
+
+
 FX = dict(ding=ding, chirp=chirp, chug=chug, stamp=stampit, inhale=inhale, heartbeat=heartbeat, whoosh=whoosh, slide=slide, pop=pop, plop=plop, gulp=gulp, boing=boing, bubbles=bubbles, sizzle=sizzle,
-          sparkle=sparkle, thud=thud, slam=slam, sting=sting, tock=tock, zip=zip_, alarm=alarm)
+          sparkle=sparkle, thud=thud, slam=slam, sting=sting, tock=tock, zip=zip_, alarm=alarm,
+          pencil_draw=pencil_draw, paper_soft=paper_soft, cloth_rustle=cloth_rustle, door_latch=door_latch, rain_window=rain_window, clock_tick=clock_tick)
 LEVEL = dict(ding=-17, chirp=-19, chug=-20, stamp=-12, inhale=-15, heartbeat=-8, whoosh=-17, slide=-19, pop=-14, plop=-15, gulp=-11, boing=-15, bubbles=-21, sizzle=-18, sparkle=-17,
-             thud=-11, slam=-9, sting=-12, tock=-18, zip=-14, alarm=-17)
+             thud=-11, slam=-9, sting=-12, tock=-18, zip=-14, alarm=-17,
+             pencil_draw=-18, paper_soft=-17, cloth_rustle=-18, door_latch=-14, rain_window=-19, clock_tick=-18)
 
 
 def _fold(x, n):
@@ -227,6 +288,42 @@ def music_tension(loop=False):
         return x
     fade = np.ones(N); fo = int(1.5 * SR); fade[-fo:] = np.linspace(1, 0, fo); fi = int(0.8 * SR); fade[:fi] *= np.linspace(0, 1, fi)
     return x * fade
+
+def music_piano(loop=False):
+    """warm upright felt piano + gentle slow strings, for intimate emotional drama (script.json "music": "piano")"""
+    bpm = 76; beat = 60 / bpm; bar = beat * 4
+    chords = [
+        ([174.61, 220.00, 261.63], [349.23, 392.00, 440.00, 392.00]),   # F
+        ([130.81, 196.00, 261.63], [392.00, 349.23, 329.63, 293.66]),   # C
+        ([146.83, 220.00, 293.66], [293.66, 329.63, 349.23, 261.63]),   # Dm
+        ([116.54, 174.61, 233.08], [293.66, 261.63, 220.00, 261.63]),   # Bb
+    ]
+    NN = N + int(np.ceil(bar * SR)) if loop else N
+    x = np.zeros(NN)
+    nb = int(np.ceil(DUR / bar)) + (2 if loop else 1)
+    for b in range(nb):
+        pad_freqs, mel = chords[b % len(chords)]
+        st = int(b * bar * SR); n = int(bar * SR)
+        if st >= NN: break
+        t_bar = tt(bar); sw = np.sin(np.pi * np.linspace(0, 1, n)) ** 1.15
+        pad = sum(np.sin(2 * np.pi * f * 0.5 * t_bar) * 0.40 + np.sin(2 * np.pi * f * t_bar) * 0.32 for f in pad_freqs) * sw * 0.12
+        x[st:st + min(n, NN - st)] += pad[:min(n, NN - st)]
+        for k, f in enumerate(mel):
+            ps = st + int(k * beat * SR); pn = int(1.8 * SR)
+            if ps >= NN: continue
+            nt = tt(min(1.8, (NN - ps) / SR)); nl = len(nt)
+            tone = (np.sin(2 * np.pi * f * nt) * np.exp(-nt * 1.15)
+                    + 0.28 * np.sin(2 * np.pi * f * 2.0 * nt) * np.exp(-nt * 2.2)
+                    + 0.08 * np.sin(2 * np.pi * f * 3.0 * nt) * np.exp(-nt * 3.5))
+            x[ps:ps + nl] += lp(tone, 2300) * env(nl, 0.012, 0.85) * 0.22
+    x = lp(x, 2600)
+    if loop:
+        x = _fold(x, N)
+        return x / (np.abs(x).max() + 1e-9)
+    fade = np.ones(N); fi = int(0.45 * SR); fo = int(1.6 * SR)
+    fade[:min(fi, N)] *= np.linspace(0, 1, min(fi, N))
+    fade[-min(fo, N):] *= np.linspace(1, 0, min(fo, N))
+    return x / (np.abs(x).max() + 1e-9) * fade
 
 def load_audio(f, max_seconds=None):
     # a12 G5: cap the decode with -t (project duration + a small margin) BEFORE
@@ -405,11 +502,12 @@ if LOOP:
     except (TypeError, ValueError):
         pass
 if mus and mus != 'none':
-    if not isinstance(mus, str) or (mus not in ('bed', 'bounce', 'tension') and not (P / mus).exists()):
-        print(f'mix.py: unknown music "{mus}" — use bed, bounce, tension, none, or a file path'); sys.exit(2)
+    if not isinstance(mus, str) or (mus not in ('bed', 'bounce', 'tension', 'piano') and not (P / mus).exists()):
+        print(f'mix.py: unknown music "{mus}" — use bed, bounce, tension, piano, none, or a file path'); sys.exit(2)
     if mus == 'bed': m = music_bed(loop=LOOP)
     elif mus == 'tension': m = music_tension(loop=LOOP)
     elif mus == 'bounce': m = music_bounce(loop=LOOP)
+    elif mus == 'piano': m = music_piano(loop=LOOP)
     elif LOOP:
         a = load_audio(P / mus); m = _tile_loop(a.mean(1), N); m /= np.abs(m).max() + 1e-9
     else:

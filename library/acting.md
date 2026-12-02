@@ -106,6 +106,35 @@ list in `core/toon.ts`.
   pencil` — the face extras `drawFace` honours, set via
   `extra: ['<id>']`.
 
+### Expressive eyes, hair, wardrobe, tears & close embraces (v7.2–v7.3)
+
+- **Opt-in look styling (`ToonLook`):** `eyeCol` paints a tinted iris;
+  `eyeStyle: 'expressive' | 'large'` adds crisp sclera + highlight (`'large'`
+  for children/vulnerable beats); `hairStyle: 'messy' | 'tiedBack' | 'shoulder'
+  | 'crop'` paints silhouette hair with `hairCol` (`'tiedBack'` pairs cleanly
+  with `hat: 'bun'`); `hairClipCol` clips an accent bar above the brow;
+  `shorts: true` (`shortsCol`) hides leg cuffs when `sit` or `kneel` is active
+  so seated legs beneath tables never sprout floating boxes; `dress: true`
+  (`dressCol`) paints an adaptive flared skirt; `trousers: true` (`trousersCol`)
+  colors full trousers; `shoeCol` tints rounded shoes cleanly; `stubble: true`
+  adds quiet jawline stubble; `workJacket: true` (`jacketCol`, `stripeCol`,
+  `gloveCol`) dresses utility/field workers with a reflective band and work
+  gloves; `softTired: true` softens under-eye curves on `'tired' | 'sad' | 'worried'`.
+- **Smooth tear control:** `'sad'` defaults cheek teardrops ON unless explicitly
+  suppressed with `tears: 0` or `tears: false` (ideal for a hurt child holding
+  back tears); when grief builds over time, use `'worried'` or `'sad'` and
+  drive fractional `tears` across `0.05 → 0.99` (wells the lower-lid rim
+  smoothly from `0.01`, then swells and drops a cheek tear above `0.22`).
+- **Two-character embraces & 2D inserts:** 2D cutout head discs span ~`0.5 m`
+  in diameter. Never place hugging/kneeling actors at `< 0.55 m` horizontal
+  separation with depth offset (the front head swallows the speaker's mouth);
+  stage them side-by-side (`Δx >= 0.72 m` at equal `z`) or switch to a
+  dedicated 2D close-up canvas insert for physical hugs. In custom 2D canvas
+  draws or end quote cards, always reset `ctx.strokeStyle = INK`,
+  `ctx.lineWidth`, and `ctx.globalAlpha = 1` before eyebrows/linework, and
+  fill full-frame dark plates at `alpha >= 0.99` (or skip `E.render`) so
+  background geometry never ghosts through.
+
 ## Motion tracks (`core/motion.ts`) — v5
 
 The acting helpers that ride on word times (STYLE §6 has the full API

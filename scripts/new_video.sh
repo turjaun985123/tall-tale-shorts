@@ -18,7 +18,8 @@ while [ $# -gt 0 ]; do case "$1" in --dir) PARENT="${2:?}"; shift 2 ;; *) echo "
 SRC="$SKILL/template"
 DST="$PARENT/$NAME"
 [ -e "$DST" ] && { echo "$DST already exists: pick another name" >&2; exit 2; }
-mkdir -p "$PARENT"; cp -R "$SRC" "$DST"; mkdir -p "$DST/renders" "$DST/review"
+mkdir -p "$PARENT"; cp -R "$SRC" "$DST"; mkdir -p "$DST/renders" "$DST/review" "$DST/.tall-tale"
+printf '%s\n' "$SKILL" > "$DST/.tall-tale/skill-root"
 # Keep the opt-in storyboard compiler self-contained in the generated project.
 cp "$SKILL/library/schemas/storyboard.schema.json" "$DST/tools/storyboard.schema.json"
 
@@ -29,10 +30,13 @@ for need in \
   tools/capture.mjs \
   tools/capture.ts \
   tools/perf_probe.mjs \
+  tools/render_thumbs.mjs \
   tools/CAPTURE-CHROME.md \
   index.html \
   sheet.html \
-  castsheet.html ; do
+  castsheet.html \
+  thumb.html \
+  src/thumb.ts ; do
   [ -f "$DST/$need" ] || { echo "new_video: Chrome tooling missing from template copy: $need — the template is not Chrome-complete; fix the skill template, delete $DST, and re-run" >&2; exit 1; }
 done
 
@@ -55,4 +59,5 @@ echo "  2. cues:           node tools/capture.mjs cues   (writes data/cues.json 
 echo "  3. check:          node tools/capture.mjs check   (read its 'capture: gl_renderer=' line — gpu=yes is the GPU proof)"
 echo "  4. review:         node tools/capture.mjs sheet review/all.jpg   ·   node tools/capture.mjs castsheet review/cast"
 echo "  5. film:           node tools/capture.mjs video renders/$NAME.mp4   (master: x264 CRF 18, as always)"
+echo "  6. posters:        node tools/render_thumbs.mjs   (close-up -cover.jpg, -thumb.jpg, -thumb-16x9.jpg)"
 echo "browser: set CHROME=/path/to/chrome to override discovery; CHROME_FLAGS overrides the GPU default flags (see tools/CAPTURE-CHROME.md)"

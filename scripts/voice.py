@@ -15,8 +15,12 @@ words.py — with no per-line re-synthesis). "gap" (on a sentence's last line) =
 Write numbers the way they're SAID. Then run words.py for the word timings.
 Optional "pronounce": {"Onoda": "oh-no-da"} respells words ONLY in the string handed to Kokoro (D7-3) —
 the script, lines.json, captions and words.py keep the correct written spelling; absent = identical narration.
+Optional multi-voice & scene-pacing fields (v7.2, opt-in — absent = identical single-voice narration):
+- Top-level "voices": { "mother": { "voice": "af_heart", "speed": 0.96, "pitch": 1.0, "soft": true }, ... }
+- Line-level: "who" (key into "voices"), "voice", "speed", "pitch" (ffmpeg rate-preserving shift, e.g. 1.13 for child),
+  "soft" (warm intimate lowpass+comp), "preGap" (silence s before line), "padTo" (exact target timeline s after line).
 """
-import argparse, hashlib, json, os, re, socket, sys, urllib.request
+import argparse, hashlib, json, os, re, socket, subprocess, sys, urllib.request
 from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
@@ -130,6 +134,27 @@ def silences(x, thr=0.012, min_len=0.06):
     return out
 
 
+def _ffmpeg_cast(x, pitch=1.0, soft=False):
+    """Apply optional pitch scaling (e.g. child cast ~1.12) and gentle soft warmth EQ."""
+    if (not pitch or abs(float(pitch) - 1.0) <= 1e-3) and not soft:
+        return x
+    raw = (np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()
+    af = []
+    if pitch and abs(float(pitch) - 1.0) > 1e-3:
+        p = float(pitch)
+        af.append(f'asetrate={int(round(SR * p))},atempo={1.0 / p:.6f},aresample={SR}')
+    if soft:
+        af.append('lowpass=f=4800,acompressor=threshold=0.25:ratio=2.0:makeup=1.15')
+    if not af:
+        return x
+    out = subprocess.run(
+        ['ffmpeg', '-v', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-',
+         '-af', ','.join(af), '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-'],
+        input=raw, capture_output=True, check=True,
+    ).stdout
+    return np.frombuffer(out, dtype=np.float32).astype(np.float64)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('project', nargs='?'); ap.add_argument('--list', action='store_true'); ap.add_argument('--download', action='store_true')
@@ -148,7 +173,23 @@ def main():
     if not a.project: ap.error('project folder missing')
     from kokoro_onnx import Kokoro
     P = Path(a.project)
-    voice = a.voice or S.get('voice', 'am_michael'); speed = a.speed or S.get('speed', 1.0)
+    base_voice = a.voice or S.get('voice', 'am_michael'); base_speed = float(a.speed or S.get('speed', 1.0))
+    voices_cfg = S.get('voices') if isinstance(S.get('voices'), dict) else {}
+    has_cast = bool(voices_cfg) or any(
+        any(k in ln for k in ('voice', 'speed', 'pitch', 'soft', 'preGap', 'padTo'))
+        for ln in S['lines']
+    )
+
+    def _sig(ln):
+        vc = voices_cfg.get(ln.get('who', ''), {}) if voices_cfg else {}
+        if not isinstance(vc, dict): vc = {}
+        return (
+            str(ln.get('voice') or vc.get('voice') or base_voice),
+            float(ln.get('speed', vc.get('speed', base_speed))),
+            float(ln.get('pitch', vc.get('pitch', 1.0)) or 1.0),
+            bool(ln.get('soft', vc.get('soft', False))),
+        )
+
     # D7-3: opt-in pronunciation map — absent/empty/invalid = the spoken string is
     # built exactly as v4 built it (byte-identical narration).
     pmap = {}
@@ -156,31 +197,46 @@ def main():
         pmap = {str(k): str(v) for k, v in S['pronounce'].items() if str(k).strip() and str(v).strip()}
     pron_n = 0
     k = Kokoro(str(KDIR / 'kokoro-v1.0.onnx'), str(KDIR / 'voices-v1.0.bin'))
-    lang = 'en-gb' if voice.startswith('b') else 'en-us'
-    say = lambda text: trim(np.asarray(k.create(text, voice=voice, speed=speed, lang=lang)[0], dtype=np.float64))
-    # group the lines into whole sentences (a line ending in . ? ! closes one; "break": true forces a close)
+
+    # group lines into whole sentences (or cast/timing boundaries when opt-in casting is present)
     groups, cur = [], []
     for i, ln in enumerate(S['lines']):
+        if cur and has_cast:
+            prev = S['lines'][cur[-1]]
+            if _sig(prev) != _sig(ln) or ln.get('preGap') is not None or prev.get('padTo') is not None:
+                groups.append(cur); cur = []
         cur.append(i)
-        if re.search(r'[.?!]["\')]*$', ln['text'].strip()) or ln.get('break') or i == len(S['lines']) - 1: groups.append(cur); cur = []
-    out = [np.zeros(int(S.get('lead', 0.4) * SR))]; t = len(out[0]) / SR; lines = [None] * len(S['lines'])
+        if re.search(r'[.?!]["\')]*$', ln['text'].strip()) or ln.get('break') or i == len(S['lines']) - 1:
+            groups.append(cur); cur = []
+    if cur:
+        groups.append(cur)
+
+    lead_s = float(S.get('lead', 0.4))
+    out = [np.zeros(int(round(lead_s * SR)) if has_cast else int(lead_s * SR))]
+    t = len(out[0]) / SR; lines = [None] * len(S['lines'])
     for g in groups:
+        pre_gap = float(S['lines'][g[0]].get('preGap') or 0.0)
+        if pre_gap > 0:
+            pg = np.zeros(int(round(pre_gap * SR)))
+            out.append(pg); t += len(pg) / SR
+        v_id, spd, pitch, soft = _sig(S['lines'][g[0]])
+        lang = 'en-gb' if v_id.startswith('b') else 'en-us'
         spoken = ' '.join(S['lines'][i]['text'] for i in g)   # ORIGINAL texts — lines.json + cut weights below read S, never this string
         if pmap: spoken, _nsub = apply_pronounce(spoken, pmap); pron_n += _nsub
-        x = say(spoken)
+        raw_x = np.asarray(k.create(spoken, voice=v_id, speed=spd, lang=lang)[0], dtype=np.float64)
+        if abs(pitch - 1.0) > 1e-3 or soft:
+            raw_x = _ffmpeg_cast(raw_x / (np.abs(raw_x).max() + 1e-9) * 0.9, pitch=pitch, soft=soft)
+        x = trim(raw_x)
         cuts = [0.0]
         if len(g) > 1:                                    # find each cut inside the sentence
             # Text-weighted prior (a08 #1 / r10 #1): weight each line by its words'
             # (len + 2.5) — the same weighting estimate.py and words.py's fallback
             # use, plus the same comma / mid-sentence-stop bonuses words.py uses.
-            # The whole-sentence take above is the ONLY synthesis; the per-line
-            # re-synthesis this replaces only measured lengths and threw its
-            # audio away, so the shipped narration is unchanged (bit-identical).
             def _line_weight(text):
                 toks = text.split(); tot = 0.0
-                for k, w in enumerate(toks):
+                for kk, w in enumerate(toks):
                     lw = len(re.sub(r'[^a-z0-9]', '', w.lower())) or 1
-                    bonus = 2.5 if w.endswith(',') else 4.5 if re.search(r'[.?!]$', w) and k < len(toks) - 1 else 0
+                    bonus = 2.5 if w.endswith(',') else 4.5 if re.search(r'[.?!]$', w) and kk < len(toks) - 1 else 0
                     tot += lw + 2.5 + bonus
                 return tot
             weights = np.array([_line_weight(S['lines'][i]['text']) for i in g], dtype=float)
@@ -207,18 +263,40 @@ def main():
         n = len(x) / SR
         for j, i in enumerate(g):
             a = 0.0 if j == 0 else cuts[j][1]; b = n if j == len(g) - 1 else cuts[j + 1][0]
-            lines[i] = {'i': i, 'text': S['lines'][i]['text'], 'start': round(t + a, 3), 'end': round(t + b, 3)}
-            print(f'{i:2d} {lines[i]["start"]:6.2f}-{lines[i]["end"]:6.2f}  {S["lines"][i]["text"]}', flush=True)
-        gap = np.zeros(int(float(S['lines'][g[-1]].get('gap', S.get('gap', 0.3))) * SR))
+            rec = {'i': i, 'text': S['lines'][i]['text'], 'start': round(t + a, 3), 'end': round(t + b, 3)}
+            who = S['lines'][i].get('who')
+            if has_cast and who: rec['speaker'] = who
+            lines[i] = rec
+            tag = f' [{v_id} x{spd}' + (f' pitch{pitch}' if abs(pitch - 1.0) > 1e-3 else '') + (' soft' if soft else '') + ']' if has_cast else ''
+            print(f'{i:2d} {lines[i]["start"]:6.2f}-{lines[i]["end"]:6.2f}{tag}  {S["lines"][i]["text"]}', flush=True)
+        last_ln = S['lines'][g[-1]]
+        pad_to = last_ln.get('padTo')
+        if pad_to is not None:
+            rem_pad = float(pad_to) - (t + n)
+            if rem_pad < 0.05:
+                print(f'  warning: line {g[-1]} ended at {t + n:.2f}s > padTo={float(pad_to):.2f}s (clamping gap to 0.10s)', flush=True)
+                gap_s = 0.10
+            else:
+                gap_s = rem_pad
+        else:
+            gap_s = float(last_ln.get('gap', S.get('gap', 0.3)))
+        gap = np.zeros(int(round(gap_s * SR)) if has_cast else int(gap_s * SR))
         out += [x, gap]; t += (len(x) + len(gap)) / SR
-    outro = np.zeros(int(float(S.get('outro', 0.9)) * SR)); out.append(outro)
+    outro_raw = S.get('outro', 0.9)
+    outro_s = float(outro_raw) if outro_raw is not None else 0.9
+    if has_cast and S['lines'] and S['lines'][-1].get('padTo') is not None:
+        outro_s = 0.0
+    elif has_cast and 'target' in S and S['lines']:
+        rem = float(S['target']) - t
+        if rem >= 0.0: outro_s = rem
+    outro = np.zeros(int(round(outro_s * SR)) if has_cast else int(outro_s * SR)); out.append(outro)
     y = np.concatenate(out); y = y / (np.abs(y).max() + 1e-9) * 0.9
     (P / 'data').mkdir(exist_ok=True)
     if pmap: print(f'pronunciation: applied {pron_n} substitutions ({len(pmap)} keys)')
     wavfile.write(P / 'data/narration.wav', SR, (y * 32767).astype(np.int16))
     dur = len(y) / SR
-    (P / 'data/lines.json').write_text(json.dumps({'duration': round(dur, 3), 'voice': voice, 'speed': speed, 'lines': lines}, indent=1))
-    print(f'data/narration.wav ({dur:.2f} s, {voice} x{speed}) + data/lines.json. Next: words.py')
+    (P / 'data/lines.json').write_text(json.dumps({'duration': round(dur, 3), 'voice': base_voice, 'speed': base_speed, 'lines': lines}, indent=1))
+    print(f'data/narration.wav ({dur:.2f} s, {base_voice} x{base_speed}) + data/lines.json. Next: words.py')
 
 
 if __name__ == '__main__':

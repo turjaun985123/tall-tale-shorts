@@ -25,7 +25,7 @@ function measure(text: string): { w: number; fit: number } {
   return m;
 }
 export interface CaptionChunk { line: number; s: number; e: number; text: string; auto: boolean }
-export interface ScriptData { lines: Array<{ text: string; caps?: string }> }
+export interface ScriptData { loop?: boolean; lines: Array<{ text: string; caps?: string }> }
 let caps: CaptionChunk[] = [];
 export const CAPTION_ANCHOR_FALLBACKS: Array<{ lineIndex: number; chunkText: string; expectedWord: string }> = [];
 const SHORT = /^(a|an|the|to|of|in|on|at|by|and|but|or|so|is|it|he|she|we|i|his|her|my|no|up|for|was)$/i;
@@ -97,7 +97,11 @@ export function buildCaptions(script: ScriptData) {
       });
     } else autoChunks(spoken).forEach(([a, b]) => caps.push({ line: i, s: ws[a].s - 0.03, e: 0, text: spoken.slice(a, b + 1).join(' '), auto: true }));
   });
-  caps.forEach((c, k) => { const next = caps[k + 1], lineEnd = T.lines[c.line].end; c.e = next ? (next.s - lineEnd > 0.6 && next.line !== c.line ? lineEnd + 0.25 : next.s) : T.dur; });
+  const isNonLoop = script.loop === false;
+  caps.forEach((c, k) => {
+    const next = caps[k + 1], lineEnd = T.lines[c.line].end;
+    c.e = next ? (next.s - lineEnd > 0.6 && next.line !== c.line ? lineEnd + 0.25 : next.s) : (isNonLoop ? Math.min(T.dur, lineEnd + 0.35) : T.dur);
+  });
   return caps;
 }
 export interface CaptionMetric { line: number; s: number; e: number; text: string; auto: boolean; rawW: number; fit: number; renderedW: number }

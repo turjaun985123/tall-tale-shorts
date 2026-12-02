@@ -42,11 +42,22 @@ v4: `house()` (`.door` opens), `signpost`, `platformScale()` (`.set(lbs)`),
 `cubbies`, `mailSack`, `parcel`, `desk`, `poster(lines)`, `chickCrate()`.
 v5: `aircraft()` (`.update(t)` spins the prop — the only animated part),
 `parachute()` (origin AT the harness), `windsock`, `barn`, `tent`,
-`sandbags`, `watchtower`, `boat`, `balloon`, `lander`, `table` (top at
-0.74 m — the `sitOn`/staging height), `chair` (seat at 0.45 m), `shelf`,
+`sandbags`, `watchtower`, `boat`, `balloon`, `lander`, `table` (box centered
+at `0.74 m`, thickness `0.06` → **real top surface at `0.77 m`**; place plates
+at `0.772` and props on plates at `0.790` so nothing sinks into the wood),
+`chair` (seat slab centered at `0.45 m`, top `0.475 m` — pair `sitOn: 0.45`), `shelf`,
 and the attach-first trio `lantern3D` / `bucket` / `toolbox` — **origins
 AT the handle**, so `attach()` needs no offset archaeology; their natural
 hang below the grip is 0.33 / 0.46 / 0.33 m.
+
+### Set prop isolation (`registerStageProps` completeness rule)
+
+When a set builder (`buildRoom`, `buildCottage`, etc.) creates alternate props
+in the same `THREE.Scene` (for instance different meals, morning vs birthday
+plates, cups, or garlands), register **every** swappable prop in
+`registerStageProps(scene, [...])` before `buildShots` runs `stage()`. Any
+visible prop omitted from `registerStageProps` is invisible to `stage()` and
+remains rendered on screen across every subsequent shot in that scene.
 
 ## Held props (`PROPS`, `core/toon.ts`)
 

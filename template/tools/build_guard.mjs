@@ -7,11 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 const MANIFEST = 'build/.build-manifest.json';
-const PAGES = ['index.html', 'sheet.html', 'castsheet.html', 'package.json', 'tsconfig.json'];
-const OUTPUTS = ['main', 'sheet', 'castsheet'];
+const PAGES = ['index.html', 'sheet.html', 'castsheet.html', 'thumb.html', 'package.json', 'tsconfig.json'];
+const OUTPUTS = ['main', 'sheet', 'castsheet', 'thumb'];
 const MODE_BUNDLE = {
   check: 'main', cues: 'main', sheet: 'main', frames: 'main', video: 'main', preview: 'main',
-  castsheet: 'castsheet', 'prop-reach': 'main',
+  castsheet: 'castsheet', thumb: 'thumb', 'prop-reach': 'main',
 };
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 

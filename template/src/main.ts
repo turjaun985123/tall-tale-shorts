@@ -41,7 +41,9 @@ function draw(t: number) {
   const sh = S[i], end = i < S.length - 1 ? S[i + 1].at : T.dur, d = end - sh.at, lt = t - sh.at;
   const blit = () => ctx.drawImage(GL, 0, 0, W, H);
   ctx.save();
-  if (sh.active) stage(sh.active.scene, sh.active.show);
+  OP._cam = undefined;
+  OP._scene = undefined;
+  if (sh.active) { OP._scene = sh.active.scene; stage(sh.active.scene, sh.active.show); }
   const travel = sh.transitionIn;
   if (travel && lt < travel.duration) {
     const progress = clamp(lt / travel.duration);

@@ -1,6 +1,6 @@
 ---
 name: tall-tale-shorts
-version: 7.1
+version: 7.3
 renderer: chrome-gpu
 description: Tall Tale Shorts — make a finished faceless vertical short (1080×1920, 30 fps, ~30–60 s): recorded-style AI narration (Kokoro), word-level timing (Whisper), expressive 2D cartoon characters inside real-time 3D scenes (three.js), aimed 3D cameras, word-captions, procedural sound — rendered locally through headless Chrome with GPU ANGLE acceleration, free, no API keys. Use for any request to make a narrated vertical story video, a "faceless short", or a Tall Tale episode.
 ---
@@ -47,7 +47,7 @@ lives in the library; follow the pointers:
 | results back (views → what to fix) | `library/analytics.md` |
 | pre-publish gates | `library/qa-gates.md` |
 | format / caption / frame rules in depth | `STYLE.md` (the craft spec) |
-| current v7.1 APIs and gates at a glance | `library/CHEATSHEET.md` |
+| current v7.3 APIs and gates at a glance | `library/CHEATSHEET.md` |
 | whether an item exists at all | `library/index.json` · `scripts/library_check.py` validates it |
 
 ---
@@ -191,7 +191,7 @@ full selector — gap, grade, register, arbitration — is
 |---|---|---|---|
 | funny | am_michael · 1.05 | bounce | gags, double-takes |
 | amazing | am_michael · 1.05 | tension | reveal, crane/orbit |
-| serious | bm_george · 1.05 | bed | slowPush, restraint |
+| serious | bm_george · 1.05 | bed / piano | slowPush, restraint |
 
 **Requirements snapshot.** Close with one line in your plan: catalog
 needs, how many new items must be built (the story gate budgets at
@@ -268,7 +268,8 @@ contract between the user and you. Full spec: `library/modes.md`.
 ## 5. Build
 
 1. **Voice:** `SKILL/scripts/py SKILL/scripts/voice.py .` →
-   `data/narration.wav` + `data/lines.json`. Own recording instead?
+   `data/narration.wav` + `data/lines.json` (supports optional `"voices"` cast map,
+   `pitch`/`soft`, `preGap`, and `padTo` scene alignment). Own audio?
    `words.py . --audio your-vo.mp3` (via `SKILL/scripts/py`).
 2. **Words:** `SKILL/scripts/py SKILL/scripts/words.py .` →
    `data/words.json`. If it prints the **WORDS FALLBACK banner**,
@@ -338,21 +339,21 @@ contract between the user and you. Full spec: `library/modes.md`.
 
    > words.json carries WORD timings only — no phonemes, no audio energy. Everything in this module is an APPROXIMATION layered on word spans: mouth openness is shaped by viseme CLASSES guessed from a word's letters (vowels open, b/p/m close, s/f narrow), never by measured phonetics. It reads as speech rhythm at cartoon scale. It is NOT phonetic truth, and no tool in the skill may claim otherwise. Dialogue TEXT is never altered by this module or by dialogue_plan.py — letters are read from a normalised COPY for classification; the original strings pass through untouched.
 7. **Cues & mix:** SFX cues are declared in `src/shots.ts`, anchored
-   to words — `cue(Wd('1914', 0), 'ding', { gain: 0.7 })` (21 types:
+   to words — `cue(Wd('1914', 0), 'ding', { gain: 0.7 })` (27 types:
    `library/index.json`, kind `sfx`); extract with `node
    tools/capture.mjs cues` → `data/cues.json`, then
    `SKILL/scripts/py tools/mix.py .`. Capture evaluates the page's
    `OP.cues()` — the authored `cue()` literals in `shots.ts` are the
    source — and writes exactly the shape `mix.py` consumes.
    **Clip events are not cues:** clips/actions emit semantic event names
-   (`takeoff`, `land`, `fall-impact`, …) outside the 21 FX types —
+   (`takeoff`, `land`, `fall-impact`, …) outside the 27 FX types —
    they are handled as events, never merged into cues.json, because
    mix.py skips each event name and that beat would get no sound. Standard
    path: `build_cues` (`tools/audio_recipes.py`) compiles recipe +
    events into mix-ready cues.json, *failing loudly* on unmappable
-   events. Loop episodes: `"loop": true`, outro ≤ 0.3 s
-   (seamless join, no terminal fade). The mix prints `loudness:
-   PASS/FAIL` (non-zero exit on FAIL). Target −14 LUFS, peak ≤ −1.
+   events. Loop episodes set `"loop": true`, outro ≤ 0.3 s;
+   non-looping endings set `"loop": false` so final captions clear at
+   `lineEnd + 0.35 s`. Mix prints `loudness: PASS/FAIL`. Target −14 LUFS, peak ≤ −1.
 8. **Captions:** authored `caps` per line (§4). Gate 0 checks width
    ≤ 850 px and fit ≥ 0.68 with the shipped Inter font before TTS. Chrome's
    `measureText()` audit is the final pixel check (WARN by default;
@@ -404,18 +405,17 @@ The full gate list (Gates 0–7, with exact pass lines) is
 ## 7. Finish — master, metadata, handoff
 
 1. **Master:** `node tools/capture.mjs video renders/<slug>.mp4` —
-   1080×1920, 30 fps, CRF 18, faststart. Chrome capture writes no
-   provenance sidecar. A `--draft` encode exists (veryfast, CRF 23)
-   for clips and tests; never a master. (On a GPU machine the ANGLE
-   route renders in minutes; on a software machine the same command
-   is correct and slow (~3 s/frame) — same file, same quality.)
+   1080×1920, 30 fps (`FPS=24` if 24 fps specified), CRF 18, faststart (`client-review`
+   waits for frame approval first). `--draft` (veryfast, CRF 23) is for
+   tests only. GPU ANGLE renders in minutes; software renders identically at CPU speed.
 2. **Loop test on the master:** play the last 3 s + first 3 s three
    times back-to-back. Any hitch, fade or level jump = fix the mix
    (`"loop": true`, outro ≤ 0.3 s) and re-render.
 3. **Loudness re-check:** `SKILL/scripts/py tools/measure.py .` on the
    shipped mix — must read −14 LUFS ± 0.5, peak ≤ −1 dBTP.
-4. **Metadata:** title/description/hashtags/thumbnail text come from
-   `library/publishing.md`; validate with `SKILL/scripts/py
+4. **Metadata & thumbnails:** compose close-up posters via
+   `node tools/render_thumbs.mjs` (`src/thumb.ts`, rules in
+   `library/publishing.md`); validate with `SKILL/scripts/py
    SKILL/scripts/metadata_check.py .` Fix FAILs before handoff.
 5. **Report** (the delivery is the report): what the video is,
    duration, every gate's verdict line (CHECK / OVERFLOW / CONTINUITY

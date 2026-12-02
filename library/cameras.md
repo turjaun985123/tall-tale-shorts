@@ -44,7 +44,11 @@ frame. A wide set piece placed at conversational distance fills the frame
 edge-to-edge and reads as a flat slab, not a place. Block wide objects
 (buildings, aircraft, trains) at backdrop distance, or narrow the object —
 do not discover this on the QA sheet. Wider fov buys width at the cost of
-distortion; distance is the honest fix.
+distortion; distance is the honest fix. Likewise for two-shots across a
+dining table (`x ≈ ±0.46 m`), stand walk-in characters inside `x ≈ ±0.55 m`
+clear in front of the table (`z` ahead of the table's front apron) and
+open `fov` to `50–58°` or widen camera distance so neither actor is
+half-sliced on the 9:16 side borders.
 
 ## Transition rules — when to cut, when to move
 

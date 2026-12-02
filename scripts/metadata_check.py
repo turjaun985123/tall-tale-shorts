@@ -51,16 +51,48 @@ def jpeg_size(path):
 HEADER_KEYS = {'title', 'pattern', 'act', 'title-is-act-outcome',
                'description-words', 'hashtags', 'tags', 'cover', 'shelf'}
 
+def _unquote(val):
+    val = val.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+        return val[1:-1].strip()
+    return val
+
 def parse_metadata(text):
     """Header fields are `key: value` lines anywhere outside the fenced
     description block (first occurrence wins); description = first fenced block."""
     m = re.search(r'```[^\n]*\n(.*?)```', text, re.S)
     desc = m.group(1) if m else None
     header = {}
+    in_fence = False
+    list_key = None
+    list_vals = []
     for line in text.splitlines():
+        if re.match(r'^```', line.strip()):
+            in_fence = not in_fence
+            list_key = None
+            continue
+        if in_fence:
+            continue
+        if list_key is not None:
+            li = re.match(r'^\s+-\s+(.*)$', line)
+            if li:
+                item = _unquote(li.group(1))
+                if item:
+                    list_vals.append(item)
+                continue
+            header[list_key] = ', '.join(list_vals)
+            list_key = None
+            list_vals = []
         mm = re.match(r'^([a-z][a-z0-9-]*):\s*(.*)$', line)
         if mm and mm.group(1) in HEADER_KEYS and mm.group(1) not in header:
-            header[mm.group(1)] = mm.group(2).strip()
+            k, v = mm.group(1), _unquote(mm.group(2))
+            if k == 'tags' and not v:
+                list_key = 'tags'
+                list_vals = []
+            else:
+                header[k] = v
+    if list_key is not None:
+        header[list_key] = ', '.join(list_vals)
     return header, desc
 
 def check_project(project_dir, md_path):
@@ -165,6 +197,10 @@ def check_project(project_dir, md_path):
         add(False, 'cover', 'no "cover:" in header')
     else:
         cover = (project_dir / cover_rel)
+        if not cover.exists():
+            alt = md_path.parent / cover_rel
+            if alt.exists():
+                cover = alt
         if not cover.exists():
             add(False, 'cover', f'{cover_rel} not found')
         else:

@@ -72,7 +72,9 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
   disclosed in NOTES. **Fix →** mix inputs / script.json voice fields.
 
 - [ ] **Gate 5 — Loop test** (loop episodes only; a non-loop episode must
-  be declared in the plan BEFORE the build). Five sub-tests:
+  be declared in the plan BEFORE the build via `"loop": false` in
+  `script.json`, which ends the final caption cleanly at `lineEnd + 0.35 s`
+  over a closing quote card / fade and skips Gate 5 as N/A). Five sub-tests:
   word join (≥2 shared content words, hyphen-normalised) · frame join
   (same set; 54×96 downscale mean abs diff ≤ 0.18; final-frame luminance
   ≥ 60 % of frame-0) · time join (`outro` ≤ 0.3; final line end within
@@ -84,12 +86,21 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
   end the music seamlessly. PASS: all five. **Fix →** final line / final
   shot framing / outro — in that order.
 
-- [ ] **Gate 6 — Metadata.** `scripts/py scripts/metadata_check.py
-  <project>` + a human shelf read.
-  PASS: tool PASS on title/description/tags/cover arithmetic;
+- [ ] **Gate 6 — Metadata & master render.** In `client-review` mode
+  (or whenever the user asks to inspect frames before rendering), complete
+  `sheet`, `castsheet`, and every scene beat `frames` inspection first, get
+  user photo confirmation, then run `node tools/capture.mjs video` (passing
+  `FPS=24` only when a project explicitly requires 24 fps cadence) and verify
+  streams with `ffprobe`. Compose purpose-built vertical (`-cover.jpg`,
+  `-thumb.jpg`) and native `1280×721` (`-thumb-16x9.jpg`) thumbnails per
+  `library/publishing.md` §5 (never settle for a dull distant video
+  screenshot or clipped vertical crop), then run `scripts/py
+  scripts/metadata_check.py <project>` + a human shelf read of `-cover-shelf.jpg`.
+  PASS: `ffprobe` matches target resolution/fps/frame count/duration,
+  tool PASS on title/description/tags/cover arithmetic;
   `shelf: pass` attested after the 180×320 read; the analytics template
   (analytics.md) stubbed into the metadata file. **Fix →** metadata /
-  cover frame choice.
+  thumbnail composition.
 
 - [ ] **Gate 7 — Verdict record.** The episode's `review/NOTES.md`.
   PASS: every gate above recorded with its measured numbers, plus what

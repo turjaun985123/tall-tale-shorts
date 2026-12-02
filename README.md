@@ -1,14 +1,14 @@
 # Tall Tale Shorts: a standalone Chrome-rendered skill
 
-**Current version: 7.1** — `renderer: chrome-gpu` (see `CHANGELOG.md`).
+**Current version: 7.3** — `renderer: chrome-gpu` (see `CHANGELOG.md`).
 
 One style from the faceless-shorts family, packaged on its own: funny (or amazing) **true stories** told with flat 2D
 cartoon people acting in a sunny 3D world — script, local AI voice, chunked word-synced captions, procedural music
 and sound, rendered to MP4 fully in code. No AI video, no API keys, no credits.
 
 **Bun + TypeScript (since v4.0).** The template sources are now TypeScript, and **Bun is the recommended runtime**.
-What Bun replaces: it runs the **build step** that bundles the TypeScript sources (`src/main.ts` + `src/sheet.ts` + `src/castsheet.ts`)
-into plain JavaScript (`build/main.js` + `build/sheet.js` + `build/castsheet.js`), and it is a faster runtime for the capture tooling
+What Bun replaces: it runs the **build step** that bundles the TypeScript sources (`src/main.ts` + `src/sheet.ts` + `src/castsheet.ts` + `src/thumb.ts`)
+into plain JavaScript (`build/main.js` + `build/sheet.js` + `build/castsheet.js` + `build/thumb.js`), and it is a faster runtime for the capture tooling
 (`bun run tools/capture.mjs …`). **Node remains a supported fallback for running captures** on the built output.
 The browser still loads a plain JS bundle — projects stay dependency-free at render time.
 

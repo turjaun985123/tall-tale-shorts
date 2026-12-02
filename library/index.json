@@ -1503,6 +1503,32 @@
    ]
   },
   {
+   "id": "piano",
+   "kind": "music",
+   "name": "Music - Felt Piano & Strings (serious/emotional)",
+   "snippet": "\"music\": \"piano\"",
+   "captionSafe": "Audio only - no visual impact.",
+   "preview": "library/previews/music-piano.jpg",
+   "optIn": true,
+   "since": "7.2",
+   "category": "music",
+   "timing": {
+    "mode": "loop",
+    "seconds": null,
+    "loop": true
+   },
+   "file": "template/tools/mix.py",
+   "call": "script.json \"music\": \"piano\"",
+   "tags": [
+    "music",
+    "piano",
+    "emotional",
+    "drama",
+    "serious",
+    "score"
+   ]
+  },
+  {
    "id": "capture",
    "kind": "tool",
    "name": "Capture",
@@ -2333,7 +2359,7 @@
    "kind": "prop3d",
    "name": "Table",
    "snippet": "const TB = table({}); scene.add(TB);",
-   "captionSafe": "Top surface at exactly 0.74 — the sitOn/propsOn convention; props placed on it sit at y 0.74.",
+   "captionSafe": "Box centre at 0.74, thickness 0.06 -> real top surface at 0.77 m; place flush plates/objects at y >= 0.772 so props never sink into wood.",
    "preview": "library/previews/prop3d-table.jpg",
    "optIn": false,
    "since": "5.0",
@@ -24469,6 +24495,182 @@
        "name": "project",
        "type": "string",
        "default": "."
+     }
+   ]
+ },
+ {
+   "id": "pencil_draw",
+   "kind": "sfx",
+   "name": "Pencil draw",
+   "snippet": "{\"t\": 2.0, \"type\": \"pencil_draw\", \"dur\": 1.2}",
+   "captionSafe": "Audio only - no visual impact.",
+   "preview": "library/previews/sfx-pencil_draw.jpg",
+   "optIn": false,
+   "since": "7.3",
+   "category": "sfx",
+   "file": "template/tools/mix.py",
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"pencil_draw\", \"dur\": 1.2}",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": 1.2,
+     "loop": false
+   },
+   "tags": [
+     "pencil",
+     "drawing",
+     "paper",
+     "foley",
+     "drama"
+   ]
+ },
+ {
+   "id": "paper_soft",
+   "kind": "sfx",
+   "name": "Paper soft",
+   "snippet": "{\"t\": 2.5, \"type\": \"paper_soft\"}",
+   "captionSafe": "Audio only - no visual impact.",
+   "preview": "library/previews/sfx-paper_soft.jpg",
+   "optIn": false,
+   "since": "7.3",
+   "category": "sfx",
+   "file": "template/tools/mix.py",
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"paper_soft\"}",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": 0.45,
+     "loop": false
+   },
+   "tags": [
+     "paper",
+     "fold",
+     "letter",
+     "foley",
+     "drama"
+   ]
+ },
+ {
+   "id": "cloth_rustle",
+   "kind": "sfx",
+   "name": "Cloth rustle",
+   "snippet": "{\"t\": 2.5, \"type\": \"cloth_rustle\"}",
+   "captionSafe": "Audio only - no visual impact.",
+   "preview": "library/previews/sfx-cloth_rustle.jpg",
+   "optIn": false,
+   "since": "7.3",
+   "category": "sfx",
+   "file": "template/tools/mix.py",
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"cloth_rustle\"}",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": 0.42,
+     "loop": false
+   },
+   "tags": [
+     "cloth",
+     "coat",
+     "fabric",
+     "foley",
+     "drama"
+   ]
+ },
+ {
+   "id": "door_latch",
+   "kind": "sfx",
+   "name": "Door latch",
+   "snippet": "{\"t\": 2.5, \"type\": \"door_latch\"}",
+   "captionSafe": "Audio only - no visual impact.",
+   "preview": "library/previews/sfx-door_latch.jpg",
+   "optIn": false,
+   "since": "7.3",
+   "category": "sfx",
+   "file": "template/tools/mix.py",
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"door_latch\"}",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": 0.36,
+     "loop": false
+   },
+   "tags": [
+     "door",
+     "latch",
+     "exit",
+     "foley",
+     "drama"
+   ]
+ },
+ {
+   "id": "rain_window",
+   "kind": "sfx",
+   "name": "Rain window",
+   "snippet": "{\"t\": 2.5, \"type\": \"rain_window\", \"dur\": 2.0}",
+   "captionSafe": "Audio only - no visual impact.",
+   "preview": "library/previews/sfx-rain_window.jpg",
+   "optIn": false,
+   "since": "7.3",
+   "category": "sfx",
+   "file": "template/tools/mix.py",
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"rain_window\", \"dur\": 2.0}",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": 2.0,
+     "loop": false
+   },
+   "tags": [
+     "rain",
+     "window",
+     "ambience",
+     "foley",
+     "drama"
+   ]
+ },
+ {
+   "id": "clock_tick",
+   "kind": "sfx",
+   "name": "Clock tick",
+   "snippet": "{\"t\": 2.5, \"type\": \"clock_tick\", \"dur\": 2.0}",
+   "captionSafe": "Audio only - no visual impact.",
+   "preview": "library/previews/sfx-clock_tick.jpg",
+   "optIn": false,
+   "since": "7.3",
+   "category": "sfx",
+   "file": "template/tools/mix.py",
+   "call": "cues.json entry {\"t\": <seconds>, \"type\": \"clock_tick\", \"dur\": 2.0}",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": 2.0,
+     "loop": false
+   },
+   "tags": [
+     "clock",
+     "tick",
+     "time",
+     "foley",
+     "drama"
+   ]
+ },
+ {
+   "id": "render_thumbs",
+   "kind": "tool",
+   "name": "Theatrical Poster Renderer",
+   "snippet": "node tools/render_thumbs.mjs [Prefix]",
+   "captionSafe": "Renders native 1080x1920 -cover.jpg, 1080x1920 -thumb.jpg, and 1280x721 -thumb-16x9.jpg from src/thumb.ts.",
+   "preview": "library/previews/tool-render_thumbs.jpg",
+   "optIn": true,
+   "since": "7.3",
+   "category": "tool",
+   "file": "template/tools/render_thumbs.mjs",
+   "call": "node tools/render_thumbs.mjs [Prefix]",
+   "timing": {
+     "mode": "oneshot",
+     "seconds": null,
+     "loop": false
+   },
+   "params": [
+     {
+       "name": "prefix",
+       "type": "string",
+       "default": "Story",
+       "desc": "Optional filename prefix for renders/<Prefix>-cover.jpg"
      }
    ]
  }

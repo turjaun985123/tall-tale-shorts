@@ -56,6 +56,8 @@ FX_LEVEL_DB = {
     'gulp': -11, 'boing': -15, 'bubbles': -21, 'sizzle': -18, 'sparkle': -17,
     'thud': -11, 'slam': -9, 'sting': -12, 'tock': -18, 'zip': -14,
     'alarm': -17,
+    'pencil_draw': -18, 'paper_soft': -17, 'cloth_rustle': -18,
+    'door_latch': -14, 'rain_window': -19, 'clock_tick': -18,
 }
 # Default audible length (s) of each synth at mix.py's own defaults — the
 # overlap model for the bus ceiling. A cue's explicit `dur` overrides it.
@@ -65,17 +67,19 @@ FX_DURATION = {
     'plop': 0.14, 'gulp': 0.40, 'boing': 0.42, 'bubbles': 2.0,
     'sizzle': 1.0, 'sparkle': 1.6, 'thud': 0.35, 'slam': 0.5,
     'sting': 0.7, 'tock': 0.09, 'zip': 0.32, 'alarm': 2.0,
+    'pencil_draw': 1.2, 'paper_soft': 0.45, 'cloth_rustle': 0.42,
+    'door_latch': 0.36, 'rain_window': 2.0, 'clock_tick': 2.0,
 }
 # Synths whose mix.py signature takes a duration argument `d` — only these
 # may carry a gain ENVELOPE (see below); a fixed-length synth cannot be
 # staircased because mix.py would replay it in full at every step.
 FX_DUR_AWARE = frozenset(
     ['whoosh', 'slide', 'bubbles', 'sizzle', 'sparkle', 'chirp', 'chug',
-     'alarm', 'inhale'])
+     'alarm', 'inhale', 'pencil_draw', 'rain_window', 'clock_tick'])
 FX_NAMES = sorted(FX_LEVEL_DB)
 # script.json "music" values mix.py resolves itself (a file path is also
 # legal there; the builder passes path-like styles through, flagged).
-MUSIC_STYLES = ('bed', 'bounce', 'tension', 'none')
+MUSIC_STYLES = ('bed', 'bounce', 'tension', 'piano', 'none')
 # The clip-event vocabulary the engine actually emits today (grep evidence
 # in findings6/p4-25.md). 'pop'/'inhale' double as FX names.
 EVENT_VOCABULARY = (

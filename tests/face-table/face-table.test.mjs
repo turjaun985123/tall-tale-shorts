@@ -131,6 +131,9 @@ const same = (lookA, stA, lookB, stB, m) => ok(H(lookA, stA) === H(lookB, stB), 
   differs({}, { mood: 'worried' }, {}, { mood: 'worried', sweat: 0 }, 'C worried forces sweat drop; sweat:0 suppresses it (stream differs)');
   ok(streamOf({}, { mood: 'worried', sweat: 0 }).includes('"@globalAlpha",0'), 'C worried+sweat:0 paints the drop at globalAlpha 0 (pixel-invisible)');
   ok(streamOf({}, { mood: 'worried' }).includes('"@globalAlpha",1'), 'C worried alone paints the drop at globalAlpha 1');
+  // v7.3 fix: sad defaults tears ON unless explicitly suppressed with tears: 0 or tears: false
+  differs({}, { mood: 'sad' }, {}, { mood: 'sad', tears: 0 }, 'C sad forces tears by default; tears:0 suppresses them (v7.3)');
+  same({}, { mood: 'sad', tears: 0 }, {}, { mood: 'sad', tears: false }, 'C sad tears:0 ≡ tears:false (v7.3)');
 }
 
 // ── D · BROW_TABLE (face.ts hand copy) vs painter brow strokes ─────────────

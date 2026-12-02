@@ -72,6 +72,30 @@ export interface ToonLook {
   name?: string; body?: string; shade?: string; pattern?: PatternKind; patCol?: string; patCol2?: string;
   hat?: HatKind; hatCol?: string; band?: string; neck?: NeckKind; neckCol?: string; dots?: number;
   extra?: string[]; head?: string; kid?: boolean; stamps?: number; mustacheCol?: string; hairCol?: string;
+  /** opt-in iris fill colour (v7.2); omitted = black ink eye glyph */
+  eyeCol?: string;
+  /** opt-in expressive sclera+iris style ('expressive' | 'large') vs default 'dot' (v7.2) */
+  eyeStyle?: 'dot' | 'expressive' | 'large';
+  /** opt-in vector hair silhouette (v7.2): 'messy' | 'tiedBack' | 'shoulder' | 'crop' | 'none' */
+  hairStyle?: 'none' | 'messy' | 'tiedBack' | 'shoulder' | 'crop';
+  /** opt-in fitted shorts (cuffs automatically omitted when seated or kneeling; v7.2) */
+  shorts?: boolean; shortsCol?: string;
+  /** opt-in flared dress skirt adapting height across stand / sit / kneel (v7.2); optional dressCol (v7.3) */
+  dress?: boolean; dressCol?: string;
+  /** opt-in full-length trousers + waist band (v7.3) */
+  trousers?: boolean; trousersCol?: string;
+  /** opt-in shoe fill colour with ink outline; omitted = solid INK foot (v7.3) */
+  shoeCol?: string;
+  /** opt-in subtle under-eye line on tired / sad / worried moods (v7.2) */
+  softTired?: boolean;
+  /** opt-in light jawline stubble dots (v7.3) */
+  stubble?: boolean;
+  /** opt-in side hair clip colour painted cleanly above hairStyle bangs (v7.3) */
+  hairClipCol?: string;
+  /** opt-in open work coat over inner shirt + reflective stripe (v7.3) */
+  workJacket?: boolean; jacketCol?: string; stripeCol?: string;
+  /** opt-in insulated work glove fill colour for hand discs (v7.3) */
+  gloveCol?: string;
   // ── appendages (v6, Agent 07 seam b — the Phase 1 spike painters, landed;
   //    findings6/p1-GATE.md + p2-14.md §10.1). All opt-in: a look without
   //    these fields renders exactly as before. characters.ts instantiate()
@@ -1005,17 +1029,37 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
   if (pitched) g.restore();
   // ---- legs (behind the body) — NOT pitched: they stay in the un-pitched frame ----
   g.strokeStyle = INK; g.lineWidth = W.limb.leg;
+  const paintShoe = (cx: number, cy: number, rot = 0) => {
+    if (!L.shoeCol) {
+      g.fillStyle = INK; g.beginPath();
+      if (rot) { g.save(); g.translate(cx, cy); g.rotate(rot); g.ellipse(0, 0, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+      else { g.ellipse(cx, cy, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); }
+      return;
+    }
+    g.save(); g.translate(cx, cy); if (rot) g.rotate(rot);
+    g.beginPath(); g.ellipse(0, 0, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2);
+    g.fillStyle = L.shoeCol; g.fill(); g.strokeStyle = INK; g.lineWidth = 4.5; g.stroke();
+    g.restore();
+  };
+  const strokeLeg = (drawPath: () => void) => {
+    if (L.trousers) {
+      g.strokeStyle = INK; g.lineWidth = W.limb.leg + 8; drawPath(); g.stroke();
+      g.strokeStyle = L.trousersCol || '#282D38'; g.lineWidth = W.limb.leg; drawPath(); g.stroke();
+      g.strokeStyle = INK;
+    } else {
+      drawPath(); g.stroke();
+    }
+  };
   const leg = (sx: number, side: number) => {
     let kx: number, ky: number, fx: number, fy: number;
     if (sit && sitBody) {                                // seat-contact solve (v6 FIX-SIT): thigh angles so the foot plants whenever the floor is reachable; past reach the legs dangle with pointed feet
       const sol = solveSitLegs(hipY, sitBody.thigh, sitBody.shin);
       const kx2 = sx + side * (30 + 6 * Math.cos(sol.thighDeg * R2D)), ky2 = hipY + sol.kneeDy;
       fx = sx + side * (34 + sitBody.shin * Math.sin(sol.shinDeg * R2D) * 0.22); fy = hipY + sol.footDy;
-      g.beginPath(); g.moveTo(sx, hipY); g.lineTo(kx2, ky2); g.lineTo(fx, fy); g.stroke();
+      strokeLeg(() => { g.beginPath(); g.moveTo(sx, hipY); g.lineTo(kx2, ky2); g.lineTo(fx, fy); });
       const k = sol.footTiltDeg / 62;                    // 0 = flat planted foot (the legacy ellipse, unchanged), 1 = pointed dangle
-      g.fillStyle = INK; g.beginPath();
-      if (k > 0) { g.save(); g.translate(fx + side * (10 - 6 * k), fy - 4 + 10 * k); g.rotate(side * sol.footTiltDeg * R2D); g.ellipse(0, 0, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
-      else { g.ellipse(fx + side * 10, fy - 4, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); }
+      if (k > 0) paintShoe(fx + side * (10 - 6 * k), fy - 4 + 10 * k, side * sol.footTiltDeg * R2D);
+      else paintShoe(fx + side * 10, fy - 4);
       return;
     }
     else if (S.legs === 'kneel' && kneelBody) {
@@ -1033,18 +1077,17 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
       if (side === ks) {
         const kx2 = sx - ks * 20 * kd, ky2 = hipY + (GEO.feetY - hipY) * kd;
         fx = kx2 - kneelBody.shin * 0.9 * kd; fy = ky2 - 4 * kd; // the tucked foot trails BACKWARD (−x) on either side
-        g.beginPath(); g.moveTo(sx, hipY); g.lineTo(kx2, ky2); g.lineTo(fx, fy); g.stroke();
-        g.fillStyle = INK; g.beginPath(); g.ellipse(fx - 6, fy, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill();
+        strokeLeg(() => { g.beginPath(); g.moveTo(sx, hipY); g.lineTo(kx2, ky2); g.lineTo(fx, fy); });
+        paintShoe(fx - 6, fy);
         return;
       }
       const sol = solveSitLegs(hipY, kneelBody.thigh, kneelBody.shin);
       const kx2 = sx + side * (30 + 6 * Math.cos(sol.thighDeg * R2D)), ky2 = hipY + sol.kneeDy;
       fx = sx + side * (34 + kneelBody.shin * Math.sin(sol.shinDeg * R2D) * 0.22); fy = hipY + sol.footDy;
-      g.beginPath(); g.moveTo(sx, hipY); g.lineTo(kx2, ky2); g.lineTo(fx, fy); g.stroke();
+      strokeLeg(() => { g.beginPath(); g.moveTo(sx, hipY); g.lineTo(kx2, ky2); g.lineTo(fx, fy); });
       const k = sol.footTiltDeg / 62;
-      g.fillStyle = INK; g.beginPath();
-      if (k > 0) { g.save(); g.translate(fx + side * (10 - 6 * k), fy - 4 + 10 * k); g.rotate(side * sol.footTiltDeg * R2D); g.ellipse(0, 0, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
-      else { g.ellipse(fx + side * 10, fy - 4, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill(); }
+      if (k > 0) paintShoe(fx + side * (10 - 6 * k), fy - 4 + 10 * k, side * sol.footTiltDeg * R2D);
+      else paintShoe(fx + side * 10, fy - 4);
       return;
     }
     else if (S.legs === 'walk' || S.legs === 'run') {
@@ -1066,8 +1109,8 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
       }
     } else if (jump) { kx = sx + side * 40; ky = hipY + 170; fx = sx + side * 18; fy = 940; }
     else { kx = sx + side * 4; ky = hipY + DEFAULT_RIG.proportions.thigh; fx = sx + side * 10; fy = GEO.feetY; }
-    g.beginPath(); g.moveTo(sx, hipY); g.quadraticCurveTo(kx, ky, fx, fy); g.stroke();
-    g.fillStyle = INK; g.beginPath(); g.ellipse(fx + side * 10, fy - 4, GEO.footRx, GEO.footRy, 0, 0, Math.PI * 2); g.fill();
+    strokeLeg(() => { g.beginPath(); g.moveTo(sx, hipY); g.quadraticCurveTo(kx, ky, fx, fy); });
+    paintShoe(fx + side * 10, fy - 4);
   };
   leg(bx + RIG_JOINTS.hipL.anchor!.dx, -1); leg(bx + RIG_JOINTS.hipR.anchor!.dx, 1);
 
@@ -1089,11 +1132,19 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
   body.closePath();
   g.fillStyle = L.body; g.fill(body);
   g.save(); g.clip(body);
-  drawPattern(g, L, bx, top, bot, bw);
+  if (!L.workJacket) drawPattern(g, L, bx, top, bot, bw);
   g.fillStyle = L.shade || shadeOf(L.body, 0.8); g.globalAlpha = 0.85;
   g.beginPath(); g.ellipse(bx + bw + 40, (top + bot) / 2 + 20, 70, 260, 0, 0, Math.PI * 2); g.fill();
   g.globalAlpha = 0.25; g.fillStyle = '#FFFFFF'; g.beginPath(); g.ellipse(bx - 50, top + 90, 16, 60, 0.2, 0, Math.PI * 2); g.fill();
-  g.globalAlpha = 1; g.restore();
+  g.globalAlpha = 1;
+  if (L.workJacket) {
+    drawPattern(g, L, bx, top, bot, bw);
+    const jc = L.jacketCol || '#233654';
+    g.fillStyle = shadeOf(jc, 0.72); g.globalAlpha = 0.72;
+    g.beginPath(); g.ellipse(bx + bw + 42, (top + bot) / 2 + 20, 66, 260, 0, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1;
+  }
+  g.restore();
   if (L.headContour) {
     // ink ring on the body contour entry (v7 P3 Seat 2): the ring ships WITH
     // the head contour as one change — a contour-less look keeps the exact
@@ -1114,6 +1165,61 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
     g.fillStyle = INK; g.fill(inkRingPath(beanPts, bx, (top + bot) / 2, W.body), 'evenodd');
   } else {
     g.strokeStyle = INK; g.lineWidth = W.body; g.stroke(body);
+  }
+  const drawWaistBand = (col: string, wTop: number, wBot: number) => {
+    const shade = shadeOf(col, 0.78);
+    const waist = new Path2D();
+    waist.moveTo(bx - bw + 2, wTop);
+    waist.lineTo(bx + bw - 2, wTop);
+    waist.quadraticCurveTo(bx + bw + 4, (wTop + wBot) / 2, bx + bw - 4, wBot);
+    waist.lineTo(bx - bw + 4, wBot);
+    waist.quadraticCurveTo(bx - bw - 4, (wTop + wBot) / 2, bx - bw + 2, wTop);
+    waist.closePath();
+    g.fillStyle = col; g.fill(waist);
+    g.save(); g.clip(waist);
+    g.fillStyle = shade; g.globalAlpha = 0.72;
+    g.fillRect(bx + 18, wTop - 10, bw, wBot - wTop + 20);
+    g.globalAlpha = 1; g.restore();
+    g.strokeStyle = INK; g.lineWidth = 7; g.stroke(waist);
+  };
+  if (L.shorts) {
+    const shortCol = L.shortsCol || L.patCol || '#6E4B35';
+    const wBot = sit || S.legs === 'kneel' ? bot + 14 : bot + 10;
+    drawWaistBand(shortCol, bot - 72, wBot);
+    // Only paint downward thigh cuffs while standing/walking; seated & kneeling legs fold forward away from hips
+    if (!sit && S.legs !== 'kneel') {
+      [-1, 1].forEach((s) => {
+        const cx = bx + s * 42;
+        const cy = wBot + 10;
+        g.fillStyle = shortCol; g.strokeStyle = INK; g.lineWidth = 6.5;
+        g.beginPath(); g.roundRect(cx - 26, cy - 16, 52, 34, 10);
+        g.fill(); g.stroke();
+      });
+    }
+  } else if (L.trousers) {
+    drawWaistBand(L.trousersCol || '#282D38', bot - 62, sit || S.legs === 'kneel' ? bot + 14 : bot + 10);
+  } else if (L.dress) {
+    const skCol = L.dressCol || L.body;
+    const skShade = L.dressCol ? shadeOf(L.dressCol, 0.82) : (L.shade || shadeOf(L.body, 0.8));
+    const flareH = sit ? 54 : S.legs === 'kneel' ? 68 : 106;
+    const flareW = bw + (sit ? 18 : 26);
+    const skTop = bot - 56;
+    const skBot = bot + flareH;
+    const skirt = new Path2D();
+    skirt.moveTo(bx - bw + 8, skTop);
+    skirt.lineTo(bx + bw - 8, skTop);
+    skirt.quadraticCurveTo(bx + flareW, skTop + flareH * 0.65, bx + flareW - 6, skBot);
+    skirt.quadraticCurveTo(bx, skBot + 16, bx - flareW + 6, skBot);
+    skirt.quadraticCurveTo(bx - flareW, skTop + flareH * 0.65, bx - bw + 8, skTop);
+    skirt.closePath();
+    g.fillStyle = skCol; g.fill(skirt);
+    g.save(); g.clip(skirt);
+    g.fillStyle = skShade; g.globalAlpha = 0.75;
+    g.beginPath(); g.ellipse(bx + flareW - 14, (skTop + skBot) / 2 + 10, 48, flareH + 40, 0, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1; g.restore();
+    g.strokeStyle = INK; g.lineWidth = W.body; g.stroke(skirt);
+    g.strokeStyle = INK; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(bx - bw + 12, skTop + 6); g.quadraticCurveTo(bx, skTop + 16, bx + bw - 12, skTop + 6); g.stroke();
   }
   drawNeckwear(g, L, bx, top);
 
@@ -1143,7 +1249,12 @@ export function drawToonLayer(g: CanvasRenderingContext2D, look: ToonLook = {}, 
     g.strokeStyle = INK; g.lineWidth = W.limb.arm;
     g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(ex, ey, hx, hy); g.stroke();
     if (hold) { g.save(); hold(g, hx, hy, side * (a + e) * R2D, side); g.restore(); }
-    g.fillStyle = INK; g.beginPath(); g.ellipse(hx, hy, GEO.handRx, GEO.handRy, 0, 0, Math.PI * 2); g.fill();
+    if (L.gloveCol) {
+      g.fillStyle = L.gloveCol; g.strokeStyle = INK; g.lineWidth = 4.5;
+      g.beginPath(); g.ellipse(hx, hy, GEO.handRx + 3, GEO.handRy + 3, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    } else {
+      g.fillStyle = INK; g.beginPath(); g.ellipse(hx, hy, GEO.handRx, GEO.handRy, 0, 0, Math.PI * 2); g.fill();
+    }
     // returned hands are the PITCHED positions when pitched (attach3D /
     // seat-contact consumers read these); at pitch 0 the exact legacy pair.
     hands[side < 0 ? 'L' : 'R'] = pitched ? rotPt(hx, hy) : [hx, hy];
@@ -1223,6 +1334,18 @@ function drawHeadPart(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedS
     }
   }
   if (L.hat === 'bun') { g.fillStyle = L.hatCol || '#6B4A3A'; g.beginPath(); g.arc(hx + 10 + turn * 18, hy - rp - 8 + crownOff, 46, 0, Math.PI * 2); g.fill(); g.strokeStyle = INK; g.lineWidth = LW; g.stroke(); }
+  if (L.hairStyle === 'shoulder') {
+    const col = L.hairCol || '#211B1A';
+    const x0 = hx + turn * 10;
+    g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = 7;
+    [-1, 1].forEach((s) => {
+      g.beginPath();
+      g.moveTo(x0 + s * rp * 0.55, hy - rp * 0.55);
+      g.quadraticCurveTo(x0 + s * (rp + 30), hy + rp * 0.35, x0 + s * (rp + 18), hy + rp * 1.48);
+      g.quadraticCurveTo(x0 + s * (rp - 16), hy + rp * 1.56, x0 + s * rp * 0.45, hy + rp * 1.05);
+      g.closePath(); g.fill(); g.stroke();
+    });
+  }
   const head = new Path2D();
   if (contourPts) {
     contourPts.forEach(([x, y], i) => { if (i) head.lineTo(x, y); else head.moveTo(x, y); });
@@ -1243,6 +1366,76 @@ function drawHeadPart(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedS
   }
   drawFace(g, L, S, fx, hy);
   drawHat(g, L, hx + turn * 18, hy + crownOff, rp);
+  if (L.hairStyle && L.hairStyle !== 'none') {
+    const col = L.hairCol || '#1B1718';
+    const hxC = hx + turn * 18;
+    const crownY = hy - rp * 0.97 + crownOff;
+    if (L.hairStyle === 'crop') {
+      g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = W.head;
+      g.beginPath();
+      g.moveTo(hxC - rp * 0.95, hy - rp * 0.14);
+      g.quadraticCurveTo(hxC - rp * 0.88, crownY - 12, hxC + 10, crownY - 6);
+      g.quadraticCurveTo(hxC + rp * 0.90, crownY - 8, hxC + rp * 0.95, hy - rp * 0.16);
+      g.quadraticCurveTo(hxC + rp * 0.52, crownY + 26, hxC + 6, crownY + 20);
+      g.quadraticCurveTo(hxC - rp * 0.48, crownY + 28, hxC - rp * 0.95, hy - rp * 0.14);
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = shadeOf(col, 0.85);
+      [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(hxC + s * rp * 0.88, hy - rp * 0.04, 10, 20, s * 0.15, 0, Math.PI * 2); g.fill(); });
+    } else if (L.hairStyle === 'shoulder') {
+      g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = W.head;
+      g.beginPath();
+      g.moveTo(hxC - rp * 1.02, hy + rp * 0.06);
+      g.quadraticCurveTo(hxC - rp * 0.96, crownY - 22, hxC, crownY - 14);
+      g.quadraticCurveTo(hxC + rp * 0.96, crownY - 22, hxC + rp * 1.02, hy + rp * 0.06);
+      g.quadraticCurveTo(hxC + rp * 0.58, crownY + 26, hxC + 14, crownY + 34);
+      g.lineTo(hxC + 4, crownY + 14);
+      g.quadraticCurveTo(hxC - rp * 0.45, crownY + 32, hxC - rp * 1.02, hy + rp * 0.06);
+      g.closePath(); g.fill(); g.stroke();
+    } else if (L.hairStyle === 'tiedBack') {
+      g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = W.head;
+      g.beginPath();
+      g.moveTo(hxC - rp * 1.00, hy - rp * 0.04);
+      g.quadraticCurveTo(hxC - rp * 0.94, crownY - 20, hxC, crownY - 12);
+      g.quadraticCurveTo(hxC + rp * 0.94, crownY - 20, hxC + rp * 1.00, hy - rp * 0.04);
+      g.quadraticCurveTo(hxC + rp * 0.56, crownY + 22, hxC + 8, crownY + 26);
+      g.lineTo(hxC - 2, crownY + 10);
+      g.quadraticCurveTo(hxC - rp * 0.52, crownY + 26, hxC - rp * 1.00, hy - rp * 0.04);
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = L.band || shadeOf(L.body, 0.85); g.strokeStyle = INK; g.lineWidth = 4.5;
+      g.beginPath(); g.roundRect(hxC - 16, crownY - 18, 52, 14, 7); g.fill(); g.stroke();
+    } else if (L.hairStyle === 'messy') {
+      g.fillStyle = col; g.strokeStyle = INK; g.lineWidth = W.head;
+      g.beginPath();
+      g.moveTo(hxC - rp * 0.98, hy - rp * 0.14);
+      g.quadraticCurveTo(hxC - rp * 0.92, crownY - 14, hxC - rp * 0.45, crownY - 12);
+      g.lineTo(hxC - rp * 0.34, crownY - 36);
+      g.lineTo(hxC - rp * 0.08, crownY - 18);
+      g.lineTo(hxC + rp * 0.10, crownY - 40);
+      g.lineTo(hxC + rp * 0.32, crownY - 16);
+      g.lineTo(hxC + rp * 0.56, crownY - 30);
+      g.quadraticCurveTo(hxC + rp * 0.90, crownY - 10, hxC + rp * 0.98, hy - rp * 0.16);
+      g.quadraticCurveTo(hxC + rp * 0.62, crownY + 28, hxC + rp * 0.34, crownY + 34);
+      g.lineTo(hxC + rp * 0.22, crownY + 14);
+      g.lineTo(hxC + rp * 0.02, crownY + 38);
+      g.lineTo(hxC - rp * 0.16, crownY + 16);
+      g.lineTo(hxC - rp * 0.44, crownY + 34);
+      g.quadraticCurveTo(hxC - rp * 0.72, crownY + 26, hxC - rp * 0.98, hy - rp * 0.14);
+      g.closePath(); g.fill(); g.stroke();
+    }
+  }
+  if (L.hairClipCol) {
+    const clipX = hx + turn * 18;
+    g.save();
+    g.translate(clipX + rp * 0.62, hy - rp * 0.60);
+    g.rotate(0.45);
+    g.fillStyle = L.hairClipCol;
+    g.strokeStyle = INK;
+    g.lineWidth = 4.5;
+    g.beginPath(); g.roundRect(-20, -8, 40, 16, 7); g.fill(); g.stroke();
+    g.fillStyle = '#F5D076';
+    g.beginPath(); g.arc(10, 0, 3.2, 0, 7); g.fill();
+    g.restore();
+  }
   g.restore();
   g.restore();
 }
@@ -1277,6 +1470,33 @@ function drawPattern(g: CanvasRenderingContext2D, L: ResolvedLook, bx: number, t
   } else if (L.pattern === 'apron') {
     g.fillStyle = L.patCol || '#F4EFE4'; g.beginPath(); g.roundRect(bx - 70, top + 90, 140, bot - top, 18); g.fill();
     g.strokeStyle = shadeOf(L.patCol || '#F4EFE4', 0.8); g.lineWidth = 4; g.beginPath(); g.roundRect(bx - 40, top + 190, 80, 60, 8); g.stroke();
+  }
+  if (L.workJacket) {
+    const jc = L.jacketCol || '#253954';
+    const sc = L.stripeCol || '#F0D54A';
+    // Open jacket panels reveal inner shirt and pocket seam inside the torso clip
+    g.fillStyle = jc;
+    g.beginPath(); g.moveTo(bx - 140, top - 10); g.lineTo(bx - 18, top + 20); g.lineTo(bx - 12, top + 92); g.lineTo(bx - 12, bot + 20); g.lineTo(bx - 140, bot + 20); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(bx + 140, top - 10); g.lineTo(bx + 18, top + 20); g.lineTo(bx + 12, top + 92); g.lineTo(bx + 12, bot + 20); g.lineTo(bx + 140, bot + 20); g.closePath(); g.fill();
+    g.fillStyle = shadeOf(jc, 1.15); g.strokeStyle = INK; g.lineWidth = 3.5;
+    [-1, 1].forEach((s) => {
+      g.beginPath();
+      g.moveTo(bx + s * 20, top + 12);
+      g.lineTo(bx + s * 46, top + 26);
+      g.lineTo(bx + s * 14, top + 86);
+      g.closePath();
+      g.fill(); g.stroke();
+    });
+    g.fillStyle = sc;
+    g.fillRect(bx - 140, top + 148, 128, 22);
+    g.fillRect(bx + 12, top + 148, 128, 22);
+    g.fillStyle = 'rgba(255,255,235,0.45)';
+    g.fillRect(bx - 140, top + 151, 128, 5);
+    g.fillRect(bx + 12, top + 151, 128, 5);
+    g.strokeStyle = shadeOf(jc, 0.7); g.lineWidth = 3;
+    g.beginPath(); g.moveTo(bx - 12, top + 20); g.lineTo(bx - 12, bot); g.moveTo(bx + 12, top + 20); g.lineTo(bx + 12, bot); g.stroke();
+    g.fillStyle = '#E8DFC8'; g.strokeStyle = INK; g.lineWidth = 2.5;
+    g.fillRect(bx + 24, top + 106, 36, 10); g.strokeRect(bx + 24, top + 106, 36, 10);
   }
 }
 
@@ -1384,9 +1604,14 @@ function paintEyeArc(g: CanvasRenderingContext2D, x: number, y: number) {
 function paintEyeSpiral(g: CanvasRenderingContext2D, x: number, y: number, side: number) {
   g.lineWidth = 6; g.beginPath(); for (let a = 0; a < 12; a += 0.3) { const rr = a * 1.6; g.lineTo(x + Math.cos(a * side) * rr, y + Math.sin(a * side) * rr); } g.stroke();
 }
-function paintEyeWide(g: CanvasRenderingContext2D, x: number, y: number, lx: number, ly: number, row: FaceRow) {
+function paintEyeWide(g: CanvasRenderingContext2D, x: number, y: number, lx: number, ly: number, row: FaceRow, L?: ResolvedLook) {
   g.fillStyle = '#FFFFFF'; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y, 26, 30, 0, 0, 7); g.fill(); g.stroke();
-  g.fillStyle = INK; g.beginPath(); g.arc(x + lx * 8, y + ly * 8, row.pupilR ?? 7, 0, 7); g.fill();
+  if (L?.eyeCol) {
+    g.fillStyle = L.eyeCol; g.beginPath(); g.arc(x + lx * 8, y + ly * 8, (row.pupilR ?? 7) + 2, 0, 7); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.arc(x + lx * 8, y + ly * 8, Math.max(4, (row.pupilR ?? 7) - 2), 0, 7); g.fill();
+  } else {
+    g.fillStyle = INK; g.beginPath(); g.arc(x + lx * 8, y + ly * 8, row.pupilR ?? 7, 0, 7); g.fill();
+  }
   if (row.sparkle) { g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(x + lx * 8 - 3, y + ly * 8 - 3, 3, 0, 7); g.fill(); }
 }
 function paintEyeClosed(g: CanvasRenderingContext2D, x: number, y: number) {
@@ -1396,7 +1621,29 @@ function paintEyePupil(g: CanvasRenderingContext2D, x: number, y: number, S: Res
   const [lx, ly] = S.look; const bl = S.blink || 0;
   // pupil (suspicious: the viewer's-left eye is narrowed to a slit)
   const px = x + lx * 9, py = y + ly * 8;
-  g.beginPath(); g.ellipse(px, py, 13, 17 * (1 - bl * 0.6) * (row.slitLeft && side < 0 ? 0.55 : 1) * (row.pupilScaleY ?? 1), 0, 0, 7); g.fill();
+  const ry = 17 * (1 - bl * 0.6) * (row.slitLeft && side < 0 ? 0.55 : 1) * (row.pupilScaleY ?? 1);
+  if (L.eyeStyle === 'large' || L.eyeStyle === 'expressive') {
+    const large = L.eyeStyle === 'large';
+    const ew = large ? 22 : 19;
+    const eh = (large ? 25 : 21) * (1 - bl * 0.65) * (row.slitLeft && side < 0 ? 0.55 : 1);
+    g.fillStyle = '#FFFFFF'; g.strokeStyle = INK; g.lineWidth = 4.5;
+    g.beginPath(); g.ellipse(x, y, ew, eh, 0, 0, 7); g.fill(); g.stroke();
+    const ir = large ? 14 : 12;
+    const irY = Math.min(eh - 2, ir * (1 - bl * 0.55));
+    g.fillStyle = L.eyeCol || '#4B2E1E';
+    g.beginPath(); g.ellipse(px, py, ir, irY, 0, 0, 7); g.fill();
+    g.fillStyle = INK;
+    g.beginPath(); g.ellipse(px, py, ir * 0.56, irY * 0.58, 0, 0, 7); g.fill();
+    g.fillStyle = '#FFFFFF';
+    g.beginPath(); g.arc(px - 4, py - 4, large ? 4.2 : 3.2, 0, 7); g.fill();
+  } else if (L.eyeCol) {
+    g.fillStyle = L.eyeCol;
+    g.beginPath(); g.ellipse(px, py, 14, ry, 0, 0, 7); g.fill();
+    g.fillStyle = INK;
+    g.beginPath(); g.ellipse(px, py, 8, ry * 0.62, 0, 0, 7); g.fill();
+  } else {
+    g.beginPath(); g.ellipse(px, py, 13, ry, 0, 0, 7); g.fill();
+  }
   if (row.lid !== undefined) {           // heavy lid over the top half
     const lid = row.lid;
     g.fillStyle = L.head; g.fillRect(x - 24, y - 28, 48, 26 + lid);
@@ -1415,7 +1662,7 @@ function eye(g: CanvasRenderingContext2D, x: number, y: number, S: ResolvedState
   // are not carried into the table; they painted nothing.)
   if (row.eye === 'arc') { paintEyeArc(g, x, y); return; }
   if (row.eye === 'spiral') { paintEyeSpiral(g, x, y, side); return; }
-  if (row.eye === 'wide') { paintEyeWide(g, x, y, lx, ly, row); return; }
+  if (row.eye === 'wide') { paintEyeWide(g, x, y, lx, ly, row, L.eyeCol || L.eyeStyle ? L : undefined); return; }
   if (bl > 0.6) { paintEyeClosed(g, x, y); return; }
   paintEyePupil(g, x, y, S, side, L, row);
 }
@@ -1470,6 +1717,10 @@ function drawFace(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedState
     g.stroke();
   });
   eye(g, fx - ex, ey, S, -1, L, row); eye(g, fx + ex, ey, S, 1, L, row);
+  if (L.softTired && (S.mood === 'tired' || S.mood === 'sad' || S.mood === 'worried')) {
+    g.strokeStyle = 'rgba(145,105,88,0.28)'; g.lineWidth = 2.6;
+    [-1, 1].forEach((s) => { g.beginPath(); g.arc(fx + s * ex, ey + 14, 16, 0.35, Math.PI - 0.35); g.stroke(); });
+  }
   if (L.extra.includes('glasses')) { g.strokeStyle = INK; g.lineWidth = 5; [-1, 1].forEach((s) => { g.beginPath(); g.arc(fx + s * ex, ey, 30, 0, 7); g.stroke(); }); g.beginPath(); g.moveTo(fx - 16, ey - 4); g.lineTo(fx + 16, ey - 4); g.stroke(); }
   if (L.extra.includes('monocle')) { g.strokeStyle = '#C9A13B'; g.lineWidth = 5; g.beginPath(); g.arc(fx + ex, ey, 30, 0, 7); g.stroke(); g.beginPath(); g.moveTo(fx + ex + 22, ey + 22); g.quadraticCurveTo(fx + ex + 40, ey + 90, fx + ex + 10, ey + 140); g.stroke(); }
   if (L.extra.includes('blush') || row.blush) { g.fillStyle = 'rgba(240,120,130,0.35)'; [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(fx + s * 78, ey + 40, 22, 12, 0, 0, 7); g.fill(); }); }
@@ -1478,6 +1729,14 @@ function drawFace(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedState
   // shock's own talk-continuous open mouth first, laugh's fixed mouth
   // second (talk-inert), then the POST-TABLE talk override, then the
   // row's mouth glyph.
+  if (L.stubble) {
+    g.fillStyle = 'rgba(34, 30, 42, 0.34)';
+    [
+      [-58, 72], [-44, 86], [-28, 96], [-12, 102], [12, 102], [28, 96], [44, 86], [58, 72],
+      [-48, 66], [-32, 78], [-18, 88], [0, 94], [18, 88], [32, 78], [48, 66],
+      [-36, 94], [0, 104], [36, 94],
+    ].forEach(([dx, dy]) => { g.beginPath(); g.arc(fx + dx, ey + dy, 2.1, 0, 7); g.fill(); });
+  }
   const my = ey + 62, t = S.talk || 0;
   g.strokeStyle = INK; g.fillStyle = INK; g.lineWidth = 8;
   if (row.mouth === 'shockOpen') paintMouth(g, row.mouth, fx, my, t);
@@ -1491,7 +1750,30 @@ function drawFace(g: CanvasRenderingContext2D, L: ResolvedLook, S: ResolvedState
   }
   if (L.extra.includes('pencil')) { g.save(); g.translate(fx + 132, hy - 50); g.rotate(-0.5); g.fillStyle = '#F2C230'; g.fillRect(-8, -60, 16, 120); g.fillStyle = '#E58A9A'; g.fillRect(-8, -70, 16, 14); g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(-8, -70, 16, 130); g.restore(); }
   if (S.sweat || row.forceSweat) { const k = S.sweat ?? 1; g.globalAlpha = Math.min(1, k); g.fillStyle = '#8FD3F4'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); const sx = fx + 104, sy = hy - 70; g.moveTo(sx, sy - 26); g.quadraticCurveTo(sx + 18, sy, sx, sy + 12); g.quadraticCurveTo(sx - 18, sy, sx, sy - 26); g.fill(); g.stroke(); g.globalAlpha = 1; }
-  if (S.tears || row.forceTears) { g.fillStyle = '#8FD3F4'; [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(fx + s * (ex + 6), ey + 40, 7, 14, 0, 0, 7); g.fill(); }); }
+  if (typeof S.tears === 'number' && S.tears > 0 && S.tears < 1) {
+    const tearLevel = S.tears;
+    g.save();
+    [-1, 1].forEach((s) => {
+      const rimA = Math.min(0.72, tearLevel * 1.4);
+      g.fillStyle = `rgba(143, 211, 244, ${rimA.toFixed(3)})`;
+      g.beginPath();
+      g.ellipse(fx + s * ex, ey + 20, 14, 3 + Math.min(1, tearLevel * 2) * 3, 0, 0, Math.PI);
+      g.fill();
+      if (tearLevel > 0.22) {
+        const dropP = Math.min(1, (tearLevel - 0.22) / 0.78);
+        const dropY = ey + 26 + dropP * 26;
+        const dropR = 3.5 + dropP * 4;
+        g.globalAlpha = Math.min(0.92, dropP * 1.25);
+        g.fillStyle = '#8FD3F4';
+        g.beginPath();
+        g.ellipse(fx + s * (ex + 7), dropY, dropR, dropR * 1.85, 0, 0, 7);
+        g.fill();
+      }
+    });
+    g.restore();
+  } else if (S.tears !== 0 && S.tears !== false && (S.tears || row.forceTears)) {
+    g.fillStyle = '#8FD3F4'; [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(fx + s * (ex + 6), ey + 40, 7, 14, 0, 0, 7); g.fill(); });
+  }
 }
 
 function drawHat(g: CanvasRenderingContext2D, L: ResolvedLook, hx: number, hy: number, r: number) {
@@ -1526,7 +1808,9 @@ function drawHat(g: CanvasRenderingContext2D, L: ResolvedLook, hx: number, hy: n
     const fx = hx + r * 0.5, fy = top + 26, c2 = L.hatCol || '#D8343F'; g.fillStyle = c2; g.lineWidth = 6;
     [-1, 1].forEach((s2) => { g.beginPath(); g.moveTo(fx, fy); g.bezierCurveTo(fx + s2 * 30, fy - 46, fx + s2 * 66, fy - 30, fx + s2 * 60, fy); g.bezierCurveTo(fx + s2 * 66, fy + 30, fx + s2 * 30, fy + 40, fx, fy); g.fill(); g.stroke(); });
     g.beginPath(); g.arc(fx, fy, 15, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = L.hairCol || '#6B4A3A'; [-1, 1].forEach((s2) => { g.beginPath(); g.ellipse(hx + s2 * (r + 4), hy + 10, 22, 50, s2 * -0.2, 0, 7); g.fill(); g.stroke(); });
+    if (!L.hairStyle || L.hairStyle === 'none') {
+      g.fillStyle = L.hairCol || '#6B4A3A'; [-1, 1].forEach((s2) => { g.beginPath(); g.ellipse(hx + s2 * (r + 4), hy + 10, 22, 50, s2 * -0.2, 0, 7); g.fill(); g.stroke(); });
+    }
   } else if (L.hat === 'mailcap') {
     g.fillStyle = c; g.beginPath(); g.roundRect(hx - r * 0.72, top - 40, r * 1.44, 70, [20, 20, 4, 4]); g.fill(); g.stroke();
     g.fillStyle = INK; g.beginPath(); g.ellipse(hx - 10, top + 34, r * 0.82, 18, 0.04, 0, Math.PI); g.fill();

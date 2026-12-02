@@ -116,8 +116,8 @@ TEASE_RE = re.compile(r'what happened next|nobody knew|no one knew|little did|un
 STOPWORDS = {'the', 'a', 'an', 'and', 'or', 'but', 'so', 'of', 'to', 'in', 'on', 'at',
              'was', 'were', 'is', 'it', 'he', 'she', 'they', 'his', 'her', 'their',
              'had', 'has', 'with', 'for', 'from', 'that', 'this'}
-TONE_MUSIC_OK = {'funny': {'bounce'}, 'amazing': {'tension', 'bounce'},
-                 'serious': {'bed', 'tension'}}
+TONE_MUSIC_OK = {'funny': {'bounce'}, 'amazing': {'tension', 'bounce', 'piano'},
+                 'serious': {'bed', 'tension', 'piano'}}
 TONE_VOICE_OK = {'funny': {'am_michael', 'am_puck', 'af_heart'},
                  'amazing': {'am_michael', 'af_heart', 'bm_fable'},
                  'serious': {'bm_george', 'bm_fable', 'bf_emma'}}
@@ -327,7 +327,7 @@ def run_lint(S, mode, tl_lines, tl_words, actual_dur, target_override, lenient_c
         eff_music = music or 'bed'  # legacy consumer default (mix.py) — pre-v5 path
         if eff_music == 'bounce':
             tone = 'funny'
-        elif eff_music in ('bed', 'tension') and voice in ('bm_george', 'bm_fable'):
+        elif eff_music in ('bed', 'tension', 'piano') and voice in ('bm_george', 'bm_fable', 'af_heart', 'bf_emma'):
             tone = 'serious'
         elif eff_music == 'tension':
             tone = 'amazing'

@@ -266,7 +266,7 @@ First existing path in this exact ordered list wins
 | `CHROME` | Explicit browser path; wins over all discovery. |
 | `CHROME_FLAGS` | Extra Chrome flags, whitespace-split. An explicit value always wins and suppresses the GPU default. |
 | `SOFTWARE_GL` | Only `1`/`true` count. Forces `--use-angle=swiftshader`; conflicts loudly with `CHROME_FLAGS`. |
-| `FPS` | Default 30. Must be a positive finite number or the process exits 1 immediately. Drives `video` frame count/timing. |
+| `FPS` | Default 30. Positive finite number; drives `video` frame count `round((a1-a0)*FPS)` and output cadence (use `FPS=24` for 24 fps cinema deliverables, e.g. `70 s = 1,680` frames). |
 | `FACELESS_HOME` | Base for the bundled-Chrome discovery slot (default `~/.faceless-shorts`). |
 | `QS` | Raw string appended to the page URL after `?capture=1` (engine query-string overrides). |
 | `CAP_CHECK` | `strict` (exact, lower-cased) folds caption WIDTH (> 850 px) / FIT (< 0.68) violations into the `check` verdict as FAIL; otherwise WARN, verdict-neutral. |

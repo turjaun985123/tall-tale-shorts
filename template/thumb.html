@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Tall Tale Poster Studio</title>
+<style>
+@font-face { font-family: 'Inter'; font-weight: 900; src: url('fonts/Inter-Black.otf'); }
+@font-face { font-family: 'Inter'; font-weight: 800; src: url('fonts/Inter-ExtraBold.otf'); }
+@font-face { font-family: 'Caladea'; font-weight: 700; src: url('fonts/Caladea-Bold.ttf'); }
+html, body { margin: 0; background: #000; }
+</style></head>
+<body>
+<canvas id="cv" width="1080" height="1920"></canvas>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="module" src="build/thumb.js"></script>
+<script>
+window.__loadFonts = async () => {
+  await Promise.all([
+    document.fonts.load('900 112px Inter'),
+    document.fonts.load('800 84px Inter'),
+    document.fonts.load('italic 700 44px Caladea'),
+  ]);
+  if (window.THUMB?.init) await window.THUMB.init();
+  return Boolean(window.THUMB && window.THUMB.ready);
+};
+</script>
+</body></html>

@@ -60,7 +60,10 @@ const PATTERNS: readonly PatternKind[] = ['plain', 'check', 'stripes', 'overalls
 const LOOK_KEYS: ReadonlySet<string> = new Set([
   'name', 'body', 'shade', 'pattern', 'patCol', 'patCol2', 'hat', 'hatCol',
   'band', 'neck', 'neckCol', 'dots', 'extra', 'head', 'kid', 'stamps',
-  'mustacheCol', 'hairCol', 'headContour', 'outline',
+  'mustacheCol', 'hairCol', 'eyeCol', 'eyeStyle', 'hairStyle',
+  'shorts', 'shortsCol', 'dress', 'dressCol', 'trousers', 'trousersCol',
+  'shoeCol', 'softTired', 'stubble', 'hairClipCol', 'workJacket', 'jacketCol',
+  'stripeCol', 'gloveCol', 'headContour', 'outline',
 ]);
 
 /** The identity fields — cast.ts lookSignature's signed set, verbatim.
@@ -185,8 +188,17 @@ export function validateCharacterDef(def: unknown): string[] {
     // per-parameter clamps AND the R1 joint deviation budget (toon.ts).
     if (look.headContour !== undefined) for (const s of validateHeadContour(look.headContour)) at(`look.headContour: ${s}`);
     if (look.outline !== undefined) for (const s of validateOutlineWidths(look.outline)) at(`look.${s}`);
-    for (const k of ['body', 'shade', 'patCol', 'patCol2', 'hatCol', 'band', 'neckCol', 'head', 'mustacheCol', 'hairCol', 'name'] as const) {
+    for (const k of ['body', 'shade', 'patCol', 'patCol2', 'hatCol', 'band', 'neckCol', 'head', 'mustacheCol', 'hairCol', 'eyeCol', 'shortsCol', 'name'] as const) {
       if (look[k] !== undefined && typeof look[k] !== 'string') at(`look.${k} must be a string`);
+    }
+    for (const k of ['shorts', 'dress', 'softTired'] as const) {
+      if (look[k] !== undefined && typeof look[k] !== 'boolean') at(`look.${k} must be a boolean`);
+    }
+    if (look.eyeStyle !== undefined && !['dot', 'expressive', 'large'].includes(look.eyeStyle as string)) {
+      at(`look.eyeStyle ${JSON.stringify(look.eyeStyle)} must be 'dot' | 'expressive' | 'large'`);
+    }
+    if (look.hairStyle !== undefined && !['none', 'messy', 'tiedBack', 'shoulder', 'crop'].includes(look.hairStyle as string)) {
+      at(`look.hairStyle ${JSON.stringify(look.hairStyle)} must be 'none' | 'messy' | 'tiedBack' | 'shoulder' | 'crop'`);
     }
     for (const k of ['dots', 'stamps'] as const) {
       if (look[k] !== undefined && !isNum(look[k])) at(`look.${k} must be a number`);

@@ -62,7 +62,7 @@ class VocabularyDriftTest(unittest.TestCase):
     def test_fx_names_match_mix_py(self):
         fx = self._dict_keys('FX')
         self.assertEqual(sorted(fx), ar.FX_NAMES)
-        self.assertEqual(len(fx), 21)
+        self.assertEqual(len(fx), 27)
 
     def test_levels_match_mix_py(self):
         lvl = {k: int(v) for k, v in self._dict_keys('LEVEL').items()}

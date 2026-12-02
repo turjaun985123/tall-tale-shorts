@@ -24,7 +24,13 @@
   "sting": "b82a2aeb3e8d0906c2629439d6828a7e2603f32dcb13e9ffd94d00bdc1137191",
   "tock": "4f9394220fee5d26fb6752872c5be2b44ad561a5207a09418971821aef0173f5",
   "zip": "158a2334f79cb5c680dcea5df6059e9cd42e65444dd33cec939f701dddcdaba6",
-  "alarm": "2d3bc698fd1cdd94319d2f13ac48d88afccd56d323d179e16575e4b7f2d7fcdf"
+  "alarm": "2d3bc698fd1cdd94319d2f13ac48d88afccd56d323d179e16575e4b7f2d7fcdf",
+  "pencil_draw": "cffd50c040915f578a105f26aa8abf6aaa3cf51f9ea084c95b1e50ad6e456fe3",
+  "paper_soft": "0a97f9216d3cfae7c38ae962b40678a8697035fcc0a0756ba6a9793a3fbf4580",
+  "cloth_rustle": "b2b901bb015aa6f99d4a8ba33d70a0d86a1878f06d2a1cb204a047f3fa8dd2c7",
+  "door_latch": "67d5041f1e785ac9e3892e615ab944e505b6f2f7b9a413ecbd202792760f4a82",
+  "rain_window": "fc3005429d227c182b8447e1460799b83cbe550a37758ee4cca27e875cbc36ed",
+  "clock_tick": "528c1cfbe84cbfb57d7d3a6c6b9de7abf5b90f11b4a69653573b3bea1bd31fa1"
  },
  "detail": {
   "ding": {
@@ -131,6 +137,36 @@
    "sha256": "2d3bc698fd1cdd94319d2f13ac48d88afccd56d323d179e16575e4b7f2d7fcdf",
    "exit": 0,
    "loudness": "loudness: -14.7 LUFS / TP -1.0 -> -14.0 LUFS / TP -1.0 (target -14 LUFS, TP <= -1 dBTP; path: linear+limiter; gain +0.6 dB)"
+  },
+  "pencil_draw": {
+   "sha256": "cffd50c040915f578a105f26aa8abf6aaa3cf51f9ea084c95b1e50ad6e456fe3",
+   "exit": 0,
+   "loudness": "loudness: -16.7 LUFS / TP -1.0 -> -14.3 LUFS / TP -1.0 (target -14 LUFS, TP <= -1 dBTP; path: linear+limiter; gain +2.5 dB)"
+  },
+  "paper_soft": {
+   "sha256": "0a97f9216d3cfae7c38ae962b40678a8697035fcc0a0756ba6a9793a3fbf4580",
+   "exit": 3,
+   "loudness": "loudness: -17.9 LUFS / TP -1.0 -> -16.8 LUFS / TP -1.0 (target -14 LUFS, TP <= -1 dBTP; path: linear+limiter; gain +1.1 dB)"
+  },
+  "cloth_rustle": {
+   "sha256": "b2b901bb015aa6f99d4a8ba33d70a0d86a1878f06d2a1cb204a047f3fa8dd2c7",
+   "exit": 0,
+   "loudness": "loudness: -12.1 LUFS / TP -1.0 -> -14.0 LUFS / TP -2.9 (target -14 LUFS, TP <= -1 dBTP; path: linear; gain -1.8 dB)"
+  },
+  "door_latch": {
+   "sha256": "67d5041f1e785ac9e3892e615ab944e505b6f2f7b9a413ecbd202792760f4a82",
+   "exit": 3,
+   "loudness": "loudness: -18.5 LUFS / TP -1.0 -> -17.6 LUFS / TP -1.0 (target -14 LUFS, TP <= -1 dBTP; path: linear+limiter; gain +0.9 dB)"
+  },
+  "rain_window": {
+   "sha256": "fc3005429d227c182b8447e1460799b83cbe550a37758ee4cca27e875cbc36ed",
+   "exit": 0,
+   "loudness": "loudness: -15.1 LUFS / TP -1.0 -> -14.1 LUFS / TP -1.0 (target -14 LUFS, TP <= -1 dBTP; path: linear+limiter; gain +1.0 dB)"
+  },
+  "clock_tick": {
+   "sha256": "528c1cfbe84cbfb57d7d3a6c6b9de7abf5b90f11b4a69653573b3bea1bd31fa1",
+   "exit": 3,
+   "loudness": "loudness: -22.9 LUFS / TP -1.0 -> -20.4 LUFS / TP -1.0 (target -14 LUFS, TP <= -1 dBTP; path: linear+limiter; gain +2.5 dB)"
   }
  }
 }

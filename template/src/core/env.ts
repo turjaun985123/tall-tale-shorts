@@ -51,6 +51,7 @@ export interface AtmospherePreset {
 export interface AtmosphereRig {
   key?: THREE.DirectionalLight;
   rim?: THREE.DirectionalLight;
+  hemi?: THREE.HemisphereLight;
   group?: THREE.Group;
   /** interior point-light fills (bulbs, room fill) — applyAtmosphere step 3b scales/lerps them toward the preset, so 'night' indoors dims the bulbs too. Absent on every v4 rig: step 3b is then a no-op and pixels are unchanged. */
   fills?: THREE.PointLight[];
@@ -215,6 +216,11 @@ export function applyAtmosphere(scene: THREE.Scene, name: AtmosphereName | Atmos
   // 3. Light rig — key colour / intensity (position only when the preset sets
   //    one, so noon never moves a set's sun), rim intensity (colour untouched),
   //    and the hemisphere light found inside the rig's group.
+  const applyHemi = (hemi: THREE.HemisphereLight) => {
+    hemi.color.set(preset.hemiSky);
+    hemi.groundColor.set(preset.hemiGround);
+    hemi.intensity = preset.hemiI;
+  };
   const rig = opts.rig;
   if (rig) {
     if (rig.key) {
@@ -223,13 +229,11 @@ export function applyAtmosphere(scene: THREE.Scene, name: AtmosphereName | Atmos
       if (preset.keyPos) rig.key.position.set(preset.keyPos[0], preset.keyPos[1], preset.keyPos[2]);
     }
     if (rig.rim) rig.rim.intensity = preset.rimI;
+    if (rig.hemi) applyHemi(rig.hemi);
     if (rig.group) {
       rig.group.traverse((obj) => {
-        if ((obj as THREE.HemisphereLight).isHemisphereLight) {
-          const hemi = obj as THREE.HemisphereLight;
-          hemi.color.set(preset.hemiSky);
-          hemi.groundColor.set(preset.hemiGround);
-          hemi.intensity = preset.hemiI;
+        if ((obj as THREE.HemisphereLight).isHemisphereLight && obj !== rig.hemi) {
+          applyHemi(obj as THREE.HemisphereLight);
         }
       });
     }
@@ -259,4 +263,114 @@ export function applyAtmosphere(scene: THREE.Scene, name: AtmosphereName | Atmos
 
   // 5. The caller owns the render grade.
   return preset;
+}
+
+export interface SoftLightPoolOpts {
+  color?: string;
+  radius?: number;
+  height?: number;
+  opacity?: number;
+  poolOpacity?: number;
+}
+
+export interface SoftLightPool {
+  group: THREE.Group;
+  beam: THREE.Sprite;
+  pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  beamMat: THREE.SpriteMaterial;
+  poolMat: THREE.MeshBasicMaterial;
+  setPower: (power: number) => void;
+}
+
+function makeSoftLightTexture(kind: 'pool' | 'beam', rgb: string): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const w = kind === 'beam' ? 128 : 256;
+  const h = kind === 'beam' ? 256 : 256;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  if (!g || typeof g.createRadialGradient !== 'function' || typeof g.createLinearGradient !== 'function') return null;
+  if (kind === 'pool') {
+    const grad = g.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, w * 0.5);
+    if (!grad) return null;
+    grad.addColorStop(0.0, `rgba(${rgb}, 0.92)`);
+    grad.addColorStop(0.32, `rgba(${rgb}, 0.45)`);
+    grad.addColorStop(0.7, `rgba(${rgb}, 0.12)`);
+    grad.addColorStop(1.0, `rgba(${rgb}, 0.0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+  } else {
+    // Camera-facing vertical shaft feathered across width & top/bottom to avoid polygon edges.
+    for (let y = 0; y < h; y++) {
+      const v = y / (h - 1); // 0 = lamp head, 1 = ground
+      const vFade = Math.pow(1 - v, 1.35) * Math.min(1, v * 5.2);
+      const halfSpan = (0.14 + 0.36 * Math.pow(v, 0.85)) * w;
+      const gx = g.createLinearGradient(w * 0.5 - halfSpan, y, w * 0.5 + halfSpan, y);
+      if (!gx) return null;
+      gx.addColorStop(0.0, `rgba(${rgb}, 0)`);
+      gx.addColorStop(0.3, `rgba(${rgb}, ${(vFade * 0.24).toFixed(4)})`);
+      gx.addColorStop(0.5, `rgba(${rgb}, ${(vFade * 0.44).toFixed(4)})`);
+      gx.addColorStop(0.7, `rgba(${rgb}, ${(vFade * 0.24).toFixed(4)})`);
+      gx.addColorStop(1.0, `rgba(${rgb}, 0)`);
+      g.fillStyle = gx;
+      g.fillRect(0, y, w, 1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Feather-soft volumetric streetlight / doorway light shaft + ground pool.
+ * Uses camera-facing feathered gradient textures instead of hard-edged ConeGeometry.
+ */
+export function softLightPool(opts: SoftLightPoolOpts = {}): SoftLightPool {
+  const color = opts.color ?? '#FFE0A3';
+  const radius = opts.radius ?? 2.3;
+  const height = opts.height ?? 3.6;
+  const baseBeamOp = opts.opacity ?? 0.34;
+  const basePoolOp = opts.poolOpacity ?? 0.48;
+  const c = new THREE.Color(color);
+  const rgb = `${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}`;
+
+  const group = new THREE.Group();
+  const beamTex = makeSoftLightTexture('beam', rgb);
+  const poolTex = makeSoftLightTexture('pool', rgb);
+
+  const beamMat = new THREE.SpriteMaterial({
+    map: beamTex,
+    transparent: true,
+    opacity: baseBeamOp,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const beam = new THREE.Sprite(beamMat);
+  beam.scale.set(radius * 2, height, 1);
+  beam.position.set(0, height * 0.5, 0);
+  beam.renderOrder = 2;
+
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: poolTex,
+    transparent: true,
+    opacity: basePoolOp,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), poolMat);
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = 0.015;
+  pool.renderOrder = 1;
+
+  group.add(pool, beam);
+  const setPower = (power: number) => {
+    const k = Math.max(0, Math.min(2, power));
+    beamMat.opacity = baseBeamOp * k;
+    poolMat.opacity = basePoolOp * k;
+  };
+  return { group, beam, pool, beamMat, poolMat, setPower };
 }

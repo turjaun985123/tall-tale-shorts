@@ -51,33 +51,20 @@ language, topic nouns (`MAILED TO GRANDMA`), never tease phrases
 No best-hour delay. Never delete-and-reupload a flop — read its numbers
 (analytics.md) and fix the next episode.
 
-## 5. Cover picker
+## 5. Cover & thumbnail craft (purpose-composed, never a dull screenshot)
 
-1. Candidates come from the episode's own `Wd()`-anchored reveal /
-   reaction / punchline beats — pull those times from the shot list
-   first, then capture full-size: `node tools/capture.mjs frames review/cover "<t>"`
-   (see SKILL.md §1).
-2. Hero head height ≥ **25 %** of frame height (the face is the click).
-3. Hero + the story's object both visible; face, object and the burned-in
-   words all inside **y 420–1500** (the crop-surviving middle square).
-4. The band behind the words must be mid-luminance — not blown white, not
-   crushed black; if it is, pick another frame (fix by frame choice).
-   Never rely on text that exists inside the frame (small print is
-   illegible at shelf size): the 3–4 burned-in words carry the topic.
-5. Same series template every episode (background treatment, font, band
-   position) — compare against the previous episode's cover file.
-6. Text is composited by code only — the spec lives here: burn the
-   3–4 cover words onto the chosen frame with ffmpeg `drawtext` (Inter
-   Black, white fill, black border, centred inside y 420–1500), then
-   derive the 2160×3840 upload copy and the 720×1280 thumb from the
-   finished 1080×1920 cover with an ffmpeg scale. No hand-lettered
-   text, no image-editor burns.
-7. **180×320 legibility test — a check step, not a hope.** The validator
-   (§6) emits `renders/<Name>-cover-shelf.jpg`. A reviewer opens it and
-   must, at first glance in ≤2 s: read every burned-in word AND identify
-   the hero + the story object. Record `shelf: pass` + reviewer in the
-   metadata file. Fail → different frame or fewer/larger words, retest.
-   Frame 0 is never sacrificed for the cover (no title-card frame).
+Video shots are framed for motion, dialogue, and bottom captions (distant cameras, small props, empty headroom). A raw screenshot from the film or a cropped slice of a vertical frame almost always looks flat and unreadable on a phone shelf. The template ships an out-of-the-box close-up poster composer (`thumb.html` + `src/thumb.ts` `POSTER_SPEC` + `node tools/render_thumbs.mjs [Prefix]`) rendering native `1080×1920` (`-cover.jpg`, `-thumb.jpg`) and `1280×721` (`-thumb-16x9.jpg`) assets without modifying `src/shots.ts`:
+
+1. **Three elements max (`< 1 s` read):** one close-up hero face, one oversized story object, and one silent visual contrast (curiosity gap). Never crowd the frame with small background clutter.
+2. **Close-up hero emotion (`head ≥ 25–35 %` of frame height):** pull the camera tight (`fov 38–42`) on an unmistakable expression (welling tears, shock, awe, determination). The face is the click.
+3. **Oversized foreground object + visual tension:** bring the signature prop into the foreground (`toon.attach(...)` or scaled 3D prop separated cleanly in Z so layered items never clip) so it reads unmistakably at `180 px` width. Pair it with visual mystery — e.g. an empty station bench seat beside two tickets, an empty plate beside saved bread, a lit porch lantern behind a tearful face — so the viewer asks *"why?"* without spoiling the ending.
+4. **Depth, lighting & smooth gradient scrims:** boost rim/face fill so the hero separates cleanly from the 3D set, and grade a smooth dark atmospheric gradient behind text (never a flat bright backdrop or hard jarring cutout box).
+5. **Shorts cover (`-cover.jpg`, `1080×1920`) vs vertical thumb (`-thumb.jpg`, `1080×1920` or `720×1280`):**
+   - Keep face, oversized object, and cover text inside **y 420–1500** (the Shorts middle square).
+   - Burn **3–4 premise words** on `-cover.jpg` with `fonts/Inter-Black.otf` in two-tone white + warm gold accent (`#F5D076`), thick `#1F1C33` border, and soft shadow (e.g. `TWO TICKETS. / ONE PROMISE.`).
+   - Give `-thumb.jpg` a full vertical poster title lockup (`ANIMATED SHORT FILM` eyebrow + stacked two-tone title) cleanly below the hero and object rather than blindly scaling `-cover.jpg`.
+6. **Native 16:9 widescreen poster (`-thumb-16x9.jpg`, `1280×721`):** never crop and upscale a vertical frame (`crop=1080:608` loses resolution and slices props). Render natively at `1280×721` with rule-of-thirds composition: close-up hero + oversized prop on the right two-thirds against the lit 3D scene, and the left third blended into a smooth dark gradient scrim holding stacked two-tone title typography + thin gold accent bar.
+7. **180×320 shelf legibility check — a real inspection step:** `metadata_check.py` emits `renders/<Name>-cover-shelf.jpg`. Open it (and preview `-thumb-16x9.jpg` at thumbnail scale) and confirm you can read every word, the hero's emotion, the story object, and the visual curiosity hook in **≤ 2 s**. Record `shelf: pass` + reviewer in the metadata file; if anything looks small, crowded, or like a plain screenshot, tighten the camera and enlarge the prop before shipping. Frame 0 of the film is never sacrificed for a title card.
 
 ## 6. The validator
 

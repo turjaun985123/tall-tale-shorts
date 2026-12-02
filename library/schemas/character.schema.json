@@ -211,6 +211,9 @@
         "dots": {
           "type": "number"
         },
+        "dress": {
+          "type": "boolean"
+        },
         "extra": {
           "description": "Face decals drawFace honours, e.g. 'mustache', 'glasses', 'freckles', 'blush', 'pencil', 'monocle'.",
           "items": {
@@ -218,7 +221,28 @@
           },
           "type": "array"
         },
+        "eyeCol": {
+          "type": "string"
+        },
+        "eyeStyle": {
+          "enum": [
+            "dot",
+            "expressive",
+            "large"
+          ],
+          "type": "string"
+        },
         "hairCol": {
+          "type": "string"
+        },
+        "hairStyle": {
+          "enum": [
+            "none",
+            "messy",
+            "tiedBack",
+            "shoulder",
+            "crop"
+          ],
           "type": "string"
         },
         "hat": {
@@ -374,8 +398,50 @@
         "shade": {
           "type": "string"
         },
+        "shorts": {
+          "type": "boolean"
+        },
+        "shortsCol": {
+          "type": "string"
+        },
+        "dress": {
+          "type": "boolean"
+        },
+        "dressCol": {
+          "type": "string"
+        },
+        "gloveCol": {
+          "type": "string"
+        },
+        "hairClipCol": {
+          "type": "string"
+        },
+        "jacketCol": {
+          "type": "string"
+        },
+        "shoeCol": {
+          "type": "string"
+        },
+        "softTired": {
+          "type": "boolean"
+        },
         "stamps": {
           "type": "number"
+        },
+        "stripeCol": {
+          "type": "string"
+        },
+        "stubble": {
+          "type": "boolean"
+        },
+        "trousers": {
+          "type": "boolean"
+        },
+        "trousersCol": {
+          "type": "string"
+        },
+        "workJacket": {
+          "type": "boolean"
         }
       },
       "title": "ToonLook",
