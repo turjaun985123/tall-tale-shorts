@@ -92,6 +92,14 @@ jobs:
         env:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
         run: bash scripts/selftest.sh --keep --prepare-only
+      - name: Generate cues, mix, and measure audio
+        env:
+          CHROME: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          cd .ci/_selftest-tall-tale/tall-tale-selftest
+          node tools/capture.mjs cues | tee review/cues.txt
+          "$FACELESS_HOME/venv/bin/python" tools/mix.py . | tee review/mix.txt
+          "$FACELESS_HOME/venv/bin/python" tools/measure.py . | tee review/measure.txt
       - name: Add preparation report to project
         run: cp .ci/_selftest-tall-tale/selftest.log .ci/_selftest-tall-tale/tall-tale-selftest/review/selftest-prepare.txt
       - name: Upload prepared project
@@ -159,22 +167,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - name: Install Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
       - name: Install Chrome for Testing
         id: chrome
         uses: browser-actions/setup-chrome@v2
         with:
           chrome-version: "157.0.8103.50"
           install-dependencies: true
-      - name: Install FFmpeg and Python audio dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes ffmpeg
-          python -m venv "$FACELESS_HOME/venv"
-          "$FACELESS_HOME/venv/bin/python" -m pip install --disable-pip-version-check --requirement requirements-ci.txt
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install --yes ffmpeg
       - name: Download prepared project
         uses: actions/download-artifact@v7
         with:
@@ -185,9 +185,6 @@ jobs:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
         run: |
           cd .ci/_selftest-tall-tale/tall-tale-selftest
-          node tools/capture.mjs cues | tee review/cues.txt
-          "$FACELESS_HOME/venv/bin/python" tools/mix.py . | tee review/mix.txt
-          "$FACELESS_HOME/venv/bin/python" tools/measure.py . | tee review/measure.txt
           node tools/capture.mjs sheet review/all.jpg 1 8 | tee review/sheet.txt
           node tools/capture.mjs castsheet review/cast | tee review/cast.txt
           node tools/render_thumbs.mjs | tee review/posters.txt
@@ -266,13 +263,6 @@ jobs:
         with:
           name: tall-tale-prepared-${{ github.run_id }}
           path: project
-      - name: Download mixed audio
-        uses: actions/download-artifact@v7
-        with:
-          name: tall-tale-assets-${{ github.run_id }}
-          path: assets
-      - name: Add mixed audio to the project
-        run: cp assets/data/mix.wav project/data/mix.wav
       - name: Calculate exact frame boundaries
         id: bounds
         run: |
@@ -341,7 +331,7 @@ jobs:
             printf "file '%s'\n" "$file" >> chunks.txt
           done
           ffmpeg -v error -y -f concat -safe 0 -i chunks.txt -c:v copy renders/video-only.mp4
-          ffmpeg -v error -y -i renders/video-only.mp4 -i assets/data/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -ar 48000 -shortest -movflags +faststart renders/tall-tale-selftest.mp4
+          ffmpeg -v error -y -i renders/video-only.mp4 -i project/data/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -ar 48000 -shortest -movflags +faststart renders/tall-tale-selftest.mp4
           ffprobe -v error -show_entries stream=codec_name,codec_type,width,height,r_frame_rate,nb_frames -show_entries format=duration -of json renders/tall-tale-selftest.mp4 | tee renders/video-probe.json
           node - renders/video-probe.json project/data/lines.json <<'NODE'
           const fs = require('node:fs');
