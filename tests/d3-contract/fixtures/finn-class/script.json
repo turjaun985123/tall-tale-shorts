@@ -5,89 +5,109 @@
   "lines": [
     {
       "text": "One morning, Finn the fox heard a tiny cry.",
-      "caps": "One morning, | Finn the fox | heard a | tiny cry."
+      "caps": "One morning, | Finn the fox | heard a | tiny cry.",
+      "visual": "Finn walks through the forest and freezes at a tiny cry"
     },
     {
       "text": "It came from beneath a fallen log,",
-      "caps": "It came | from beneath | a fallen log,"
+      "caps": "It came | from beneath | a fallen log,",
+      "visual": "The camera pushes under the fallen log beside the pond"
     },
     {
-      "text": "beside the pond \u2014 there sat Pip, a tiny bird,",
+      "text": "beside the pond — there sat Pip, a tiny bird,",
       "caps": "beside the pond, | there sat Pip, | a tiny bird,",
-      "beat": "open"
+      "beat": "open",
+      "visual": "Pip sits trembling beneath the log as feathers shake"
     },
     {
       "text": "with one wing hanging low from last night's storm.",
-      "caps": "with one wing | hanging low | from last | night's storm."
+      "caps": "with one wing | hanging low | from last | night's storm.",
+      "visual": "Pip's hurt wing hangs low and drops in the breeze"
     },
     {
       "beat": "open",
       "caps": "Finn slowed | right down, | so he would | not frighten her,",
-      "text": "Finn slowed right down, so he would not frighten her,"
+      "text": "Finn slowed right down, so he would not frighten her,",
+      "visual": "Finn slows down and kneels carefully in the moss"
     },
     {
       "caps": "then knelt | in the moss, | and listened | very quietly.",
-      "text": "then knelt in the moss, and listened very quietly."
+      "text": "then knelt in the moss, and listened very quietly.",
+      "visual": "Finn kneels in the moss and listens without moving closer"
     },
     {
       "beat": "open",
       "caps": "He held out | his biggest, | reddest berry, | slowly,",
-      "text": "He held out his biggest, reddest berry, slowly,"
+      "text": "He held out his biggest, reddest berry, slowly,",
+      "visual": "Finn lifts his biggest reddest berry toward Pip slowly"
     },
     {
       "caps": "and Pip took | one bite, and | stopped trembling.",
-      "text": "and Pip took one bite, and stopped trembling."
+      "text": "and Pip took one bite, and stopped trembling.",
+      "visual": "Pip bites the berry and stops trembling at last"
     },
     {
       "caps": "So Finn | built her a | nest of moss | and feathers,",
-      "text": "So Finn built her a nest of moss and feathers,"
+      "text": "So Finn built her a nest of moss and feathers,",
+      "visual": "Finn builds a nest of moss and feathers for Pip"
     },
     {
       "caps": "brought her | cool water, | and shade | from the sun.",
-      "text": "brought her cool water, and shade from the sun."
+      "text": "brought her cool water, and shade from the sun.",
+      "visual": "Finn pours cool water and pulls shade over the nest"
     },
     {
       "text": "He sang her the song his mother once sang,",
-      "caps": "He sang her | the song his | mother once sang,"
+      "caps": "He sang her | the song his | mother once sang,",
+      "visual": "Finn sings while Pip closes her eyes in the nest"
     },
     {
       "text": "and Pip slept safely through the night.",
-      "caps": "and Pip slept | safely through | the night."
+      "caps": "and Pip slept | safely through | the night.",
+      "visual": "Pip sleeps safely while the moon crosses the pond"
     },
     {
       "beat": "open",
       "caps": "For three days, | he returned at | every sunrise,",
-      "text": "For three days, he returned at every sunrise,"
+      "text": "For three days, he returned at every sunrise,",
+      "visual": "Finn returns at sunrise and carries berries to the nest"
     },
     {
       "caps": "and every evening, | Pip stood | a little taller.",
-      "text": "and every evening, Pip stood a little taller."
+      "text": "and every evening, Pip stood a little taller.",
+      "visual": "Pip stands a little taller and hops beside the nest"
     },
     {
       "text": "Her hurt wing lifted, a little, in the breeze,",
-      "caps": "Her hurt wing | lifted, a little, | in the breeze,"
+      "caps": "Her hurt wing | lifted, a little, | in the breeze,",
+      "visual": "Pip lifts her hurt wing slowly in the breeze"
     },
     {
       "caps": "Then one morning, | she hopped, | and wobbled, | and fell,",
-      "text": "Then one morning, she hopped \u2014 and wobbled, and fell,"
+      "text": "Then one morning, she hopped — and wobbled, and fell,",
+      "visual": "Pip hops, wobbles and falls onto the soft moss"
     },
     {
       "caps": "while Finn held | his breath, | and did not | look away.",
-      "text": "while Finn held his breath, and did not look away."
+      "text": "while Finn held his breath, and did not look away.",
+      "visual": "Finn holds his breath and watches without turning away"
     },
     {
       "beat": "open",
       "caps": "Pip tried again, | flapped hard, and | lifted off | the ground,",
-      "text": "Pip tried again, flapped hard, and lifted off the ground,"
+      "text": "Pip tried again, flapped hard, and lifted off the ground,",
+      "visual": "Pip flaps hard and lifts off the ground cheering"
     },
     {
       "caps": "She circled | the pond once, | bright against | the sky,",
-      "text": "She circled the pond once, bright against the sky,"
+      "text": "She circled the pond once, bright against the sky,",
+      "visual": "Pip circles the pond once flying bright against the sky"
     },
     {
       "beat": "punch",
       "caps": "and Finn | waved goodbye.",
-      "text": "and Finn waved goodbye."
+      "text": "and Finn waved goodbye.",
+      "visual": "Finn waves goodbye as Pip flies beyond the trees"
     }
   ],
   "mode": "standard",

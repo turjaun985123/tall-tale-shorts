@@ -118,6 +118,47 @@ STOPWORDS = {'the', 'a', 'an', 'and', 'or', 'but', 'so', 'of', 'to', 'in', 'on',
              'had', 'has', 'with', 'for', 'from', 'that', 'this'}
 TONE_MUSIC_OK = {'funny': {'bounce'}, 'amazing': {'tension', 'bounce', 'piano'},
                  'serious': {'bed', 'tension', 'piano'}}
+
+# --- VISUAL-* vocabulary (v7.5 "show, don't narrate") ---
+# Base (dictionary) forms of action verbs: something visibly HAPPENS when
+# one of these is used of the on-screen event — a prop moves, a character
+# does something, the world reacts, a reveal lands. Deliberately NOT in the
+# set: stand, talk, narrate, pose, look, smile, say — a "visual" built only
+# from those is a character standing still while narration explains, which
+# is exactly the banned pattern VISUAL-STATIC exists to fail. Matching is
+# deliberately simple and deterministic (see has_action_verb): a token
+# passes when one of its crude stems (present / -s / -es / -ed / -ing /
+# -ies forms, plus the irregular-past table) lands in this set. It is a
+# floor, not a critic: a passing verb does not prove the event is good,
+# but the ABSENCE of any action verb proves there is no event at all.
+ACTION_VERB_BASES = {
+    'move', 'fall', 'drop', 'throw', 'catch', 'open', 'break', 'run',
+    'jump', 'turn', 'point', 'wave', 'lift', 'push', 'pull', 'hit',
+    'splash', 'grow', 'shrink', 'appear', 'vanish', 'spin', 'shake',
+    'pour', 'build', 'collapse', 'fly', 'land', 'roll', 'slide', 'climb',
+    'dig', 'chop', 'ring', 'flash', 'zoom', 'reveal', 'swap', 'transform',
+    'react', 'gasp', 'laugh', 'cry', 'dance', 'fight', 'chase', 'escape',
+    'explode', 'light', 'burn', 'sink', 'float', 'bounce', 'swing',
+    'kick', 'punch', 'hug', 'kneel', 'bow', 'write', 'read', 'eat',
+    'drink', 'sleep', 'wake',
+    # project vocabulary beyond the core list: locomotion, handling and
+    # event verbs the template and delivered episodes actually stage
+    'walk', 'carry', 'ride', 'stick', 'stamp', 'slam', 'pop', 'freeze',
+    'shrug', 'sort', 'tip', 'peep', 'chirp', 'swim', 'sing', 'hide',
+    'send', 'bring', 'take', 'give', 'make', 'deliver', 'mail', 'cross',
+    'enter', 'flip', 'tremble',
+}
+# Irregular past tenses whose stem no suffix rule recovers.
+ACTION_VERB_IRREGULAR = {
+    'fell': 'fall', 'broke': 'break', 'caught': 'catch', 'threw': 'throw',
+    'woke': 'wake', 'sank': 'sink', 'rang': 'ring', 'shook': 'shake',
+    'froze': 'freeze', 'grew': 'grow', 'stuck': 'stick', 'rode': 'ride',
+    'wrote': 'write', 'ate': 'eat', 'drank': 'drink', 'slept': 'sleep',
+    'flew': 'fly', 'hid': 'hide', 'built': 'build', 'sent': 'send',
+    'brought': 'bring', 'took': 'take', 'gave': 'give', 'made': 'make',
+    'ran': 'run', 'swam': 'swim', 'sang': 'sing', 'spun': 'spin',
+    'shrank': 'shrink',
+}
 TONE_VOICE_OK = {'funny': {'am_michael', 'am_puck', 'af_heart'},
                  'amazing': {'am_michael', 'af_heart', 'bm_fable'},
                  'serious': {'bm_george', 'bm_fable', 'bf_emma'}}
@@ -147,6 +188,8 @@ CODES = [
     ('CAPS-ANCHOR',  'FAIL', 'every chunk\'s first word anchors under the engine rule (literal or digit/number-word equivalent) on the spoken stream'),
     ('CAPS-WIDTH',   'FAIL', 'each authored caption chunk measures <=850 px at 88 px Inter Black (Gate 0 exact font metric)'),
     ('CAPS-POP',     'FAIL/WARN', 'one-word chunks outside line 1 / final line: FAIL over 25%, WARN over 15%'),
+    ('VISUAL-MISSING', 'FAIL', 'every line needs a "visual" event string of at least 4 words (show, don\'t narrate)'),
+    ('VISUAL-STATIC', 'FAIL', 'a line\'s "visual" must contain an action verb — static posing/talking is not a visual event'),
     ('TONE-MUSIC',   'FAIL', 'music must match the declared tone (the silent wrong-tone kill-switch)'),
     ('TONE-VOICE',   'WARN', 'voice outside the tone table row for the declared/inferred tone'),
     ('TONE-MISSING', 'WARN', 'no "tone" field — one is inferred from voice/music and used for tone checks'),
@@ -157,6 +200,45 @@ CODES = [
 def norm(w):
     """captions.ts normalisation: lowercase, keep only [a-z0-9']."""
     return re.sub(r"[^a-z0-9']", '', str(w).lower())
+
+def _verb_candidates(w):
+    """Crude stems of ONE token: the token itself plus the stems its regular
+    present / -s / -es / -ed / -ing / -ies inflections reduce to (silent-e
+    restored, doubled final consonant undoubled: making->make, banned->ban,
+    carries->carry). Intentionally simple — see the ACTION_VERB_BASES note."""
+    cands = {w}
+    if len(w) > 4 and w.endswith('ing'):
+        stem = w[:-3]
+        cands |= {stem, stem + 'e'}
+        if len(stem) > 1 and stem[-1] == stem[-2]:
+            cands.add(stem[:-1])
+    if len(w) > 3 and w.endswith('ied'):
+        cands.add(w[:-3] + 'y')
+    if len(w) > 3 and w.endswith('ed'):
+        stem = w[:-2]
+        cands |= {stem, stem + 'e', w[:-1]}
+        if len(stem) > 1 and stem[-1] == stem[-2]:
+            cands.add(stem[:-1])
+    if len(w) > 3 and w.endswith('ies'):
+        cands.add(w[:-3] + 'y')
+    if len(w) > 2 and w.endswith('es'):
+        cands |= {w[:-2], w[:-1]}
+    if len(w) > 1 and w.endswith('s'):
+        cands.add(w[:-1])
+    return cands
+
+def has_action_verb(text):
+    """True when any token of `text` is (an inflection of) an ACTION_VERB_BASES
+    verb, via _verb_candidates or the irregular-past table."""
+    for raw in str(text).split():
+        w = norm(raw).replace("'", '')
+        if not w:
+            continue
+        if w in ACTION_VERB_IRREGULAR:
+            return True
+        if _verb_candidates(w) & ACTION_VERB_BASES:
+            return True
+    return False
 
 def is_number_token(raw):
     t = raw.lower().strip('.,!?;:"()[]')
@@ -632,6 +714,32 @@ def run_lint(S, mode, tl_lines, tl_words, actual_dur, target_override, lenient_c
             add('CAPS-POP', 'WARN', None,
                 f'{one_out} of {len(all_chunks)} chunks are one-word outside line 1 / '
                 f'the final line ({pct:.0f}% > 15%) — rubric C1 pass is <= 15%')
+
+    # ---- VISUAL BEATS (v7.5 "show, don't narrate") ----
+    # Script-stage checks: they read script.json only, so they run in BOTH
+    # script and full mode and are free to fix (edit the field, re-lint).
+    # BACKWARD COMPAT: projects written before v7.5 carry no "visual" field
+    # and will FAIL Gate 0 on VISUAL-MISSING. That is intentional — the fix
+    # is adding the field, and no re-voice is needed: "visual" is staging
+    # metadata only, read by no audio/caption/timing path, so caps, lines
+    # and word timings are unaffected.
+    for i, ln in enumerate(lines):
+        v = ln.get('visual')
+        if not isinstance(v, str) or len(v.split()) < 4:
+            add('VISUAL-MISSING', 'FAIL', i + 1,
+                f'line {i + 1}: no "visual" event of at least 4 words — every '
+                'line must name what HAPPENS on screen while it is spoken '
+                '(a prop moves, a character acts, the world reacts, a reveal '
+                'lands); add "visual": "..." to the line (v7.5: pre-v7.5 '
+                'projects fail here until the field is added — no re-voice '
+                'needed, caps/lines are unaffected)')
+            continue
+        if not has_action_verb(v):
+            add('VISUAL-STATIC', 'FAIL', i + 1,
+                f'line {i + 1}: "visual" ("{v.strip()}") contains no action '
+                'verb — it describes static posing/talking, not a visual '
+                'event; stage something that happens or changes on screen, '
+                'or cut/merge the line (show, don\'t narrate)')
 
     # ---- TONE WIRING ----
     if tone_src == 'inferred':

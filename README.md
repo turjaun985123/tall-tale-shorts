@@ -1,6 +1,6 @@
 # Tall Tale Shorts: a standalone Chrome-rendered skill
 
-**Current version: 7.4** — `renderer: chrome-gpu` (see `CHANGELOG.md`).
+**Current version: 7.5** — `renderer: chrome-gpu` (see `CHANGELOG.md`).
 
 One style from the faceless-shorts family, packaged on its own: funny (or amazing) **true stories** told with flat 2D
 cartoon people acting in a sunny 3D world — script, local AI voice, chunked word-synced captions, procedural music

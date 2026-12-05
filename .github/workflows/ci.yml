@@ -87,6 +87,8 @@ jobs:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
         run: |
           scripts/py tests/v73/test_v73.py
+          scripts/py tests/quality-critic/test_quality_critic.py
+          scripts/py tests/visual-beat/test_visual_beat.py
           scripts/py tests/examples-gate/test_examples_gate.py
           NODE_PATH="$PWD/tests/07/nm" bun tests/v73/v73.test.mjs
           bun tests/28/perf_probe.test.mjs

@@ -108,6 +108,20 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
   This is the honesty gate: an episode with an unrecorded gate is not
   done.
 
+
+- [ ] **Gate 8 — Independent quality critic (v7.5).** The maker never grades its own
+  episode. A **different agent/run** watches the actual rendered video (master, or the
+  preview/draft render that precedes it) **at full speed, in motion** — never the sheet,
+  never stills — and writes `review/CRITIC.json` per `library/critic.md`: critic and maker
+  identities, watch segments covering ≥95 % of the runtime, a timestamped note for every
+  story beat, scores for story / acting / visual-event / camera / pacing /
+  sound-performance / hook+button, and any fatal flaws.
+  PASS: `scripts/py tools/quality_critic.py <project>` prints `QUALITY CRITIC: PASS` —
+  every dimension ≥ 3, mean ≥ 4.0, `fatal` empty, critic ≠ maker. `scripts/run.py master`
+  enforces this for every deliverable mode (`CRITIC_GATE_FAILED` blocks the render).
+  **Fix →** the maker's shots/script, then a fresh critic pass. The maker never edits
+  CRITIC.json.
+
 ---
 
 ## Gate L — Examples gate (skill-release time, not per episode)

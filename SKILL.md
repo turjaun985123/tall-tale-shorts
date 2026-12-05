@@ -1,6 +1,6 @@
 ---
 name: tall-tale-shorts
-version: 7.4
+version: 7.5
 renderer: chrome-gpu
 description: Tall Tale Shorts — make a finished faceless vertical short (1080×1920, 30 fps, ~30–60 s): recorded-style AI narration (Kokoro), word-level timing (Whisper), expressive 2D cartoon characters inside real-time 3D scenes (three.js), aimed 3D cameras, word-captions, procedural sound — rendered locally through headless Chrome with GPU ANGLE acceleration, free, no API keys. Use for any request to make a narrated vertical story video, a "faceless short", or a Tall Tale episode.
 ---
@@ -46,9 +46,10 @@ lives in the library; follow the pointers:
 | title, description, hashtags, thumbnail | `library/publishing.md` |
 | results back (views → what to fix) | `library/analytics.md` |
 | pre-publish gates | `library/qa-gates.md` |
+| the independent quality critic (Gate 8) | `library/critic.md` |
 | format / caption / frame rules in depth | `STYLE.md` (the craft spec) |
 | repo-based project review and render loop | `docs/PROJECT-CI.md` |
-| current v7.4 APIs and gates at a glance | `library/CHEATSHEET.md` |
+| current v7.5 APIs and gates at a glance | `library/CHEATSHEET.md` |
 | whether an item exists at all | `library/index.json` · `scripts/library_check.py` validates it |
 
 ---
@@ -73,33 +74,27 @@ WebGL) — no npm packages, Node 22+ builtins only. Prerequisites, checked up fr
    downloaded (`CHROME=/path` overrides; full 9-step order:
    `tools/CAPTURE-CHROME.md` §Prerequisites). Setup prints the found
    `--version` advisory-only; no floor.
-2. **The GPU route.** On Linux, with `CHROME_FLAGS` unset and
-   `SOFTWARE_GL` off, capture applies the GPU default
-   `--no-sandbox --use-gl=angle --use-angle=gl` itself: ~0.15 s/frame
-   on a real GPU vs ~3 s/frame on SwiftShader, at **identical
-   quality** (same resolution, fps, CRF). An explicit `CHROME_FLAGS`
-   always wins; `SOFTWARE_GL=1` forces software — never combine the
-   two (capture warns). A documented Vulkan preset exists for
-   Vulkan-healthier machines; never implicit (see the contract doc).
+2. **The GPU route.** On Linux, with `CHROME_FLAGS` unset and `SOFTWARE_GL`
+   off, capture applies the GPU default `--no-sandbox --use-gl=angle
+   --use-angle=gl` itself: ~0.15 s/frame on a real GPU vs ~3 s/frame on
+   SwiftShader, at **identical quality**. An explicit `CHROME_FLAGS` always
+   wins; `SOFTWARE_GL=1` forces software — never combine the two.
 3. **ffmpeg** on `PATH`.
 
-**The renderer string is the proof.** Setup reports GPU
-*preconditions* only (`/dev/dri`, flag state) — its wording is
-`PRECONDITIONS MET — not proven`: `/dev/dri` existing does not prove
-ANGLE got the GPU. Proof is the capability line every page-opening
-mode prints:
-`capture: gl_renderer="<string>" gpu=<yes|no|unknown>`. Believe
-that line: a SwiftShader / llvmpipe
-string means `gpu=no` plus an explicit `SOFTWARE RENDERING` warning
-— **correct output at CPU speed** (~3 s/frame), not a failure;
-`gpu=unknown` means no usable renderer string was obtained.
+**The renderer string is the proof.** Setup reports GPU *preconditions*
+only (`PRECONDITIONS MET — not proven`). Proof is the capability line every
+page-opening mode prints: `capture: gl_renderer="<string>"
+gpu=<yes|no|unknown>`. A SwiftShader / llvmpipe string means `gpu=no` —
+**correct output at CPU speed** (~3 s/frame), not a failure.
 
 ---
 
 ## 1. Project layout & tools
 
-**Visual references:** Git clones omit previews. Verify the supplied archive's SHA-256 and unzip it into
-`library/previews/`. From a project, `node tools/capture.mjs castsheet "$SKILL/library/previews"` renders cast references; full animation previews need maintainer PC/CI.
+**Visual references:** Previews live in the repo at `library/previews/` (no longer gitignored).
+`scripts/py scripts/preview_audit.py` reports present vs owed; the dispatch-only `previews.yml`
+workflow generates cast references in CI. **Look at the preview of anything you cast or stage
+before you use it** — choosing from catalogue names alone is how blind staging happens.
 
 A project is a folder made by `scripts/new_video.sh`:
 
@@ -120,8 +115,7 @@ myshort/
   renders/           final MP4s
 ```
 
-Run tools from inside the project folder. Every command appears in
-context at its step (§§5–7).
+Run tools from inside the project folder.
 
 **Chrome capture — the modes in one view.** `capture.mjs` is the
 only capture tool; invoking it *is* the Chrome path (there is no
@@ -151,12 +145,10 @@ More tools (skill-level): `SKILL/scripts/selftest.sh` (whole pipeline
 on the template — must print `SELFTEST PASSED`) and
 `SKILL/scripts/py SKILL/scripts/library_check.py` (catalog valid).
 
-Engine facts: stage 1280×1408 units before a 1080×1920 canvas; faces
-at y≈100–520, captions at y≈1340–1550 — never compete with them.
-**Prop-reach guarantee:** a held prop within ~200 units of the grip is
-always fully drawn, at any arm angle. Everything reusable is
-catalogued in `library/index.json` with snippets and parameter lists:
-browse before building.
+Engine facts: stage 1280×1408 units before a 1080×1920 canvas; faces at
+y≈100–520, captions at y≈1340–1550 — never compete with them. A held prop
+within ~200 units of the grip is always fully drawn. Everything reusable is
+catalogued in `library/index.json`: browse before building.
 
 ---
 
@@ -203,9 +195,10 @@ topic + standing instruction), the funnel and the §4 "Build it?" gate
 **collapse into a reported plan**:
 run the funnel silently on the defaults, **state the plan in your
 report** (topic, facts + sources, tone, voice, length, handle), then
-build. A correction after that report counts as **one correction
-loop**; target: a finished short in **≤ 2 correction loops**. Tone is
-*reported, never blocking*.
+build. The funnel collapses **questions, never gates**: every gate
+(Gates 0–8) runs in full, and there is **no correction-loop cap** —
+an episode is done when the gates pass, not when a loop budget runs
+out. Tone is *reported, never blocking*.
 
 ---
 
@@ -214,15 +207,14 @@ loop**; target: a finished short in **≤ 2 correction loops**. Tone is
 Declare `"mode"` in `script.json`; absent means `standard`. A mode
 changes **review depth, deliverables and defaults — never a gate
 threshold, the resolution, the fps or the CRF** (Rule 9). Modes compose
-with tone (§2) and `"loop": true`. No tool reads `mode` yet — a
-contract between the user and you. Full spec: `library/modes.md`.
+with tone (§2) and `"loop": true`. `scripts/run.py` validates `mode` and enforces its master-stage blocks. Full spec: `library/modes.md`.
 
 | mode | what changes |
 |---|---|
 | `draft` | exploration: lint + voice + check + sheet; no master/metadata; labelled DRAFT |
-| `standard` | default — all Gates 0–7 |
+| `standard` | default — all Gates 0–8 |
 | `high-quality` | standard + `CAP_CHECK=strict` from the first check, frames at every beat, castsheet read |
-| `quick` | autonomous funnel (§2); Gates 0, 1, 2, 4, 7 mandatory, Gate 3 = sheet + 3 spot frames, Gate 6 deferred |
+| `quick` | autonomous funnel (§2); **review-only** — full Gate 3 (sheet + frames at every beat), no deliverable master; deliverables re-run in `standard`/`high-quality` |
 | `educational` | serious defaults, recap beats as lines; pacing-band changes need user approval (Rule 9) |
 | `client-review` | deliverable = review package (sheet + frames + video); master only after approval |
 | `experimental` | opt-in items / new paths, each named in NOTES; never a client deliverable unless asked |
@@ -232,24 +224,24 @@ contract between the user and you. Full spec: `library/modes.md`.
 ## 4. Plan — script, discover, estimate, get the nod
 
 1. Scaffold: `bash SKILL/scripts/new_video.sh myshort`. Public repo/CI flow:
-   `docs/PROJECT-CI.md`. When adapting an
-   existing project, capture auto-rebuilds stale source bundles and refuses
-   capture when `script.json` no longer matches `data/lines.json`; rerun
-   `voice.py` and `words.py` after changing narration text.
+   `docs/PROJECT-CI.md`. Capture refuses when `script.json` no longer matches
+   `data/lines.json`; rerun `voice.py` and `words.py` after changing narration.
 2. Write `script.json`: `title`, `voice`, `speed`, `music`, `tone`,
    `mode` (§3), `sources`, and `lines`: `[{ "who": "narrator", "text":
-   "...", "caps": "authored | caption | chunks" }]`. Author `caps` on
+   "...", "caps": "authored | caption | chunks", "visual": "..." }]` — every line also carries
+   `visual`: the on-screen EVENT that line is showing (something moves, changes, lands or is
+   revealed). Gate 0 FAILs a missing or static `visual` ("show, don't narrate": a character
+   standing while the narrator explains is the banned pattern). Author `caps` on
    every line (chunking contract: `library/captions.md`). Set `"gap"`
    (pause between lines; template 0.18, voice.py fallback 0.30 — always
    explicitly) and `"lead"` (silence before line 1; template 0.3, keep
    ≤ 0.5 — Gate 0 checks it). Beat-map on paper first: hook (line 1) →
    escalate → turn → button/loop (`library/story.md`). **Template Gate 0:
    PASS** (0 FAIL, 3 advisory WARNs).
-3. **Discover before you write shots.** Search `library/index.json` by
-   kind/category for every set, character, clip and prop the beat map
-   needs, library-first: **reuse → parameterize → extend → create**.
-   A created item is registered in the same patch
-   (`library/LIBRARY.md`).
+3. **Discover before you write shots.** Search `library/index.json` for every
+   set, character, clip and prop the beat map needs, library-first:
+   **reuse → parameterize → extend → create**. A created item is registered
+   in the same patch (`library/LIBRARY.md`).
 4. Estimate before voicing: `SKILL/scripts/py
    SKILL/scripts/estimate.py myshort` prints per-line and total
    duration from the voice's measured words-per-second. `--plan
@@ -292,14 +284,11 @@ contract between the user and you. Full spec: `library/modes.md`.
      new places and time jumps. See `library/cameras.md` and review the route
      start, midpoint, and end frames.
    - Prefer `active: { scene, show: [toon.group, ...] }` for declarative
-     visibility; it hides managed Toons and resets their pivots before either
-     the shot or its incoming transition. Register authored props with
-     `registerStageProps(scene, props)` when they need the same isolation.
-     `capture check` fails if visibility or pivot state changes with draw order in opted-in shots.
-   - **Camera-distance rule:** at fov 36 a 10 m object read whole needs
-     the camera **25–30 m** away (`distForHeight`; derivation in
-     `library/cameras.md`). The framing linter (§6) warns on overflow
-     or subjects under 15% of frame height.
+     visibility; register authored props with `registerStageProps(scene,
+     props)` for the same isolation. `capture check` fails on draw-order
+     visibility/pivot changes in opted-in shots.
+   - **Camera-distance rule:** at fov 36 a 10 m object read whole needs the
+     camera **25–30 m** away (`distForHeight`; `library/cameras.md`).
    - Cast once, in `registerCast`, one look per character (channel
      rule: same face/proportions/signature items every scene; ageing =
      posture and clothing, never a new face). Presets: `core/looks.ts`.
@@ -345,12 +334,11 @@ contract between the user and you. Full spec: `library/modes.md`.
    `OP.cues()` — the authored `cue()` literals in `shots.ts` are the
    source — and writes exactly the shape `mix.py` consumes.
    **Clip events are not cues:** clips/actions emit semantic event names
-   (`takeoff`, `land`, `fall-impact`, …) outside the 27 FX types —
-   they are handled as events, never merged into cues.json, because
-   mix.py skips each event name and that beat would get no sound. Standard
-   path: `build_cues` (`tools/audio_recipes.py`) compiles recipe +
-   events into mix-ready cues.json, *failing loudly* on unmappable
-   events. Loop episodes set `"loop": true`, outro ≤ 0.3 s;
+   (`takeoff`, `land`, …) outside the 27 FX types — never merge them into
+   cues.json (mix.py would skip them and the beat gets no sound). Standard
+   path: `build_cues` (`tools/audio_recipes.py`) compiles recipe + events
+   into mix-ready cues.json, *failing loudly* on unmappable events.
+   Loop episodes set `"loop": true`, outro ≤ 0.3 s;
    non-looping endings set `"loop": false` so final captions clear at
    `lineEnd + 0.35 s`. Mix prints `loudness: PASS/FAIL`. Target −14 LUFS, peak ≤ −1.
 8. **Captions:** authored `caps` per line (§4). Gate 0 checks width
@@ -375,12 +363,9 @@ alone.
 
 1. Sheet: `node tools/capture.mjs sheet review/all.jpg 0.5 9` —
    read the whole sheet. Frame 0 **is** the hook: subject + situation
-   legible with the sound off. On character-heavy
-   episodes, first run `node tools/capture.mjs castsheet
-   review/cast` and read it — a broken look shows there before it
-   costs a film sheet. Held props are drawn by the painter directly
-   in this edition — there is no plate skip list; read the castsheet
-   itself for broken looks.
+   legible with the sound off. On character-heavy episodes, first run
+   `node tools/capture.mjs castsheet review/cast` and read it — a broken
+   look shows there before it costs a film sheet.
 2. Full-size frames at every story beat (`capture.mjs frames
    review/full "<t,t,…>"` — full-size JPEGs, `t<time>.jpg`): faces clear of
    the caption zone and the right rail; held props in frame at gesture
@@ -419,8 +404,10 @@ The full gate list (Gates 0–7, with exact pass lines) is
 5. **Report** (the delivery is the report): what the video is,
    duration, every gate's verdict line (CHECK / OVERFLOW / CONTINUITY
    / CAPTION AUDIT / loudness / loop), the sheet path, the master path,
-   and the honest list of what's imperfect. If a gate
-   didn't run, say so — never claim a test passed that didn't run.
+   and the honest list of what's imperfect. The report must include the **Gate 8 line**:
+   `QUALITY CRITIC: PASS` with the critic's identity and mean score — a deliverable master
+   cannot be rendered by `run.py` without it. If a gate didn't run, say so — never claim a
+   test passed that didn't run.
 
 ---
 
@@ -444,3 +431,6 @@ The full gate list (Gates 0–7, with exact pass lines) is
 - **Original writing only.** Facts verified + sources in script.json;
   fiction marked as fiction.
 - **A gate you didn't run is a gate you report as not run.**
+- **The maker never grades its own episode.** Gate 8 is an independent critic (a different
+  agent/run) who watches the actual video at full speed and scores it (`library/critic.md`).
+  No critic PASS, no deliverable. The maker never edits `review/CRITIC.json`.

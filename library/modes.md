@@ -35,22 +35,31 @@ A step a mode *defers* is reported as deferred (Gate 7 still records
 it) — deferral is never silence, and a deferred gate is never reported
 as passed.
 
+**Autonomous mode note:** under a "make it and report" standing
+instruction the intake funnel may collapse *questions* — it never
+collapses *gates*. Every gate a mode owes still runs in full, and
+Gate 8 (below) still blocks a deliverable master without an
+independent critic pass.
+
 ## Gate deltas at a glance
 
-Gates are `library/qa-gates.md` Gates 0–7. ● = run in full · ◐ = reduced
+Gates are `library/qa-gates.md` Gates 0–7 plus Gate 8 (the independent
+critic, below). ● = run in full · ◐ = reduced
 form stated in the mode's section · ○ = deferred, recorded at Gate 7 ·
-— = not applicable by design (drafts are never published).
+— = not applicable by design (drafts are never published; quick is
+review-only and never ships a master).
 
 | gate | draft | standard | high-quality | quick | educational | client-review | experimental |
 |---|---|---|---|---|---|---|---|
 | 0 lint | ● | ● | ● | ● | ● | ● | ● |
 | 1 timing | ○ | ● | ● | ● | ● | ● | ● |
 | 2 check (strict) | ◐ plain check | ● | ● strict from first run | ● | ● | ● | ● |
-| 3 sheet review | ◐ sheet only | ● | ● + frames at every beat | ◐ sheet + 3 spot frames | ● | ● | ● |
+| 3 sheet review | ◐ sheet only | ● | ● + frames at every beat | ● sheet + frames at every beat | ● | ● | ● |
 | 4 sound | ○ | ● | ● | ● | ● | ● | ● |
 | 5 loop | ○ | ● if loop | ● if loop | ● if loop | ● if loop | ● if loop | ● if loop |
-| 6 metadata | — | ● | ● | ○ deferred to handoff note | ● | ● | ○ unless shipping |
+| 6 metadata | — | ● | ● | ● | ● | ● | ○ unless shipping |
 | 7 verdict record | ◐ draft record | ● | ● | ● | ● | ● | ● |
+| 8 critic | — | ● | ● | — review-only, no master to gate | ● | ● | ● |
 
 ## The modes
 
@@ -80,17 +89,24 @@ character-heavy episodes, and the on-master loop test plus
 Use it for episodes the user calls final, and for any re-issue of a
 published episode.
 
-### `quick` — autonomous turnaround
+### `quick` — fast review turnaround only
 
-For the "make it and report" standing instruction. The intake funnel
-collapses into the reported plan (SKILL.md §2, Autonomous mode).
-Gates 0, 1, 2, 4 and 7 are mandatory and run in full. Gate 3 is reduced
-to the 0.5 s / 9-column sheet plus three spot frames (frame 0, the brightest
-frame, the darkest frame — the honesty core of the sheet review). Gate
-6 is deferred into the handoff note, which must name it as deferred.
-**Quick cuts review depth, never thresholds:** the master is still
-1080×1920 / 30 fps / CRF 18, the caption floors still bind, and a FAIL
-at any mandatory gate stops the episode exactly as in standard mode.
+Quick is for getting a *reviewable* episode in front of eyes fast —
+nothing more. It runs the full pipeline through review: Gates 0, 1, 2,
+3, 4, 6 and 7 in full, with Gate 3 reading the sheet **plus full-size
+frames at every story beat** (no reduced spot-frame set), and the
+Gate 8 critic run against a preview/draft render so the quality
+verdict arrives with the review package.
+
+**Quick never produces a deliverable master.** `scripts/run.py master`
+in quick mode raises `MODE_BLOCKED` (the only escape is `--draft`,
+which emits an explicitly labelled draft render; there is no
+`--force-master` escape). An episode that reviews well in quick is
+re-run in `standard` or `high-quality` mode for its deliverable
+master, where Gate 8 applies as usual. Under the "make it and report"
+standing instruction the funnel may collapse into the reported plan
+(SKILL.md §2, Autonomous mode) — questions collapse, gates never do,
+and the deliverable still ships from a deliverable mode.
 
 ### `educational` — teaching episodes
 
@@ -126,6 +142,20 @@ used), and Gate 7's record carries the list. Gates run as in standard
 mode — experimental describes the *material*, never a weaker bar. An
 experimental episode is not a client deliverable unless the user
 explicitly asks for it as one.
+
+## Gate 8 — the independent critic
+
+Every deliverable mode owes Gate 8. The critic is a **different agent
+than the maker**, and it watches the actual video at full speed — not
+the contact sheet, not stills. Its verdict is recorded in the project's
+`review/CRITIC.json` and enforced by `tools/quality_critic.py`: at the
+master stage `scripts/run.py` runs the critic tool (the project's copy,
+else the skill template's) and a verdict other than PASS raises
+`CRITIC_GATE_FAILED` and blocks the render. Because a first master does
+not exist yet when the gate runs, the critic may watch the
+client-review/preview render or review-stage draft video — the file it
+watched is the one named in `CRITIC.json`'s `"master"` field. The full
+rubric lives in `library/critic.md`.
 
 ## Unified runner
 
