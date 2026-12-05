@@ -224,10 +224,8 @@ with tone (§2) and `"loop": true`. `scripts/run.py` validates `mode` and enforc
 ## 4. Plan — script, discover, estimate, get the nod
 
 1. Scaffold: `bash SKILL/scripts/new_video.sh myshort`. Public repo/CI flow:
-   `docs/PROJECT-CI.md`. When adapting an
-   existing project, capture auto-rebuilds stale source bundles and refuses
-   capture when `script.json` no longer matches `data/lines.json`; rerun
-   `voice.py` and `words.py` after changing narration text.
+   `docs/PROJECT-CI.md`. Capture refuses when `script.json` no longer matches
+   `data/lines.json`; rerun `voice.py` and `words.py` after changing narration.
 2. Write `script.json`: `title`, `voice`, `speed`, `music`, `tone`,
    `mode` (§3), `sources`, and `lines`: `[{ "who": "narrator", "text":
    "...", "caps": "authored | caption | chunks", "visual": "..." }]` — every line also carries
@@ -240,11 +238,10 @@ with tone (§2) and `"loop": true`. `scripts/run.py` validates `mode` and enforc
    ≤ 0.5 — Gate 0 checks it). Beat-map on paper first: hook (line 1) →
    escalate → turn → button/loop (`library/story.md`). **Template Gate 0:
    PASS** (0 FAIL, 3 advisory WARNs).
-3. **Discover before you write shots.** Search `library/index.json` by
-   kind/category for every set, character, clip and prop the beat map
-   needs, library-first: **reuse → parameterize → extend → create**.
-   A created item is registered in the same patch
-   (`library/LIBRARY.md`).
+3. **Discover before you write shots.** Search `library/index.json` for every
+   set, character, clip and prop the beat map needs, library-first:
+   **reuse → parameterize → extend → create**. A created item is registered
+   in the same patch (`library/LIBRARY.md`).
 4. Estimate before voicing: `SKILL/scripts/py
    SKILL/scripts/estimate.py myshort` prints per-line and total
    duration from the voice's measured words-per-second. `--plan
@@ -287,14 +284,11 @@ with tone (§2) and `"loop": true`. `scripts/run.py` validates `mode` and enforc
      new places and time jumps. See `library/cameras.md` and review the route
      start, midpoint, and end frames.
    - Prefer `active: { scene, show: [toon.group, ...] }` for declarative
-     visibility; it hides managed Toons and resets their pivots before either
-     the shot or its incoming transition. Register authored props with
-     `registerStageProps(scene, props)` when they need the same isolation.
-     `capture check` fails if visibility or pivot state changes with draw order in opted-in shots.
-   - **Camera-distance rule:** at fov 36 a 10 m object read whole needs
-     the camera **25–30 m** away (`distForHeight`; derivation in
-     `library/cameras.md`). The framing linter (§6) warns on overflow
-     or subjects under 15% of frame height.
+     visibility; register authored props with `registerStageProps(scene,
+     props)` for the same isolation. `capture check` fails on draw-order
+     visibility/pivot changes in opted-in shots.
+   - **Camera-distance rule:** at fov 36 a 10 m object read whole needs the
+     camera **25–30 m** away (`distForHeight`; `library/cameras.md`).
    - Cast once, in `registerCast`, one look per character (channel
      rule: same face/proportions/signature items every scene; ageing =
      posture and clothing, never a new face). Presets: `core/looks.ts`.
@@ -328,10 +322,10 @@ with tone (§2) and `"loop": true`. `scripts/run.py` validates `mode` and enforc
    After words.py, run
    `SKILL/scripts/py tools/dialogue_plan.py data/words.json dialogue.json -o data/dialogue-plan.json`.
    In shots: feed `plan.emphasis[].word` to `emphasisTrack`;
-   `visemeTrack` needs no plan; `cueSuggestions` may be pasted into cues.
-   Honesty law (full text in the module): words.json carries word timings
-   only — visemes are APPROXIMATIONS guessed from a word's letters, never
-   phonetic truth, and no tool may claim otherwise.
+   `visemeTrack` needs no plan; `cueSuggestions` may be pasted into
+   cues. The module's honesty statement, verbatim:
+
+   > words.json carries WORD timings only — no phonemes, no audio energy. Everything in this module is an APPROXIMATION layered on word spans: mouth openness is shaped by viseme CLASSES guessed from a word's letters (vowels open, b/p/m close, s/f narrow), never by measured phonetics. It reads as speech rhythm at cartoon scale. It is NOT phonetic truth, and no tool in the skill may claim otherwise. Dialogue TEXT is never altered by this module or by dialogue_plan.py — letters are read from a normalised COPY for classification; the original strings pass through untouched.
 7. **Cues & mix:** SFX cues are declared in `src/shots.ts`, anchored
    to words — `cue(Wd('1914', 0), 'ding', { gain: 0.7 })` (27 types:
    `library/index.json`, kind `sfx`); extract with `node
@@ -369,12 +363,9 @@ alone.
 
 1. Sheet: `node tools/capture.mjs sheet review/all.jpg 0.5 9` —
    read the whole sheet. Frame 0 **is** the hook: subject + situation
-   legible with the sound off. On character-heavy
-   episodes, first run `node tools/capture.mjs castsheet
-   review/cast` and read it — a broken look shows there before it
-   costs a film sheet. Held props are drawn by the painter directly
-   in this edition — there is no plate skip list; read the castsheet
-   itself for broken looks.
+   legible with the sound off. On character-heavy episodes, first run
+   `node tools/capture.mjs castsheet review/cast` and read it — a broken
+   look shows there before it costs a film sheet.
 2. Full-size frames at every story beat (`capture.mjs frames
    review/full "<t,t,…>"` — full-size JPEGs, `t<time>.jpg`): faces clear of
    the caption zone and the right rail; held props in frame at gesture
