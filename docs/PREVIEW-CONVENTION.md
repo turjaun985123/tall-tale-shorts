@@ -19,6 +19,16 @@
 > itself is P6 scope; this document is written so that P6 generation
 > is mechanical: no per-item judgement calls remain.
 
+> **v7.5 status (2026-12-06).** `library/previews/` is no longer
+> gitignored — generated previews are committed like any other asset.
+> The workflow-dispatch **Generate library previews** workflow
+> (`.github/workflows/previews.yml`) renders cast references in CI and
+> uploads them as an artifact for a maintainer to commit.
+> `scripts/preview_audit.py` is the owed-vs-present counter for the
+> catalog. Open debt, named not assumed: the sheet debt stands at
+> 0/183 rendered, and `template/tools/poster_stage.py` — referenced by
+> the manifest's duration order in §2 — is not shipped in the template.
+
 ---
 
 ## 1. The two artefacts an item can owe

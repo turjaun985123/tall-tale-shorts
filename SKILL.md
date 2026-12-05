@@ -1,6 +1,6 @@
 ---
 name: tall-tale-shorts
-version: 7.4
+version: 7.5
 renderer: chrome-gpu
 description: Tall Tale Shorts — make a finished faceless vertical short (1080×1920, 30 fps, ~30–60 s): recorded-style AI narration (Kokoro), word-level timing (Whisper), expressive 2D cartoon characters inside real-time 3D scenes (three.js), aimed 3D cameras, word-captions, procedural sound — rendered locally through headless Chrome with GPU ANGLE acceleration, free, no API keys. Use for any request to make a narrated vertical story video, a "faceless short", or a Tall Tale episode.
 ---
@@ -46,9 +46,10 @@ lives in the library; follow the pointers:
 | title, description, hashtags, thumbnail | `library/publishing.md` |
 | results back (views → what to fix) | `library/analytics.md` |
 | pre-publish gates | `library/qa-gates.md` |
+| the independent quality critic (Gate 8) | `library/critic.md` |
 | format / caption / frame rules in depth | `STYLE.md` (the craft spec) |
 | repo-based project review and render loop | `docs/PROJECT-CI.md` |
-| current v7.4 APIs and gates at a glance | `library/CHEATSHEET.md` |
+| current v7.5 APIs and gates at a glance | `library/CHEATSHEET.md` |
 | whether an item exists at all | `library/index.json` · `scripts/library_check.py` validates it |
 
 ---
@@ -98,8 +99,12 @@ string means `gpu=no` plus an explicit `SOFTWARE RENDERING` warning
 
 ## 1. Project layout & tools
 
-**Visual references:** Git clones omit previews. Verify the supplied archive's SHA-256 and unzip it into
-`library/previews/`. From a project, `node tools/capture.mjs castsheet "$SKILL/library/previews"` renders cast references; full animation previews need maintainer PC/CI.
+**Visual references:** Previews live in the repo at `library/previews/` (no longer gitignored, no
+separate archive). Run `scripts/py scripts/preview_audit.py` to see what is present vs owed; the
+dispatch-only `previews.yml` workflow generates cast references in CI. From a project,
+`node tools/capture.mjs castsheet "$SKILL/library/previews"` renders cast references. **Look at the
+preview of anything you cast or stage before you use it** — choosing from catalogue names alone is
+how blind, generic staging happens.
 
 A project is a folder made by `scripts/new_video.sh`:
 
@@ -203,9 +208,10 @@ topic + standing instruction), the funnel and the §4 "Build it?" gate
 **collapse into a reported plan**:
 run the funnel silently on the defaults, **state the plan in your
 report** (topic, facts + sources, tone, voice, length, handle), then
-build. A correction after that report counts as **one correction
-loop**; target: a finished short in **≤ 2 correction loops**. Tone is
-*reported, never blocking*.
+build. The funnel collapses **questions, never gates**: every gate
+(Gates 0–8) runs in full, and there is **no correction-loop cap** —
+an episode is done when the gates pass, not when a loop budget runs
+out. Tone is *reported, never blocking*.
 
 ---
 
@@ -214,15 +220,14 @@ loop**; target: a finished short in **≤ 2 correction loops**. Tone is
 Declare `"mode"` in `script.json`; absent means `standard`. A mode
 changes **review depth, deliverables and defaults — never a gate
 threshold, the resolution, the fps or the CRF** (Rule 9). Modes compose
-with tone (§2) and `"loop": true`. No tool reads `mode` yet — a
-contract between the user and you. Full spec: `library/modes.md`.
+with tone (§2) and `"loop": true`. `scripts/run.py` validates `mode` and enforces its master-stage blocks. Full spec: `library/modes.md`.
 
 | mode | what changes |
 |---|---|
 | `draft` | exploration: lint + voice + check + sheet; no master/metadata; labelled DRAFT |
-| `standard` | default — all Gates 0–7 |
+| `standard` | default — all Gates 0–8 |
 | `high-quality` | standard + `CAP_CHECK=strict` from the first check, frames at every beat, castsheet read |
-| `quick` | autonomous funnel (§2); Gates 0, 1, 2, 4, 7 mandatory, Gate 3 = sheet + 3 spot frames, Gate 6 deferred |
+| `quick` | autonomous funnel (§2); **review-only** — full Gate 3 (sheet + frames at every beat), no deliverable master; deliverables re-run in `standard`/`high-quality` |
 | `educational` | serious defaults, recap beats as lines; pacing-band changes need user approval (Rule 9) |
 | `client-review` | deliverable = review package (sheet + frames + video); master only after approval |
 | `experimental` | opt-in items / new paths, each named in NOTES; never a client deliverable unless asked |
@@ -238,7 +243,10 @@ contract between the user and you. Full spec: `library/modes.md`.
    `voice.py` and `words.py` after changing narration text.
 2. Write `script.json`: `title`, `voice`, `speed`, `music`, `tone`,
    `mode` (§3), `sources`, and `lines`: `[{ "who": "narrator", "text":
-   "...", "caps": "authored | caption | chunks" }]`. Author `caps` on
+   "...", "caps": "authored | caption | chunks", "visual": "..." }]` — every line also carries
+   `visual`: the on-screen EVENT that line is showing (something moves, changes, lands or is
+   revealed). Gate 0 FAILs a missing or static `visual` ("show, don't narrate": a character
+   standing while the narrator explains is the banned pattern). Author `caps` on
    every line (chunking contract: `library/captions.md`). Set `"gap"`
    (pause between lines; template 0.18, voice.py fallback 0.30 — always
    explicitly) and `"lead"` (silence before line 1; template 0.3, keep
@@ -419,8 +427,10 @@ The full gate list (Gates 0–7, with exact pass lines) is
 5. **Report** (the delivery is the report): what the video is,
    duration, every gate's verdict line (CHECK / OVERFLOW / CONTINUITY
    / CAPTION AUDIT / loudness / loop), the sheet path, the master path,
-   and the honest list of what's imperfect. If a gate
-   didn't run, say so — never claim a test passed that didn't run.
+   and the honest list of what's imperfect. The report must include the **Gate 8 line**:
+   `QUALITY CRITIC: PASS` with the critic's identity and mean score — a deliverable master
+   cannot be rendered by `run.py` without it. If a gate didn't run, say so — never claim a
+   test passed that didn't run.
 
 ---
 
@@ -444,3 +454,6 @@ The full gate list (Gates 0–7, with exact pass lines) is
 - **Original writing only.** Facts verified + sources in script.json;
   fiction marked as fiction.
 - **A gate you didn't run is a gate you report as not run.**
+- **The maker never grades its own episode.** Gate 8 is an independent critic (a different
+  agent/run) who watches the actual video at full speed and scores it (`library/critic.md`).
+  No critic PASS, no deliverable. The maker never edits `review/CRITIC.json`.

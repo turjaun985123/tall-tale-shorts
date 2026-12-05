@@ -1,5 +1,33 @@
 # Changelog — Tall Tale Shorts
 
+## v7.5 — the quality wave: independent critic, show-don't-narrate, no blind casting
+
+Fixes the root causes of low-quality agent-made episodes: every old gate measured
+technical legality (captions, loudness, overflow) and none measured whether a film is
+good; the maker graded its own work from downscaled stills; `quick`/autonomous mode
+traded review depth for speed under a ≤2-correction-loop target; and agents cast poses,
+clips and props blind because the preview library was gitignored out of every clone.
+
+- **Gate 8 — independent quality critic (new).** `template/tools/quality_critic.py` +
+  `library/critic.md`: a different agent than the maker must watch the actual video at
+  full speed, attest ≥95 % watch coverage with per-beat timestamped notes, and score 7
+  dimensions; PASS requires every dimension ≥ 3, mean ≥ 4.0, no fatal flaws, critic ≠
+  maker. `scripts/run.py master` blocks deliverable renders without it
+  (`CRITIC_GATE_FAILED`).
+- **Show, don't narrate (Gate 0).** `script_lint.py` gains VISUAL-MISSING / VISUAL-STATIC:
+  every script line must declare a `visual` on-screen event with a real action verb;
+  standing-and-talking lines FAIL before any rendering. Template script complies.
+- **Speed incentives removed.** `quick` is review-only (no deliverable master, no
+  `--force-master` escape), review frames are full beat lists in every mode, metadata is
+  no longer deferred for quick, and the autonomous funnel collapses questions — never
+  gates. There is no correction-loop cap.
+- **Previews are repo assets.** `library/previews/` is no longer gitignored;
+  `scripts/preview_audit.py` reports owed vs present; the dispatch-only
+  `.github/workflows/previews.yml` generates cast references in CI. Open debt is named,
+  not hidden: 0/183 animation sheets rendered, and the manifest's referenced
+  `template/tools/poster_stage.py` is not shipped.
+
+
 ## v7.4 — project repositories with CI review and approval-gated render
 
 - Added a project-local GitHub Actions workflow for public shorts repos: every push builds and lints, voices the script, requires Whisper word timings, divides the strict scene/caption audit across five concurrent workers, mixes and measures audio, and uploads a complete review package without rendering a video.

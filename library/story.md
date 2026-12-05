@@ -73,7 +73,7 @@ complete, payoff `mailed`.
 Copy-paste table; one row per script line:
 
 ```
-# | line (draft text) | beat job | loop device | source # | est. s
+# | line (draft text) | visual (on-screen event) | beat job | loop device | source # | est. s
 ```
 
 Beat jobs (closed vocabulary — the lint's annotations use the same words):
@@ -83,6 +83,12 @@ annotations always win over the lint's heuristics.
 
 Rules:
 
+- **Every line carries a visual event** (the sheet's `visual` column,
+  written into script.json as `"visual"` on the line, ≥4 words, with a
+  real action verb — the lint's VISUAL-MISSING / VISUAL-STATIC checks
+  FAIL without one). If a line has no visual event, it is cut or merged
+  into a line that does: narration explaining while a character stands
+  still is the banned pattern — show it, don't narrate it.
 - **Write line 1 and the final line first, as a pair.** The final line's loop
   mechanism is declared in the sheet in one of the two verified forms:
   (a) it reuses 2–3 exact content words from line 1, or (b) callback form —

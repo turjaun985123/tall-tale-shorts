@@ -1,1 +1,24 @@
-{"gap":0.18,"lead":0.3,"lines":[{"caps":"Finn hurried down | the meadow path | to the old | signpost.","text":"Finn hurried down the meadow path to the old signpost."},{"caps":"Lewiston, twelve | miles. Home, two. | He grinned — | nearly there.","text":"Lewiston, twelve miles. Home, two. He grinned — nearly there."}],"music":"bed","outro":1.0,"sources":["Example production for the Tall Tale Shorts v6 library — no factual claims; the story is invented to teach the locomotion driver."],"speed":1.0,"title":"EX02 — Finn Walks to the Signpost (locomotion + arrival)","voice":"am_michael"}
+{
+  "gap": 0.18,
+  "lead": 0.3,
+  "lines": [
+    {
+      "caps": "Finn hurried down | the meadow path | to the old | signpost.",
+      "text": "Finn hurried down the meadow path to the old signpost.",
+      "visual": "Finn hurries down the meadow path toward the old signpost"
+    },
+    {
+      "caps": "Lewiston, twelve | miles. Home, two. | He grinned — | nearly there.",
+      "text": "Lewiston, twelve miles. Home, two. He grinned — nearly there.",
+      "visual": "Finn stops at the signpost, reads the miles and grins"
+    }
+  ],
+  "music": "bed",
+  "outro": 1.0,
+  "sources": [
+    "Example production for the Tall Tale Shorts v6 library — no factual claims; the story is invented to teach the locomotion driver."
+  ],
+  "speed": 1.0,
+  "title": "EX02 — Finn Walks to the Signpost (locomotion + arrival)",
+  "voice": "am_michael"
+}

@@ -1,4 +1,4 @@
-# Tall Tale v7.4 — production cheatsheet
+# Tall Tale v7.5 — production cheatsheet
 
 ## Episode pipeline
 
@@ -48,7 +48,7 @@ enforces `draft`, `standard`, `high-quality`, `quick`, `educational`,
 
 ## Gate summary
 
-- **Gate 0:** `script_lint.py` PASS; captions authored, anchored, and within width.
+- **Gate 0:** `script_lint.py` PASS; captions authored, anchored, and within width; every line carries a non-static `visual` event (VISUAL-MISSING / VISUAL-STATIC).
 - **Gate 1:** narration and word timings measured; target duration within policy.
 - **Gate 2:** Chrome `capture check` prints `CHECK OK`; no overflow, leaks,
   stale audio, or caption-anchor fallback.
@@ -57,5 +57,6 @@ enforces `draft`, `standard`, `high-quality`, `quick`, `educational`,
 - **Gate 5:** verify loop contract when `loop: true`.
 - **Gate 6:** generate close-up posters with `node tools/render_thumbs.mjs`, then validate metadata and deliverables with `metadata_check.py`.
 - **Gate 7:** record every gate as PASS, FAIL, or NOT RUN in review notes.
+- **Gate 8:** independent critic (never the maker) watches the actual video at full speed and scores `review/CRITIC.json`; `tools/quality_critic.py` must print `QUALITY CRITIC: PASS` (every dimension ≥3, mean ≥4.0, no fatal flaws) or `run.py master` refuses to render a deliverable.
 
 See `SKILL.md` for the router and `library/qa-gates.md` for full verdict rules.
