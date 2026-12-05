@@ -201,6 +201,18 @@ table + purity/beat rules):
   is inert).
 - `speakingAt(words, t)` — true while `t` is inside any word's span.
 
+### Terrain walking (`core/terrain.ts`, v7.6)
+
+Walking on flat ground is the default; slopes, steps and hills need a
+ground sampler. `terrainWalker(sampler, path)` returns a function of `t`
+giving `{ x, z, y, pitch, roll, distance }` — distance accumulates along
+the path, so walk phase is driven by distance (never by `t` directly).
+Build samplers with `flatGround`, `slopeGround`, `stepsGround`,
+`hillsGround` or `composeGround` (max-composition). Pass the sampler as
+`ground` in the locomotion driver spec and the driver's `LocoFrame`
+carries `groundY` (feed it to `Toon#at`) plus a slope lean; without
+`ground` the driver is byte-identical to before.
+
 ## v6 systems roster (integration, 2026-11-13)
 
 The v6 intelligence layer registers its motion-kind items here; full
