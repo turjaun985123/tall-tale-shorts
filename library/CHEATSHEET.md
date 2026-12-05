@@ -1,4 +1,4 @@
-# Tall Tale v7.5 — production cheatsheet
+# Tall Tale v7.6 — production cheatsheet
 
 ## Episode pipeline
 
@@ -51,7 +51,9 @@ enforces `draft`, `standard`, `high-quality`, `quick`, `educational`,
 - **Gate 0:** `script_lint.py` PASS; captions authored, anchored, and within width; every line carries a non-static `visual` event (VISUAL-MISSING / VISUAL-STATIC).
 - **Gate 1:** narration and word timings measured; target duration within policy.
 - **Gate 2:** Chrome `capture check` prints `CHECK OK`; no overflow, leaks,
-  stale audio, or caption-anchor fallback.
+  stale audio, or caption-anchor fallback; `WORLD CONTINUITY: clean` for tagged
+  locations; `capture.mjs probe` prints `INTEGRATION PROBE: PASS` (occlusion /
+  contact shadow / scale measured on a staged probe scene).
 - **Gate 3:** inspect `sheet` and any flagged full-size frames.
 - **Gate 4:** mix and `measure.py` meet −14 LUFS ±0.5 and ≤−1 dBTP.
 - **Gate 5:** verify loop contract when `loop: true`.

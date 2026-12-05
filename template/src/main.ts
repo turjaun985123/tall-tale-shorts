@@ -5,15 +5,26 @@
 import { W, H, setCtx, ctx, clamp } from './core/lib';
 import { T, getWordAnchors, loadTiming } from './core/timing';
 import { buildCaptions, drawCaption, captionList, CAPTION_ANCHOR_FALLBACKS } from './core/captions';
-import { makeEngine, RES, AA } from './core/engine';
-import { TOONS, SEAT_HEIGHT_RISKS, USED_PROPS, measurePropReach, OVERFLOW_CANVASES, scanCanvasOverflow, registerOverflowCanvas } from './core/toon';
+import { makeEngine, RES, AA, camera } from './core/engine';
+import { Toon, TOONS, SEAT_HEIGHT_RISKS, USED_PROPS, measurePropReach, OVERFLOW_CANVASES, scanCanvasOverflow, registerOverflowCanvas } from './core/toon';
+import * as WD from './core/world';
 import * as THREE from 'three';
 import { buildShots, type Shot, type Cue } from './shots';
+import { worldContinuityReport, type WorldContinuityReport } from './core/worlds';
 import { stage } from './core/shots';
 import { CAST, lookSignature } from './core/cast';
 import { sampleCameraPath, validateCameraPath, type CameraPathKey } from './core/transitions';
 
 export interface CutoutBox { x0: number; y0: number; x1: number; y1: number; behind?: boolean; cameraFov?: number; distance?: number }
+/** One sub-probe of OP.integrationProbe(): a measured number (null when the
+ *  measurement could not be made) and its verdict (null = could-not-run,
+ *  always with a reason — a probe never fabricates a pass). */
+export interface IntegrationSubProbe { pass: boolean | null; reason?: string }
+export interface IntegrationProbeResult {
+  occlusion: IntegrationSubProbe & { hiddenFraction: number | null };
+  shadow: IntegrationSubProbe & { delta: number | null };
+  scale: IntegrationSubProbe & { ratio: number | null };
+}
 export interface CaptureOP {
   ready: boolean; _shots?: Shot[]; _cam?: THREE.Camera; _scene?: THREE.Scene; script?: unknown;
   duration?: () => number; draw?: (t: number) => void; frame?: (t: number, q?: number) => string;
@@ -28,6 +39,8 @@ export interface CaptureOP {
   propReachWarnings?: () => string[];
   captionAudit?: () => Array<{ lineIndex: number; chunkText: string; expectedWord: string }>;
   cast?: () => string[];
+  integrationProbe?: () => IntegrationProbeResult;
+  worldContinuity?: () => WorldContinuityReport;
   bootError?: string;
 }
 const cv = document.getElementById('cv') as HTMLCanvasElement, GL = document.getElementById('gl') as HTMLCanvasElement;
@@ -217,6 +230,122 @@ function draw(t: number) {
       return items;
     };
     OP.cast = () => [...CAST.keys()];
+    // ── Hybrid-integration probe (v7.6, mission §4/§11) ────────────────────
+    // A miniature dedicated scene, built ONLY from the engine's own builders
+    // (WD.sky, WD.sunlight, WD.mat ground, WD.crate occluder, a registered
+    // Toon, the engine camera) and rendered through the normal E.render path,
+    // that MEASURES whether a 2D cut-out truly integrates with the 3D world
+    // instead of looking pasted on: real depth occlusion by 3D geometry, the
+    // blob contact shadow on the ground, and perspective scale. It is not in
+    // any shot list, never draws on the film canvas (pixels are read from the
+    // WebGL canvas — the same surface draw() blits from — into a private
+    // scratch canvas), and leaves every film render, timing and check
+    // untouched. A measurement that cannot be made reports pass: null with a
+    // reason — never a fabricated pass.
+    const PROBE_OCCLUSION_MIN_HIDDEN = 0.95;  // fraction of the solo toon that must vanish behind the occluder
+    const PROBE_SHADOW_MIN_DELTA = 0.04;      // mean luminance drop (0..1) in the under-feet region
+    const PROBE_SCALE_TOLERANCE = 0.05;       // measured/expected pixel height must be 1.0 ± this
+    const PROBE_DIFF = 28;                    // per-channel |delta| (0..255) above which a pixel counts as different
+    const PROBE_MIN_MASK = 2000;              // solo-toon pixels required before any fraction is meaningful
+    OP.worldContinuity = (): WorldContinuityReport => worldContinuityReport();
+    OP.integrationProbe = (): IntegrationProbeResult => {
+      const couldNotRun = (reason: string): IntegrationProbeResult => ({
+        occlusion: { hiddenFraction: null, pass: null, reason },
+        shadow: { delta: null, pass: null, reason },
+        scale: { ratio: null, pass: null, reason },
+      });
+      try {
+        const HEIGHT_M = 1.75;
+        const scene = new THREE.Scene();
+        WD.sky(scene, {});
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), WD.mat({ color: '#C9B18A', roughness: 1 }));
+        ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+        WD.sunlight(scene, E, { pos: [1.5, 9, 7], target: [0, 0, 0], box: 8 });
+        // castShadow off on the probe toon: the occlusion fraction must measure
+        // the cut-out's own pixels, not the directional shadow it throws past
+        // the occluder. The ground-contact shadow is the blob, measured below.
+        const toon = new Toon({ name: 'integration-probe', body: '#D8343F' }, { height: HEIGHT_M, castShadow: false });
+        toon.at(0, 0, 0); toon.set({}); scene.add(toon.group);
+        const occluder = WD.crate(2.6); occluder.position.set(0, 0, 2.2); occluder.visible = false; scene.add(occluder);
+        const cam = camera(36); cam.position.set(0, 1.35, 6.5); cam.lookAt(0, 0.95, 0); cam.updateMatrixWorld();
+        // Neutral measurement look: the full composer path (E.render) with the
+        // look-driven effects that would blur or grade pixels switched off.
+        const LOOK = { aperture: 0, bloom: 0, grain: 0, vignette: 0, sat: 1, warm: 0, focus: 6.5 };
+        const PW = GL.width, PH = GL.height;
+        const scratch = document.createElement('canvas'); scratch.width = PW; scratch.height = PH;
+        const sg = scratch.getContext('2d', { willReadFrequently: true })!;
+        const grab = (): Uint8ClampedArray => {
+          toon.face(cam);
+          E.render(scene, cam, LOOK);
+          sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalAlpha = 1;
+          sg.clearRect(0, 0, PW, PH); sg.drawImage(GL, 0, 0);
+          return sg.getImageData(0, 0, PW, PH).data;
+        };
+        const maxDiff = (a: Uint8ClampedArray, b: Uint8ClampedArray, i: number) =>
+          Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+        // The same scene in four configurations.
+        const solo = grab();                                        // toon alone
+        toon.group.visible = false; const empty = grab();           // world alone (reference)
+        toon.group.visible = true; occluder.visible = true;
+        const occluded = grab();                                    // toon fully behind the crate
+        occluder.visible = false; toon.blob.visible = false;
+        const noBlob = grab();                                      // figure alone (scale: no blob in the mask)
+        toon.blob.visible = true;
+        cam.updateMatrixWorld();
+        const feetNdc = new THREE.Vector3(0, 0, 0).project(cam);
+        const headNdc = new THREE.Vector3(0, HEIGHT_M, 0).project(cam);
+        // OCCLUSION — of the pixels the toon occupies solo, how many no longer
+        // show the toon once the crate stands between it and the camera.
+        let mask = 0, hidden = 0;
+        for (let i = 0; i < solo.length; i += 4) {
+          if (maxDiff(solo, empty, i) <= PROBE_DIFF) continue;
+          mask++;
+          if (maxDiff(occluded, solo, i) > PROBE_DIFF) hidden++;
+        }
+        const hiddenFraction = mask >= PROBE_MIN_MASK ? +(hidden / mask).toFixed(4) : null;
+        // CONTACT SHADOW — mean luminance of the ground strip directly under
+        // the feet (where the blob lands), toon present vs absent.
+        const fx = (feetNdc.x + 1) / 2 * PW, fy = (1 - feetNdc.y) / 2 * PH;
+        const rx0 = Math.max(0, Math.floor(fx - 0.055 * PW)), rx1 = Math.min(PW - 1, Math.ceil(fx + 0.055 * PW));
+        const ry0 = Math.min(PH - 1, Math.floor(fy + 2)), ry1 = Math.min(PH - 1, Math.ceil(fy + 0.045 * PH));
+        let delta: number | null = null;
+        if (rx1 > rx0 && ry1 > ry0) {
+          const lum = (d: Uint8ClampedArray) => {
+            let s = 0, n = 0;
+            for (let y = ry0; y <= ry1; y++) for (let x = rx0; x <= rx1; x++) { const i = (y * PW + x) * 4; s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+            return s / n / 255;
+          };
+          delta = +(lum(empty) - lum(solo)).toFixed(4);
+        }
+        // SCALE — the figure's measured pixel height (blob excluded) against
+        // HEIGHT_M projected through the active camera.
+        let minRow = Infinity, maxRow = -1;
+        for (let p = 0, i = 0; p < PW * PH; p++, i += 4) {
+          if (maxDiff(noBlob, empty, i) > PROBE_DIFF) { const y = Math.floor(p / PW); if (y < minRow) minRow = y; if (y > maxRow) maxRow = y; }
+        }
+        const expectedPx = Math.abs(feetNdc.y - headNdc.y) / 2 * PH;
+        const ratio = maxRow >= 0 && expectedPx > 0 ? +((maxRow - minRow + 1) / expectedPx).toFixed(4) : null;
+        return {
+          occlusion: {
+            hiddenFraction,
+            pass: hiddenFraction === null ? null : hiddenFraction >= PROBE_OCCLUSION_MIN_HIDDEN,
+            ...(hiddenFraction === null ? { reason: `solo toon mask too small (${mask} px < ${PROBE_MIN_MASK}) — cannot measure occlusion` } : {}),
+          },
+          shadow: {
+            delta,
+            pass: delta === null ? null : delta >= PROBE_SHADOW_MIN_DELTA,
+            ...(delta === null ? { reason: 'under-feet region projects outside the frame' } : {}),
+          },
+          scale: {
+            ratio,
+            pass: ratio === null ? null : Math.abs(ratio - 1) <= PROBE_SCALE_TOLERANCE,
+            ...(ratio === null ? { reason: 'figure not found in the scale render' } : {}),
+          },
+        };
+      } catch (e) {
+        return couldNotRun(`probe scene failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    };
     // Project code that never imports the engine modules can still register a
     // canvas-drawn character for the overflow gate.
     (window as unknown as { __registerOverflowCanvas?: typeof registerOverflowCanvas }).__registerOverflowCanvas = registerOverflowCanvas;

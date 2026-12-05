@@ -1,5 +1,6 @@
 // Frame-exact capture through headless Chrome. No npm packages (Node 22+). Run from the project folder.
 //   node tools/capture.mjs check                         boot, list shots + captions, report errors, cast + continuity report
+//   node tools/capture.mjs probe                         hybrid-integration probe: measured occlusion / contact shadow / scale verdict (INTEGRATION PROBE: PASS/FAIL)
 //   node tools/capture.mjs cues                          write data/cues.json (the sound cues, for tools/mix.py)
 //   node tools/capture.mjs sheet review/all.jpg [step=0.5] [cols=9] [--guides]   contact sheet, a frame every `step` s, time-stamped; --guides overlays a grid + caption zone
 //   node tools/capture.mjs frames review/full "1.2,8.4"  full-size JPEGs of those times
@@ -431,6 +432,33 @@ else {
       const reaches = await P.ev('OP.propReach()');
       for (const item of reaches) console.log(`${item.name.padEnd(12)} ${item.reach}px`);
     }
+    else if (mode === 'probe') {
+      // Hybrid-integration probe (v7.6): OP.integrationProbe() renders its own
+      // miniature scene through the normal render path and returns MEASURED
+      // occlusion / contact-shadow / scale numbers. PASS requires all three
+      // sub-probes to pass; a sub-probe that could not measure (pass: null)
+      // fails the run — an unmeasured probe is never a pass.
+      await probeRenderer(P);
+      let r = null;
+      try { r = await P.ev('OP.integrationProbe ? OP.integrationProbe() : null'); }
+      catch (e) { console.log(`probe: OP.integrationProbe() threw: ${e.message.split('\n')[0]}`); }
+      if (!r) {
+        console.log('OCCLUSION: not measured (OP.integrationProbe unavailable)');
+        console.log('CONTACT SHADOW: not measured (OP.integrationProbe unavailable)');
+        console.log('SCALE: not measured (OP.integrationProbe unavailable)');
+        console.log('INTEGRATION PROBE: FAIL');
+        process.exitCode = 1;
+      } else {
+        const verdict = (sub) => sub.pass === null ? `UNKNOWN (${sub.reason || 'could not measure'})` : sub.pass ? 'PASS' : 'FAIL';
+        console.log(`OCCLUSION: hidden fraction ${r.occlusion.hiddenFraction === null ? 'n/a' : r.occlusion.hiddenFraction.toFixed(3)} (need >= 0.950) — ${verdict(r.occlusion)}`);
+        console.log(`CONTACT SHADOW: luminance delta ${r.shadow.delta === null ? 'n/a' : r.shadow.delta.toFixed(3)} (need >= 0.040) — ${verdict(r.shadow)}`);
+        console.log(`SCALE: ratio ${r.scale.ratio === null ? 'n/a' : r.scale.ratio.toFixed(3)} (need 1.000 ± 0.050) — ${verdict(r.scale)}`);
+        const pass = [r.occlusion, r.shadow, r.scale].every((s) => s.pass === true);
+        console.log(pass ? 'INTEGRATION PROBE: PASS' : 'INTEGRATION PROBE: FAIL');
+        if (!pass) process.exitCode = 1;
+      }
+      if (P.logs.length) console.log(P.logs.join('\n'));
+    }
     else {
     const dur = await P.ev('OP.duration()');
     if (mode === 'check') {
@@ -460,6 +488,13 @@ else {
       try { const castNames = await P.ev('OP.cast ? OP.cast() : null'); if (Array.isArray(castNames)) console.log(`CAST: ${castNames.join(', ')}`); } catch {}
       printAudit(audit);
       printContinuity(audit);
+      const world = await P.ev('OP.worldContinuity ? OP.worldContinuity() : null');
+      let worldBad = 0;
+      if (world) {
+        for (const v of world.violations) { worldBad++; console.log(`WORLD CONTINUITY VIOLATION: ${v.location} ${v.field} conflicts (${v.values.join(' vs ')}) in shots ${v.shots.join(', ')} - declare the change with worldChange or fix the tag`); }
+        const untagged = shotList.length - world.taggedShots.length;
+        console.log(worldBad ? `WORLD CONTINUITY: ${worldBad} violation(s)` : `WORLD CONTINUITY: clean (${world.locations.length} locations, ${world.taggedShots.length} shots tagged${untagged > 0 ? `, ${untagged} untagged` : ''})`);
+      }
       // v5 (B7): composition/framing are WARN/ADVISORY (never in the verdict);
       // the caption audit folds in ONLY under CAP_CHECK=strict.
       printComposition(audit);
@@ -469,7 +504,7 @@ else {
       const propWarnings = await P.ev('OP.propReachWarnings ? OP.propReachWarnings() : []');
       for (const warning of propWarnings) console.log(warning);
       if (P.logs.length) console.log(P.logs.join('\n'));
-      const failed = !!(bad || stateLeaks.length || captionAnchors.length || P.logs.length || audit.overflow.size || audit.violations.length || capFails);
+      const failed = !!(bad || stateLeaks.length || captionAnchors.length || P.logs.length || audit.overflow.size || audit.violations.length || capFails || worldBad);
       console.log(failed ? 'CHECK FAILED' : 'CHECK OK');
       // v5 (P-01): a failed check must fail the process too — exitCode (not exit()) so buffered
       // stdout and the finally { P.close() } cleanup still run. Successful checks still exit 0.
@@ -564,7 +599,7 @@ else {
         fs.renameSync(part, out);
         console.log(`\r${out} (${n} frames, ${videoOnly ? 'video-only chunk' : hasMix ? 'with data/mix.wav' : 'SILENT: no data/mix.wav'}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
       } catch (e) { try { fs.rmSync(part, { force: true }); } catch {} throw e; }
-    } else console.log('modes: check · cues · sheet · frames · video · preview · castsheet');
+    } else console.log('modes: check · cues · sheet · frames · video · preview · castsheet · prop-reach · probe');
     }
   } finally { P.close(); srv.close(); }
 }

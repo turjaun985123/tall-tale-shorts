@@ -90,6 +90,50 @@ design; never dress a cast principal with it — principals are cast
 explicitly via the cast registry (STYLE §12), whose signatures the
 continuity gate protects.
 
+## Character design sheets (v7.6) — the deliverables for a NEW character
+
+A character is designed on paper before it is animated. The castsheet
+(`src/castsheet.ts`, rendered with `node tools/capture.mjs castsheet
+<outdir>`) produces four sheet families; together they are the design
+deliverables for any new character:
+
+- **Turnaround sweep** (kind `turn`): the figure at facing yaw −60, −30,
+  0, +30, +60 degrees — files `turn-adult--60` … `turn-adult-60` and
+  `turn-kid--60` … `turn-kid-60` (a negative yaw carries a double dash).
+  Each frame is staged the way the engine itself turns a cut-out: the
+  plane foreshortens by cos(yaw) about the figure's centre, and the
+  drawing's turn channel `headTurn` is set to yaw/75 (so ±60° lands on
+  ±0.8, the channel's working limit — STYLE §8/§9).
+- **Expression sheet** (kind `mood`): the full 19-mood set above, one
+  frame per mood, from the same look.
+- **Pose sheet** (kind `pose`): the full `POSES` set, one frame per pose.
+- **Proportion comparison** (kind `proportion`, id `cast-heights`): kid
+  (1.35 m), adult (1.75 m), tall (1.95 m) and elder (1.68 m, in its
+  `elderStoop` pose) side by side on one floor line at their registered
+  `LOOK_PRESETS` heights — proportion drift against the registry is
+  visible at a glance.
+
+**Identity lock.** These sheets are generated from the registered cast
+look — the same `registerCast` entry (STYLE §12) and `LOOK_PRESETS`
+data the film renders from, never from a hand-tweaked staging. A
+character is **not "designed" until its sheets exist and match its
+registerCast entry**: face, proportions, hairstyle/hat, signature
+items and palette on the sheets must be the registry's values, and if
+the look changes, the sheets are re-rendered in the same change. The
+shipped castsheet sweeps the base adult and kid figures; for a named
+character's own design run, stage the same items with that character's
+registered look in place of the base look.
+
+**Honesty note — there is no back view.** A Toon is a flat cut-out: it
+reads cleanly to about ±75° of facing and at 90° it is an invisible
+edge-on sliver (STYLE §9). The turnaround therefore shows the honest
+±60° working range and nothing beyond it — no drawn back, no side
+profile the engine cannot render. On screen, characters turn around
+with the **flip-swap turnaround move**: the figure turns through the
+readable range, `flip` mirrors it at the swap, and it settles facing
+the other way — the same mirror the drawing and the continuity
+signature already treat as one identity.
+
 ## Hats, necks, extras (`ToonLook`, `core/toon.ts`) — 22
 
 Identity fields, chosen at `registerCast` time and protected by the

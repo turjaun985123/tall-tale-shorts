@@ -1,6 +1,6 @@
 ---
 name: tall-tale-shorts
-version: 7.5
+version: 7.6
 renderer: chrome-gpu
 description: Tall Tale Shorts — make a finished faceless vertical short (1080×1920, 30 fps, ~30–60 s): recorded-style AI narration (Kokoro), word-level timing (Whisper), expressive 2D cartoon characters inside real-time 3D scenes (three.js), aimed 3D cameras, word-captions, procedural sound — rendered locally through headless Chrome with GPU ANGLE acceleration, free, no API keys. Use for any request to make a narrated vertical story video, a "faceless short", or a Tall Tale episode.
 ---
@@ -49,7 +49,7 @@ lives in the library; follow the pointers:
 | the independent quality critic (Gate 8) | `library/critic.md` |
 | format / caption / frame rules in depth | `STYLE.md` (the craft spec) |
 | repo-based project review and render loop | `docs/PROJECT-CI.md` |
-| current v7.5 APIs and gates at a glance | `library/CHEATSHEET.md` |
+| current v7.6 APIs and gates at a glance | `library/CHEATSHEET.md` |
 | whether an item exists at all | `library/index.json` · `scripts/library_check.py` validates it |
 
 ---
@@ -64,16 +64,15 @@ bash SKILL/scripts/setup.sh        # once: venv, node deps, fonts, Chrome check
 (venv Python).
 
 **Bun.** Bun builds TypeScript and auto-rebuilds stale sources; without it,
-capture requires a fresh prebuilt bundle. `selftest.sh` supports the unedited template.
+capture requires a fresh prebuilt bundle.
 
 **Chrome renderer.** Every capture goes through
 `tools/capture.mjs`, which drives **headless Chrome** (three.js /
 WebGL) — no npm packages, Node 22+ builtins only. Prerequisites, checked up front by `setup.sh`:
 
 1. **A Chrome / Chromium / Brave binary** — discovered, never
-   downloaded (`CHROME=/path` overrides; full 9-step order:
-   `tools/CAPTURE-CHROME.md` §Prerequisites). Setup prints the found
-   `--version` advisory-only; no floor.
+   downloaded (`CHROME=/path` overrides; 9-step order in
+   `tools/CAPTURE-CHROME.md`).
 2. **The GPU route.** On Linux, with `CHROME_FLAGS` unset and `SOFTWARE_GL`
    off, capture applies the GPU default `--no-sandbox --use-gl=angle
    --use-angle=gl` itself: ~0.15 s/frame on a real GPU vs ~3 s/frame on
@@ -131,6 +130,7 @@ it over the DevTools protocol. Full contract:
 | `frames` | full-size JPEGs (`t<time>.jpg`, q0.92) of the named times; no pre-render gate distinct from `check` itself |
 | `sheet` | tiles sampled page frames (JPEG q0.8, timestamp labels) + audit lines report-only; a lost sample prints `unknown` and exits non-zero. Review deliverable, **not a golden**: `docs/GOLDEN.md` owns "Golden" |
 | `castsheet` | one frame per pose/mood/look/held prop from `castsheet.html`; pre-flights on `castsheet.html` + `build/castsheet.js` (§6) |
+| `probe` | hybrid-integration proof (staged probe scene): occlusion, contact shadow, scale measured; prints `INTEGRATION PROBE: PASS/FAIL` |
 | `video` | per-frame JPEGs to ffmpeg, standing encode contract; kill-safe (`.part.mp4` renamed on success). Chrome capture writes **no** provenance sidecar |
 | `preview` | **live mode**: serves the project on `http://127.0.0.1:8765/` for a human to watch; launches no Chrome, never a production step |
 
@@ -167,9 +167,8 @@ funnel (one question at a time is fine; sensible defaults stated):
 4. **Voice.** The tone's default, or: `am_michael` (US male),
    `bm_george` (UK male), `af_heart` (US female), `bf_emma` (UK
    female). Speed ~1.0–1.1.
-5. **Length.** Count with the estimate tool (§4) — never guess.
-   Measured @1.05: ~60 s ≈ 160–176 words in `am_michael`, ≈ 138–152
-   in `bm_george`.
+5. **Length.** Count with the estimate tool (§4) — never guess
+   (~60 s ≈ 160–176 words @1.05 in `am_michael`).
 6. **Handle.** Folder name = slug of the title. Default:
    description-only unless they ask.
 
@@ -292,6 +291,9 @@ with tone (§2) and `"loop": true`. `scripts/run.py` validates `mode` and enforc
    - Cast once, in `registerCast`, one look per character (channel
      rule: same face/proportions/signature items every scene; ageing =
      posture and clothing, never a new face). Presets: `core/looks.ts`.
+   - Tag every shot's location (`core/worlds.ts`): register each place once,
+     `tagShotLocation` per shot; `check` fails on an undeclared
+     set/atmosphere change for the same place.
    - Capture verifies `src/**/*.ts`, the project pages, and target
      bundle before Chrome starts. Stale sources auto-build with Bun;
      `--no-autobuild` / `AUTO_BUILD=0` fails closed.
@@ -371,9 +373,8 @@ alone.
    the caption zone and the right rail; held props in frame at gesture
    peaks; no clipping; captions legible on the **brightest and
    darkest** frames (open both).
-3. The composition warnings from `check` are your second pair of eyes
-   — reconcile each against the sheet (real vs known advisory) and say
-   which in your report.
+3. Reconcile each `check` composition warning against the sheet
+   (real vs known advisory) and say which in your report.
 4. Loop test (stills judgement): first and last frame side by side —
    same framing family, the button line lands, nothing in the last
    0.3 s fights the restart.
@@ -393,8 +394,7 @@ The full gate list (Gates 0–7, with exact pass lines) is
    waits for frame approval first). `--draft` (veryfast, CRF 23) is for
    tests only. GPU ANGLE renders in minutes; software renders identically at CPU speed.
 2. **Loop test on the master:** play the last 3 s + first 3 s three
-   times back-to-back. Any hitch, fade or level jump = fix the mix
-   (`"loop": true`, outro ≤ 0.3 s) and re-render.
+   times back-to-back. Any hitch or level jump = fix the mix and re-render.
 3. **Loudness re-check:** `SKILL/scripts/py tools/measure.py .` on the
    shipped mix — must read −14 LUFS ± 0.5, peak ≤ −1 dBTP.
 4. **Metadata & thumbnails:** compose close-up posters via

@@ -24673,6 +24673,47 @@
        "desc": "Optional filename prefix for renders/<Prefix>-cover.jpg"
      }
    ]
+ },
+ {
+  "id": "worlds",
+  "kind": "tool",
+  "name": "Worlds (persistent locations)",
+  "snippet": "registerLocation('post-office', { set: 'interior', atmosphere: 'noon' }); tagShotLocation('S02', 'post-office');",
+  "captionSafe": "Registry only - no rendering, no caption impact. Capture check prints the WORLD CONTINUITY verdict from worldContinuityReport().",
+  "preview": "library/previews/tool-worlds.jpg",
+  "optIn": false,
+  "since": "7.6",
+  "file": "template/src/core/worlds.ts",
+  "call": "registerLocation(id, def) - tagShotLocation(shotId, locationId, opts?) - worldContinuityReport()"
+ },
+ {
+  "call": "terrainWalker(sampler, path) -> (t) => { x, z, y, pitch, roll, distance }",
+  "captionSafe": "n/a - ground math only; pair with locomotion(spec { ground }) so LocoFrame.groundY feeds Toon#at",
+  "category": "locomotion",
+  "depends": [],
+  "file": "template/src/core/terrain.ts",
+  "id": "terrainWalker",
+  "kind": "motion",
+  "name": "Terrain - ground samplers (flat/slope/steps/hills), terrainPose, terrainWalker",
+  "pairsWith": "locomotion, walkPhase",
+  "params": [
+   {
+    "default": null,
+    "desc": "GroundSampler (x, z) => height m - build with flatGround / slopeGround / stepsGround / hillsGround / composeGround (max)",
+    "name": "sampler",
+    "type": "function"
+   },
+   {
+    "default": null,
+    "desc": "waypoints [{ x, z, at }] - at = seconds, non-decreasing, at least 2",
+    "name": "path",
+    "type": "object"
+   }
+  ],
+  "optIn": true,
+  "preview": "library/previews/motion-terrainWalker.jpg",
+  "since": "7.6",
+  "snippet": "const walk = terrainWalker(slopeGround({ from: 0, to: 1.2, length: 6 }), [{x:0,z:0,at:0},{x:6,z:0,at:4}]);"
  }
  ]
 }

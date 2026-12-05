@@ -96,3 +96,44 @@ applies when present — v4-style rigs without `fills` render identically.
 - **Held** (`core/butterfly.ts`): `butterfly` — the painted butterfly
   (~110-unit disc at size 1), drawn by `drawButterfly` and registered as
   a held painter so staging tools can measure it like any other prop.
+
+## Persistent locations (`core/worlds.ts`, v7.6)
+
+Sets are rebuilt per story; **locations are the places the story keeps
+returning to**, and they must be the same place on every visit — same set
+signature, same atmosphere — unless the story itself changes them. The
+registry in `core/worlds.ts` (pure TypeScript, no three.js) is how a
+project declares and proves that:
+
+1. **Declare each location once**, when the sets are built:
+   `registerLocation('post-office', { set: 'interior', atmosphere: 'noon' })`
+   — `set` is the builder/set signature id that stages the place,
+   `atmosphere` the `applyAtmosphere` preset it lives under, `timeOfDay`
+   optional free text (tracked and reported, never itself a violation).
+   One set may stage several locations (the template's single meadow
+   build is both `family-home` and `grandma-house`), and several
+   locations may share one set signature — identity is the location id.
+2. **Tag every shot** with the place it stages:
+   `tagShotLocation('S02', 'post-office')`. A tag may carry per-shot
+   overrides (`{ set, atmosphere, timeOfDay }`) for what the shot
+   actually staged when it deviates from the registered def.
+3. **A deviation needs a declared reason.** If the story explicitly
+   changes the place — a storm arrives, night falls — the deviating tag
+   carries it: `tagShotLocation('S09', 'meadow', { atmosphere: 'storm', worldChange: 'storm arrives' })`.
+   A declared change is continuity; an undeclared one is a violation.
+
+The capture check reads the registry after the shots are built and
+prints **`WORLD CONTINUITY: clean`** when `worldContinuityReport()`
+finds no violations — a violation names the location, the field (`set`
+or `atmosphere`), every distinct value seen, and the shots on the
+conflicting sides. Two rules to know:
+
+- **Registering the same id twice with a different set/atmosphere is
+  recorded, never silently overwritten** — the first registration stays
+  canonical and the disagreement itself reports as a violation. No
+  `worldChange` can cover it: two builders disagreeing about what a
+  place *is* is not a story change.
+- **Untagged shots are reported as untagged, not failed, in v7.6** —
+  the check lists them so a project can adopt tagging incrementally;
+  only an actual set/atmosphere conflict between tagged shots (or
+  registrations) is a violation.
