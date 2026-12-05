@@ -15,84 +15,104 @@
   "lines": [
     {
       "text": "In 1914, an Idaho couple mailed their five year old daughter",
+      "visual": "The family walks down Main Street while May climbs onto the scale",
       "caps": "In 1914, | an Idaho couple | mailed their | five year old | daughter"
     },
     {
       "text": "to her grandma's house.",
+      "visual": "Grandma waves happily from the porch of her pink house",
       "caps": "to her | grandma's house."
     },
     {
       "text": "With the stamps stuck right on her coat.",
+      "visual": "Stamps pop onto May's coat one after another",
       "caps": "With the stamps | stuck right | on her coat."
     },
     {
       "text": "See, the post office had just started delivering packages,",
+      "visual": "The mailman carries parcels out and the parcel pile grows",
       "caps": "See, the post | office had | just started | delivering | packages,"
     },
     {
       "text": "and May's parents wanted her to visit grandma,",
+      "visual": "May jumps up and down at home while her parents smile",
       "caps": "and May's parents | wanted her | to visit grandma,"
     },
     {
       "text": "seventy-three miles away.",
+      "visual": "The camera flies across the meadow and zooms toward the signpost",
       "caps": "73 miles | away."
     },
     {
       "text": "But a train ticket wasn't cheap.",
+      "visual": "Dad shakes over the ticket price while Mom lifts her empty purse",
       "caps": "But a train | ticket | wasn't cheap."
     },
     {
       "text": "So her dad walked her into the post office",
+      "visual": "Dad and May walk along the boardwalk into the post office",
       "caps": "So her dad | walked her into | the post office"
     },
     {
       "text": "and asked how much it costs to mail a kid.",
+      "visual": "Dad points at May and the clerk freezes in shock",
       "caps": "and asked how | much it costs | to mail | a kid."
     },
     {
       "text": "The clerk checked the rules,",
+      "visual": "The clerk opens the big RULES book and reads it carefully",
       "caps": "The clerk | checked the rules,"
     },
     {
       "text": "and nothing said he couldn't.",
+      "visual": "The clerk shrugs, snaps the RULES book shut, and grins",
       "caps": "and nothing said | he couldn't."
     },
     {
       "text": "May weighed forty-eight and a half pounds,",
+      "visual": "May jumps onto the scale and its needle swings upward",
       "caps": "May | weighed 48 | and a half | pounds,"
     },
     {
       "text": "just under the fifty pound limit.",
+      "visual": "The camera zooms into the dial as the needle shakes slightly",
       "caps": "just | under | the 50 pound | limit."
     },
     {
       "text": "So on went fifty-three cents in stamps,",
+      "visual": "The clerk stamps May's coat again as more stamps appear everywhere",
       "caps": "So on | went 53 cents | in stamps,"
     },
     {
       "text": "and she rode the train in the mail car,",
+      "visual": "The steam train rolls across the meadow with its mail car",
       "caps": "and she rode | the train in | the mail car,"
     },
     {
       "text": "with her mom's cousin, who happened to be the mail clerk.",
+      "visual": "The cousin sorts letters and tips his cap inside the mail car",
       "beat": "open",
       "caps": "with her mom's | cousin, who | happened | to be the | mail clerk."
     },
     {
       "text": "He walked her right up to grandma's front door.",
+      "visual": "The cousin walks May up the path as grandma's door swings open",
       "beat": "open",
       "caps": "He walked her | right up to | grandma's | front door."
     },
     {
       "text": "Soon after, the post office banned mailing people.",
+      "visual": "The Postmaster General slams his stamp as a NO PEOPLE notice pops up",
       "caps": "Soon after, the | post office banned | mailing people."
     },
     {
       "text": "Which is why today, you can still mail baby chicks,",
+      "visual": "A crate of baby chicks bounces and peeps on the counter",
       "caps": "Which is why | today, you can | still mail | baby chicks,"
     },
     {
       "text": "but not your five year old sister.",
+      "visual": "A giant RETURN TO SENDER stamp slams down over May's little sister",
       "gap": 0.3,
       "caps": "but not your | five year | old sister."
     }

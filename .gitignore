@@ -3,7 +3,6 @@ node_modules/
 __pycache__/
 *.py[cod]
 .venv/
-library/previews/
 style-sheet.png
 template/build/castsheet.js
 review/starter-poses-moods.jpg

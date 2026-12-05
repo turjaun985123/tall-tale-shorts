@@ -23,6 +23,11 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 VALID_MODES = {"draft", "standard", "high-quality", "quick", "educational", "client-review", "experimental"}
 STRICT_MODES = VALID_MODES - {"draft"}
+# Modes that may ship a deliverable master, and therefore must pass the
+# Gate 8 independent critic (see run_critic_gate) before one is rendered.
+# "draft" never ships; "quick" is review-only and is blocked from the
+# master stage outright in ensure_mode_contract.
+CRITIC_MODES = {"standard", "high-quality", "educational", "client-review", "experimental"}
 
 
 class RunFailure(RuntimeError):
@@ -97,6 +102,10 @@ def ensure_mode_contract(project: Path, mode: str, stage: str, args: argparse.Na
     if stage == "master":
         if mode == "draft" and not args.force_master:
             raise RunFailure("draft mode refuses master; use --force-master to emit an explicitly labelled DRAFT file", "MODE_BLOCKED")
+        if mode == "quick" and not getattr(args, "draft", False):
+            # No --force-master escape for quick (unlike draft): quick is a
+            # review-only turnaround mode, never a deliverable path.
+            raise RunFailure("quick mode is review-only and cannot produce a deliverable master; a deliverable master requires standard/high-quality mode plus a Gate 8 critic pass — use --draft for a labelled draft render, or re-run the episode in standard/high-quality mode", "MODE_BLOCKED")
         if mode == "client-review" and not args.approved and not args.draft:
             raise RunFailure("client-review master is blocked until --approved; use --draft for the review preview", "APPROVAL_REQUIRED")
     if stage == "check" and getattr(args, "strict", False):
@@ -163,6 +172,34 @@ def capture_check(project: Path, mode: str, args: argparse.Namespace, *, capture
     if strict: env["CAP_CHECK"] = "strict"
     if getattr(args, "no_autobuild", False): env["AUTO_BUILD"] = "0"
     return run_child(cap(project, "check"), project, env=env, capture=capture, logs=logs)
+
+
+def run_critic_gate(project: Path, *, capture: bool, logs: list[str]) -> None:
+    """Gate 8 — the independent critic must PASS before a deliverable master.
+
+    Timing note (why a PASS can exist before the master does):
+    quality_critic.py checks review/CRITIC.json, which attests that an
+    independent critic watched a rendered video — the file it watched is
+    named in CRITIC.json's "master" field. For the FIRST deliverable master
+    there is no master yet, so the critic watches the client-review/preview
+    render (or the review-stage draft video) instead; a preview render is
+    an acceptable Gate 8 input at the master stage. run.py therefore only
+    requires the critic tool's PASS verdict (exit 0) here — it does not
+    require CRITIC.json to name the not-yet-rendered master file.
+    """
+    tool = project / "tools" / "quality_critic.py"
+    if not tool.is_file():
+        tool = ROOT / "template" / "tools" / "quality_critic.py"
+    if not tool.is_file():
+        raise RunFailure("Gate 8 critic tool missing (looked for tools/quality_critic.py in the project and in the skill template); a deliverable master cannot render without an independent critic pass", "CRITIC_GATE_FAILED")
+    result = subprocess.run([sys.executable, str(tool), str(project)], cwd=project, text=True,
+                            stdout=subprocess.PIPE if capture else None,
+                            stderr=subprocess.STDOUT if capture else None,
+                            check=False)
+    if capture and result.stdout and result.stdout.strip():
+        logs.extend(result.stdout.rstrip().splitlines())
+    if result.returncode != 0:
+        raise RunFailure(f"Gate 8 critic did not PASS (quality_critic.py exited {result.returncode}); master render blocked — see the project's review/CRITIC.json", "CRITIC_GATE_FAILED")
 
 
 def do_check(project: Path, script: dict[str, Any], mode: str, args: argparse.Namespace, *, capture: bool, logs: list[str], warnings: list[dict[str, Any]]) -> None:
@@ -239,7 +276,7 @@ def replace_gate_summary(project: Path, entries: dict[str, str]) -> None:
     notes.parent.mkdir(parents=True, exist_ok=True)
     old = notes.read_text(encoding="utf-8") if notes.exists() else ""
     lines = ["## Automated Gate Summary", ""]
-    for key in ("Gate 0 — plan", "Gate 1 — audio", "CHECK", "OVERFLOW", "CONTINUITY", "CAPTION AUDIT", "Gate 3 — review", "LOUDNESS", "Gate 5 — loop", "METADATA", "Renderer"):
+    for key in ("Gate 0 — plan", "Gate 1 — audio", "CHECK", "OVERFLOW", "CONTINUITY", "CAPTION AUDIT", "Gate 3 — review", "LOUDNESS", "Gate 5 — loop", "Gate 8 — critic", "METADATA", "Renderer"):
         lines.append(f"- {key}: {entries.get(key, 'NOT RUN')}")
     block = "\n".join(lines) + "\n"
     pattern = re.compile(r"(?ms)^## Automated Gate Summary\s*\n.*?(?=^## |\Z)")
@@ -340,7 +377,9 @@ def main(argv: list[str] | None = None) -> int:
                 sheet_args = ["review/all.jpg", str(args.step), str(args.cols)] + (["--guides"] if args.guides or mode in {"high-quality", "quick", "client-review"} else [])
                 run_child(cap(project, "sheet", *sheet_args), project, capture=capture, logs=logs)
                 artifacts["sheet"] = str(project / "review" / "all.jpg")
-                frames = beat_times(project, check_logs, quick=(mode == "quick"))
+                # No reduced frame set for quick (or any mode): review always
+                # reads the full beat list, same as standard.
+                frames = beat_times(project, check_logs)
                 if mode == "draft": frames = []
                 if frames:
                     run_child(cap(project, "frames", "review/full", ",".join(f"{t:.2f}" for t in frames)), project, capture=capture, logs=logs)
@@ -377,6 +416,9 @@ def main(argv: list[str] | None = None) -> int:
                 renderer = parsed["renderer"]
                 if "CHECK FAILED" in "\n".join(check_logs): raise RunFailure("capture check failed; master render stopped", "CAPTURE_CHECK_FAILED")
                 if (project / "review" / "all.jpg").is_file(): verdicts["gate3"] = "PASS"
+                if mode in CRITIC_MODES and not args.draft:
+                    run_critic_gate(project, capture=capture, logs=logs)
+                    verdicts["critic"] = "PASS"
                 slug = project.name + ("-DRAFT" if mode == "draft" or args.draft else "")
                 out = f"renders/{slug}.mp4"
                 run_child(cap(project, "video", out), project, capture=capture, logs=logs)
@@ -388,6 +430,7 @@ def main(argv: list[str] | None = None) -> int:
                     "OVERFLOW": verdicts.get("overflow", "NOT RUN"),
                     "CONTINUITY": verdicts.get("continuity", "NOT RUN"),
                     "CAPTION AUDIT": verdicts.get("captions", "NOT RUN"),
+                    "Gate 8 — critic": verdicts.get("critic", "NOT RUN"),
                     "LOUDNESS": "NOT RUN", "METADATA": "NOT RUN", "Renderer": "NOT RUN"
                 }
                 measure = run_child(pytool(project / "tools" / "measure.py", str(project), "--json"), project, capture=True, logs=logs)
@@ -396,7 +439,7 @@ def main(argv: list[str] | None = None) -> int:
                     verdicts["loudness"] = "PASS" if measured.get("pass") else "FAIL"
                     entries["LOUDNESS"] = f"{verdicts['loudness']} ({measured.get('integrated_lufs')} LUFS, TP {measured.get('true_peak_dbtp')} dBTP)"
                 except Exception: entries["LOUDNESS"] = "NOT RUN (measurement output unreadable)"
-                if mode not in {"draft", "quick"} and not args.draft:
+                if mode != "draft" and not args.draft:
                     metadata = run_child(pytool(ROOT / "scripts" / "metadata_check.py", str(project)), project, capture=True, logs=logs)
                     entries["METADATA"] = "PASS" if "METADATA: PASS" in (metadata.stdout or "") else "FAIL"
                     verdicts["metadata"] = entries["METADATA"]

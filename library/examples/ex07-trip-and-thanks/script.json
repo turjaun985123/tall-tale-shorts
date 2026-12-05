@@ -1,1 +1,29 @@
-{"gap":0.18,"lead":0.3,"lines":[{"caps":"Finn raced across | the meadow with | Pip's breakfast | berry.","text":"Finn raced across the meadow with Pip's breakfast berry."},{"caps":"He tripped on | a root, and | the berry bounced | away.","text":"He tripped on a root, and the berry bounced away."},{"caps":"Pip brought it | back, and Finn | knelt to say | thank you.","text":"Pip brought it back, and Finn knelt to say thank you."}],"music":"bed","outro":1.0,"sources":["Example production for the Tall Tale Shorts v6 library — no factual claims; the story is invented to teach falls, kneeling and appendage acting."],"speed":1.0,"title":"EX07 — The Trip (falls, kneeling, and a thank-you)","voice":"am_michael"}
+{
+  "gap": 0.18,
+  "lead": 0.3,
+  "lines": [
+    {
+      "caps": "Finn raced across | the meadow with | Pip's breakfast | berry.",
+      "text": "Finn raced across the meadow with Pip's breakfast berry.",
+      "visual": "Finn races across the meadow carrying Pip's breakfast berry"
+    },
+    {
+      "caps": "He tripped on | a root, and | the berry bounced | away.",
+      "text": "He tripped on a root, and the berry bounced away.",
+      "visual": "Finn trips on a root and the berry bounces away"
+    },
+    {
+      "caps": "Pip brought it | back, and Finn | knelt to say | thank you.",
+      "text": "Pip brought it back, and Finn knelt to say thank you.",
+      "visual": "Pip brings the berry back and Finn kneels gratefully down"
+    }
+  ],
+  "music": "bed",
+  "outro": 1.0,
+  "sources": [
+    "Example production for the Tall Tale Shorts v6 library — no factual claims; the story is invented to teach falls, kneeling and appendage acting."
+  ],
+  "speed": 1.0,
+  "title": "EX07 — The Trip (falls, kneeling, and a thank-you)",
+  "voice": "am_michael"
+}

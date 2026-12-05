@@ -1,0 +1,96 @@
+# Generate library previews — workflow_dispatch only.
+#
+# Previews are generated in CI and committed back by a maintainer:
+# this workflow renders the cast references into library/previews/
+# and uploads them as the `tall-tale-previews` artifact. It does NOT
+# push anything to the repository (permissions: contents: read). A
+# maintainer downloads the artifact, reviews the images, and commits
+# the ones that belong in the repo like any other asset.
+#
+# Scope note: the castsheet route renders CAST references (poses,
+# moods, looks, held props). It does not generate the stills for
+# sets/worlds/etc. or the 183 owed animation sheets — that debt is
+# counted by scripts/preview_audit.py and named in
+# docs/PREVIEW-CONVENTION.md (v7.5 status note).
+
+name: Generate library previews
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tall-tale-previews-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FACELESS_HOME: ${{ github.workspace }}/.ci/faceless-home
+  HF_HOME: ${{ github.workspace }}/.ci/huggingface
+  SOFTWARE_GL: "1"
+
+jobs:
+  generate-previews:
+    name: Render cast references into library/previews
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+      - name: Install Chrome for Testing
+        id: chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: "157.0.8103.50"
+          install-dependencies: true
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: Scaffold a project to render from
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/preview-project"
+          bash scripts/new_video.sh tall-tale-previews --dir "$RUNNER_TEMP/preview-project"
+      - name: Render cast references into library/previews
+        env:
+          CHROME: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p library/previews
+          cd "$RUNNER_TEMP/preview-project/tall-tale-previews"
+          node tools/capture.mjs castsheet "$GITHUB_WORKSPACE/library/previews"
+      # The castsheet route covers cast references only, so a full
+      # catalog audit is expected to keep reporting FAIL (and the
+      # owed stills/sheets) until the remaining generation routes
+      # land. The report stays visible in the log; it does not block
+      # the artifact upload below.
+      - name: Audit owed vs present previews
+        continue-on-error: true
+        run: scripts/py scripts/preview_audit.py
+      - name: Upload generated previews
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tall-tale-previews
+          if-no-files-found: error
+          retention-days: 30
+          path: library/previews/
