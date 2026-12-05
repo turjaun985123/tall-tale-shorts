@@ -24683,8 +24683,14 @@
   "preview": "library/previews/tool-worlds.jpg",
   "optIn": false,
   "since": "7.6",
+  "category": "tool",
   "file": "template/src/core/worlds.ts",
-  "call": "registerLocation(id, def) - tagShotLocation(shotId, locationId, opts?) - worldContinuityReport()"
+  "call": "registerLocation(id, def) - tagShotLocation(shotId, locationId, opts?) - worldContinuityReport()",
+  "timing": {
+   "mode": "oneshot",
+   "seconds": null,
+   "loop": false
+  }
  },
  {
   "call": "terrainWalker(sampler, path) -> (t) => { x, z, y, pitch, roll, distance }",
@@ -24713,6 +24719,11 @@
   "optIn": true,
   "preview": "library/previews/motion-terrainWalker.jpg",
   "since": "7.6",
+  "timing": {
+   "mode": "state",
+   "seconds": null,
+   "loop": false
+  },
   "snippet": "const walk = terrainWalker(slopeGround({ from: 0, to: 1.2, length: 6 }), [{x:0,z:0,at:0},{x:6,z:0,at:4}]);"
  }
  ]
