@@ -74,37 +74,27 @@ WebGL) — no npm packages, Node 22+ builtins only. Prerequisites, checked up fr
    downloaded (`CHROME=/path` overrides; full 9-step order:
    `tools/CAPTURE-CHROME.md` §Prerequisites). Setup prints the found
    `--version` advisory-only; no floor.
-2. **The GPU route.** On Linux, with `CHROME_FLAGS` unset and
-   `SOFTWARE_GL` off, capture applies the GPU default
-   `--no-sandbox --use-gl=angle --use-angle=gl` itself: ~0.15 s/frame
-   on a real GPU vs ~3 s/frame on SwiftShader, at **identical
-   quality** (same resolution, fps, CRF). An explicit `CHROME_FLAGS`
-   always wins; `SOFTWARE_GL=1` forces software — never combine the
-   two (capture warns). A documented Vulkan preset exists for
-   Vulkan-healthier machines; never implicit (see the contract doc).
+2. **The GPU route.** On Linux, with `CHROME_FLAGS` unset and `SOFTWARE_GL`
+   off, capture applies the GPU default `--no-sandbox --use-gl=angle
+   --use-angle=gl` itself: ~0.15 s/frame on a real GPU vs ~3 s/frame on
+   SwiftShader, at **identical quality**. An explicit `CHROME_FLAGS` always
+   wins; `SOFTWARE_GL=1` forces software — never combine the two.
 3. **ffmpeg** on `PATH`.
 
-**The renderer string is the proof.** Setup reports GPU
-*preconditions* only (`/dev/dri`, flag state) — its wording is
-`PRECONDITIONS MET — not proven`: `/dev/dri` existing does not prove
-ANGLE got the GPU. Proof is the capability line every page-opening
-mode prints:
-`capture: gl_renderer="<string>" gpu=<yes|no|unknown>`. Believe
-that line: a SwiftShader / llvmpipe
-string means `gpu=no` plus an explicit `SOFTWARE RENDERING` warning
-— **correct output at CPU speed** (~3 s/frame), not a failure;
-`gpu=unknown` means no usable renderer string was obtained.
+**The renderer string is the proof.** Setup reports GPU *preconditions*
+only (`PRECONDITIONS MET — not proven`). Proof is the capability line every
+page-opening mode prints: `capture: gl_renderer="<string>"
+gpu=<yes|no|unknown>`. A SwiftShader / llvmpipe string means `gpu=no` —
+**correct output at CPU speed** (~3 s/frame), not a failure.
 
 ---
 
 ## 1. Project layout & tools
 
-**Visual references:** Previews live in the repo at `library/previews/` (no longer gitignored, no
-separate archive). Run `scripts/py scripts/preview_audit.py` to see what is present vs owed; the
-dispatch-only `previews.yml` workflow generates cast references in CI. From a project,
-`node tools/capture.mjs castsheet "$SKILL/library/previews"` renders cast references. **Look at the
-preview of anything you cast or stage before you use it** — choosing from catalogue names alone is
-how blind, generic staging happens.
+**Visual references:** Previews live in the repo at `library/previews/` (no longer gitignored).
+`scripts/py scripts/preview_audit.py` reports present vs owed; the dispatch-only `previews.yml`
+workflow generates cast references in CI. **Look at the preview of anything you cast or stage
+before you use it** — choosing from catalogue names alone is how blind staging happens.
 
 A project is a folder made by `scripts/new_video.sh`:
 
@@ -125,8 +115,7 @@ myshort/
   renders/           final MP4s
 ```
 
-Run tools from inside the project folder. Every command appears in
-context at its step (§§5–7).
+Run tools from inside the project folder.
 
 **Chrome capture — the modes in one view.** `capture.mjs` is the
 only capture tool; invoking it *is* the Chrome path (there is no
@@ -156,12 +145,10 @@ More tools (skill-level): `SKILL/scripts/selftest.sh` (whole pipeline
 on the template — must print `SELFTEST PASSED`) and
 `SKILL/scripts/py SKILL/scripts/library_check.py` (catalog valid).
 
-Engine facts: stage 1280×1408 units before a 1080×1920 canvas; faces
-at y≈100–520, captions at y≈1340–1550 — never compete with them.
-**Prop-reach guarantee:** a held prop within ~200 units of the grip is
-always fully drawn, at any arm angle. Everything reusable is
-catalogued in `library/index.json` with snippets and parameter lists:
-browse before building.
+Engine facts: stage 1280×1408 units before a 1080×1920 canvas; faces at
+y≈100–520, captions at y≈1340–1550 — never compete with them. A held prop
+within ~200 units of the grip is always fully drawn. Everything reusable is
+catalogued in `library/index.json`: browse before building.
 
 ---
 
@@ -341,10 +328,10 @@ with tone (§2) and `"loop": true`. `scripts/run.py` validates `mode` and enforc
    After words.py, run
    `SKILL/scripts/py tools/dialogue_plan.py data/words.json dialogue.json -o data/dialogue-plan.json`.
    In shots: feed `plan.emphasis[].word` to `emphasisTrack`;
-   `visemeTrack` needs no plan; `cueSuggestions` may be pasted into
-   cues. The module's honesty statement, verbatim:
-
-   > words.json carries WORD timings only — no phonemes, no audio energy. Everything in this module is an APPROXIMATION layered on word spans: mouth openness is shaped by viseme CLASSES guessed from a word's letters (vowels open, b/p/m close, s/f narrow), never by measured phonetics. It reads as speech rhythm at cartoon scale. It is NOT phonetic truth, and no tool in the skill may claim otherwise. Dialogue TEXT is never altered by this module or by dialogue_plan.py — letters are read from a normalised COPY for classification; the original strings pass through untouched.
+   `visemeTrack` needs no plan; `cueSuggestions` may be pasted into cues.
+   Honesty law (full text in the module): words.json carries word timings
+   only — visemes are APPROXIMATIONS guessed from a word's letters, never
+   phonetic truth, and no tool may claim otherwise.
 7. **Cues & mix:** SFX cues are declared in `src/shots.ts`, anchored
    to words — `cue(Wd('1914', 0), 'ding', { gain: 0.7 })` (27 types:
    `library/index.json`, kind `sfx`); extract with `node
@@ -353,12 +340,11 @@ with tone (§2) and `"loop": true`. `scripts/run.py` validates `mode` and enforc
    `OP.cues()` — the authored `cue()` literals in `shots.ts` are the
    source — and writes exactly the shape `mix.py` consumes.
    **Clip events are not cues:** clips/actions emit semantic event names
-   (`takeoff`, `land`, `fall-impact`, …) outside the 27 FX types —
-   they are handled as events, never merged into cues.json, because
-   mix.py skips each event name and that beat would get no sound. Standard
-   path: `build_cues` (`tools/audio_recipes.py`) compiles recipe +
-   events into mix-ready cues.json, *failing loudly* on unmappable
-   events. Loop episodes set `"loop": true`, outro ≤ 0.3 s;
+   (`takeoff`, `land`, …) outside the 27 FX types — never merge them into
+   cues.json (mix.py would skip them and the beat gets no sound). Standard
+   path: `build_cues` (`tools/audio_recipes.py`) compiles recipe + events
+   into mix-ready cues.json, *failing loudly* on unmappable events.
+   Loop episodes set `"loop": true`, outro ≤ 0.3 s;
    non-looping endings set `"loop": false` so final captions clear at
    `lineEnd + 0.35 s`. Mix prints `loudness: PASS/FAIL`. Target −14 LUFS, peak ≤ −1.
 8. **Captions:** authored `caps` per line (§4). Gate 0 checks width
