@@ -71,6 +71,7 @@ bun run tools/capture.ts check   # the Bun port — same CLI, same env
 | Mode | Command | Outputs | Exit |
 |---|---|---|---|
 | `check` | `node tools/capture.mjs check` | The full QA report (below), ending `CHECK OK` / `CHECK FAILED`; `CAPTURE_CHECK_SHARDS=N CAPTURE_CHECK_SHARD_INDEX=I` audits one interleaved N-th of samples | 0 OK; 1 on any failure |
+| `probe` | `node tools/capture.mjs probe` | Hybrid-integration probe (below): one measured line per sub-probe (occlusion / contact shadow / scale), ending `INTEGRATION PROBE: PASS` / `INTEGRATION PROBE: FAIL` | 0 PASS; 1 on FAIL or could-not-run |
 | `cues` | `node tools/capture.mjs cues` | `data/cues.json` (`{duration, cues}` from `OP.cues()`) — the input `tools/mix.py` consumes | 0 |
 | `sheet [out] [step] [cols] [--guides]` | `node tools/capture.mjs sheet review/all.jpg 0.5 9` | Tiled contact-sheet JPEG + the cutouts audit at the sheet's own sample times | 0; 1 if any audit sample was lost |
 | `frames [dir] "<t,…>"` | `node tools/capture.mjs frames review/full "1.2,8.4"` | One full-size JPEG per time (`t<time>.jpg`, q0.92) | 0 |
@@ -79,7 +80,7 @@ bun run tools/capture.ts check   # the Bun port — same CLI, same env
 | `preview` | `node tools/capture.mjs preview` | Serves the project on fixed port 8765 and prints the URL. **No Chrome is launched** — the human's own browser is the renderer. Never a production step. | blocks until killed |
 
 An unknown or absent mode prints
-`modes: check · cues · sheet · frames · video · preview · castsheet · prop-reach`
+`modes: check · cues · sheet · frames · video · preview · castsheet · prop-reach · probe`
 and exits 0 (it falls through the mode chain; there is no
 usage-error exit).
 
@@ -141,6 +142,22 @@ one `kind` ∈ pose/mood/look/held) via `CAST.draw(i)` →
 `<outdir>/castsheet.jpg` (ffmpeg `scale=270:480,tile=4x<rows>`,
 `-q:v 3`). Held props are drawn by the painter's PropFns directly
 — there is no plate mechanism and no skip list in this edition.
+
+### probe — the hybrid-integration proof
+
+`probe` boots `index.html` like `check` and calls
+`OP.integrationProbe()`: a dedicated miniature scene (sky, sunlit
+ground, one registered Toon, one opaque crate), rendered through the
+normal `E.render` path and pixel-measured from the WebGL canvas. It
+prints one line per sub-probe with its measured number — `OCCLUSION`
+(hidden fraction ≥ 0.95 when the toon stands fully behind the crate),
+`CONTACT SHADOW` (under-feet luminance delta ≥ 0.04, toon present vs
+absent), `SCALE` (measured/projected pixel-height ratio 1.00 ± 0.05)
+— then `INTEGRATION PROBE: PASS` / `FAIL`. A sub-probe that cannot
+measure reports `UNKNOWN` with its reason and fails the run: an
+unmeasured probe is never a pass. The probe scene is not in the
+film's shot list and changes no film render, timing or `check`
+output.
 
 ### cues — a real mode
 

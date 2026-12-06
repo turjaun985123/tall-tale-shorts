@@ -13,6 +13,7 @@ import { Toon, PROPS, type ToonLook, type ToonOptions } from './core/toon';
 import * as MO from './core/motion';
 import { registerCast, castLook } from './core/cast';
 import { applyAtmosphere } from './core/env';
+import { registerLocation, tagShotLocation } from './core/worlds';
 
 export type { Shot, Cue, ShotLook } from './core/shots';
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -494,6 +495,41 @@ export function buildShots(E: Engine): { shots: Shot[]; cues: Cue[] } {
       }
     } });
     cue(st, 'whoosh'); cue(wsis + 0.15, 'stamp', { gain: 1 }); cue(wsis + 0.17, 'slam', { gain: 0.7 }); }
+
+  // ── persistent locations (core/worlds.ts): declare each place once, tag
+  // every shot with the place it stages. Metadata only — no staging, camera
+  // or timing changes; the capture check reads the registry and prints the
+  // WORLD CONTINUITY verdict. Note the meadow set stages TWO places (the
+  // family home and grandma's house) and the railway is a third meadow
+  // build — same set signature, different locations, no conflict.
+  registerLocation('main-street', { set: 'mainStreet', atmosphere: 'noon' });
+  registerLocation('post-office', { set: 'interior', atmosphere: 'noon' });
+  registerLocation('family-home', { set: 'meadow', atmosphere: 'noon' });
+  registerLocation('grandma-house', { set: 'meadow', atmosphere: 'noon' });
+  registerLocation('railway-meadow', { set: 'meadow', atmosphere: 'noon' });
+  registerLocation('mail-car', { set: 'interior', atmosphere: 'noon' });
+  registerLocation('postmaster-office', { set: 'interior', atmosphere: 'noon' });
+  tagShotLocation('S01', 'main-street');
+  tagShotLocation('S02', 'post-office');
+  tagShotLocation('S03', 'grandma-house');
+  tagShotLocation('S04', 'post-office');
+  tagShotLocation('S05', 'main-street');
+  tagShotLocation('S06', 'family-home');
+  tagShotLocation('S07', 'family-home');
+  tagShotLocation('S08', 'family-home');
+  tagShotLocation('S09', 'main-street');
+  tagShotLocation('S10', 'post-office');
+  tagShotLocation('S11', 'post-office');
+  tagShotLocation('S12', 'post-office');
+  tagShotLocation('S13', 'post-office');
+  tagShotLocation('S14', 'post-office');
+  tagShotLocation('S15', 'post-office');
+  tagShotLocation('S16', 'railway-meadow');
+  tagShotLocation('S17', 'mail-car');
+  tagShotLocation('S18', 'grandma-house');
+  tagShotLocation('S19', 'postmaster-office');
+  tagShotLocation('S20', 'post-office');
+  tagShotLocation('S21', 'post-office');
 
   return { shots: S, cues: CUES };
 }

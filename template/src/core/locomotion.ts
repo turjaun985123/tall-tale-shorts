@@ -68,6 +68,8 @@
 // Measure, don't trust: measureStanceDrift().
 import { clamp, lerp, seg, gaitSweep } from './lib';
 import { smootherstep, walkBob, walkPhase } from './motion';
+import { terrainPose } from './terrain';
+import type { GroundSampler } from './terrain';
 import { blendPartials, mergePartials } from './clips';
 import type { ClipFn, ClipParamDef, RootMotionDef } from './clips';
 import type { ToonState } from './toon';
@@ -690,6 +692,17 @@ export interface LocomotionSpec {
   facing?: boolean;
   /** headTurn amount at full lateral travel (default LOCO_HEAD_TURN) */
   headTurn?: number;
+  /**
+   * Terrain hook (v7.6, opt-in): a GroundSampler (core/terrain.ts) the
+   * path walks over. Each LocoFrame then carries `groundY` — the ground
+   * height at the frame's position, for the shot to pass as Toon#at's
+   * groundY argument — and the gait state's `lean` gains the ground's
+   * pitch along the current heading (degrees, figure-local: lean
+   * mirrors with flip in the painter, toon.ts, so an uphill walker tips
+   * toward the slope in both travel directions). With no `ground`, the
+   * state is byte-identical to pre-v7.6 and groundY reads 0.
+   */
+  ground?: GroundSampler;
   segments: LocoSegment[];
 }
 
@@ -717,6 +730,10 @@ export function facingOf(heading: number, amt: number = LOCO_HEAD_TURN): { flip:
  *  unless the spec set facing: false — then both read false/0). */
 export interface LocoFrame {
   at: [number, number];
+  /** ground height (m) at `at` when the spec declared `ground`
+   *  (core/terrain.ts); 0 otherwise. The shot passes it as Toon#at's
+   *  groundY argument: `hero.at(f.at[0], f.groundY, f.at[1])`. */
+  groundY: number;
   facing: number;
   flip: boolean;
   headTurn: number;
@@ -808,6 +825,7 @@ function evalRow(row: SegRow, t: number): LocoFrame {
     const k = smootherstep(u);
     return {
       at: [row.pos0[0], row.pos0[1]],
+      groundY: 0, // the locomotion() wrapper samples the spec's ground, when declared
       facing: heading + segDef.angle * k,
       flip: false, headTurn: 0, // the locomotion() wrapper applies facing from the interpolated heading
       state: turnState(row.phase0 + row.phaseAdv * k, row.def, u, (segDef.angle >= 0 ? 1 : -1) as 1 | -1),
@@ -836,6 +854,7 @@ function evalRow(row: SegRow, t: number): LocoFrame {
   const phase = row.phase0 + walkPhase(sLoc, row.stride);
   return {
     at: [row.pos0[0] + d[0] * sLoc, row.pos0[1] + d[1] * sLoc],
+    groundY: 0, // the locomotion() wrapper samples the spec's ground, when declared
     facing: heading,
     flip: false, headTurn: 0, // the locomotion() wrapper applies facing from the heading
     state,
@@ -876,6 +895,15 @@ export function locomotion(spec: LocomotionSpec): (t: number) => LocoFrame {
       frame.flip = fc.flip;
       frame.headTurn = fc.headTurn;
       frame.state = mergePartials(frame.state, { flip: fc.flip, headTurn: fc.headTurn });
+    }
+    if (spec.ground) {
+      // Terrain hook (see LocomotionSpec.ground): root height for the
+      // shot's Toon#at groundY + the ground's pitch along the CURRENT
+      // heading folded into lean (degrees; figure-local, so the
+      // painter's flip mirroring keeps the tip toward the slope).
+      const tp = terrainPose(spec.ground, frame.at[0], frame.at[1], frame.facing);
+      frame.groundY = tp.y;
+      frame.state = mergePartials(frame.state, { lean: (frame.state.lean ?? 0) + tp.pitch * 180 / Math.PI });
     }
     return frame;
   };

@@ -1,6 +1,6 @@
 {
  "version": 1,
- "comment": "R-A6 per-item preview exemptions for tall-tale-shorts library_check.py. Each entry exempts exactly ONE catalog item (kind+id) from owing a preview file, for the reason in its previewExempt string. Source of the item set: B3-07 ACCOUNTING.json, tier T4-NO-FRAME (53 items), plus 7 items reclassified by the v7 P2 Seat 9 T4 audit (finding p2-09-preview-denominator.md; each such reason cites 'p2-09 audit' and the item's source-verified return type) = 60 items. Kind-level or wildcard entries are rejected by the checker. Consumed by scripts/library_check.py as library/preview-exemptions.json.",
+ "comment": "R-A6 per-item preview exemptions for tall-tale-shorts library_check.py. Each entry exempts exactly ONE catalog item (kind+id) from owing a preview file, for the reason in its previewExempt string. Source of the item set: B3-07 ACCOUNTING.json, tier T4-NO-FRAME (53 items), plus 7 items reclassified by the v7 P2 Seat 9 T4 audit (finding p2-09-preview-denominator.md; each such reason cites 'p2-09 audit' and the item's source-verified return type) = 60 items, plus 1 v7.6 addition (motion:terrainWalker, ground-sampler substrate, same T4-NO-FRAME principle) = 61 items. Kind-level or wildcard entries are rejected by the checker. Consumed by scripts/library_check.py as library/preview-exemptions.json.",
  "exemptions": [
   {
    "kind": "motion",
@@ -301,6 +301,11 @@
    "kind": "motion",
    "id": "speakingAt",
    "previewExempt": "boolean predicate: speakingAt(words, t) -> boolean (template/src/core/motion.ts:555) - true while t is inside a word span; it gates the talk channel, it produces no staged state. The frame is owned by the dialogue tracks (motion:visemeTrack / motion:talkTrack). T4-NO-FRAME per p2-09 audit: returns data (a boolean), not a staged figure state."
+  },
+  {
+   "kind": "motion",
+   "id": "terrainWalker",
+   "previewExempt": "ground sampler: terrainWalker(sampler, path) returns a pose function over waypoints (terrain.ts substrate); it returns data (positions and tilts sampled from a GroundSampler), not a staged figure state, so no meaningful still frame exists. v7.6 addition in the T4-NO-FRAME spirit: solver substrate, no frame of its own - the visible result is a character walking a slope/stairs, covered by the locomotion items' previews."
   }
  ]
 }

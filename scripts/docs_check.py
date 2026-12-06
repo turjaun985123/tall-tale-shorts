@@ -178,7 +178,9 @@ for e in entries:
         mi = re.search(r"LIBRARY OK \((\d+) items\)", lib.stdout)
         ms = re.search(r"PREVIEW SHEETS: (\d+)/(\d+)", lib.stdout)
         if not (m and mi and ms):
-            failures.append(f"registry [{e['id']}]: could not parse library_check census")
+            tail = "\n".join((lib.stdout + lib.stderr).splitlines()[-40:])
+            failures.append(f"registry [{e['id']}]: could not parse library_check census\n"
+                            f"--- library_check output (tail) ---\n{tail}")
         else:
             recount = {
                 "items": int(mi.group(1)),

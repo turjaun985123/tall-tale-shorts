@@ -34,6 +34,10 @@ consumers; Gates 4–7 are measurement, paperwork and the verdict record.
 - [ ] **Gate 2 — Capture check (strict).** Render lock.
   `CAP_CHECK=strict node tools/capture.mjs check`.
   PASS: `CHECK OK` + `CANVAS OVERFLOW: none` + `CONTINUITY: clean` +
+  `WORLD CONTINUITY: clean` (v7.6: shots tagged via `core/worlds.ts`; an undeclared
+  set/atmosphere change for one location is a violation) + `INTEGRATION PROBE: PASS`
+  from `node tools/capture.mjs probe` (occlusion ≥ 95% hidden, contact-shadow delta
+  ≥ 0.04, scale ratio 1.0 ± 0.05 — measured on the probe scene, not eyeballed) +
   caption audit with zero FAIL lines (min fit ≥ 0.75, max rendered width
   ≤ 850 px, 100 % lines authored, no display-time outliers).
   **Two bars, stated once:** the code's strict check FAILs below fit

@@ -1,5 +1,35 @@
 # Changelog — Tall Tale Shorts
 
+## v7.6 — the hybrid integration wave: persistent worlds, integration probes, terrain, design sheets
+
+Phase 1 of the hybrid 2D + 3D cinematic mission (map: `docs/HYBRID-MISSION.md`).
+The engine already had real 3D sets, BokehPass depth-of-field with rack focus, IK,
+secondary motion and env-matching; this wave builds the verified gaps and — as in
+v7.5 — makes them *measured* instead of claimed.
+
+- **Persistent locations (mission §8).** `core/worlds.ts`: register each location
+  once (set signature + atmosphere), tag every shot; capture `check` prints
+  `WORLD CONTINUITY: clean` and FAILs on an undeclared set/atmosphere change for
+  the same place (`worldChange` declares a story-driven change). Template example
+  tagged (7 locations, 21 shots); rendering unchanged.
+- **Integration probes (mission §4/§11).** New `capture.mjs probe` mode +
+  `OP.integrationProbe()`: on a staged probe scene it measures occlusion (toon
+  ≥ 95% hidden behind a 3D occluder), contact shadow (luminance delta ≥ 0.04
+  under the feet) and scale (projected vs measured height, 1.0 ± 0.05). A probe
+  that cannot measure reports UNKNOWN and fails — never a fabricated pass.
+  Wired into skill CI (prepare job) and Gate 2.
+- **Terrain locomotion (mission §7).** `core/terrain.ts`: flat/slope/steps/hills
+  ground samplers, `terrainPose` (height + pitch/roll), `terrainWalker` whose
+  distance accumulates along the path (walk phase from distance, never t).
+  Opt-in `ground` on the locomotion driver feeds `LocoFrame.groundY` + slope
+  lean; no `ground` = byte-identical behaviour.
+- **Character design sheets (mission §1).** Castsheet gains a turnaround sweep
+  (adult + kid at −60…+60°, the honest range of a flat cut-out — no fake back
+  view) and a proportion frame (kid/adult/tall/elder at registered heights).
+  A character is not "designed" until its sheets exist and match its cast
+  registration (`library/acting.md`).
+
+
 ## v7.5 — the quality wave: independent critic, show-don't-narrate, no blind casting
 
 Fixes the root causes of low-quality agent-made episodes: every old gate measured
