@@ -24707,7 +24707,7 @@
     "default": null,
     "desc": "GroundSampler (x, z) => height m - build with flatGround / slopeGround / stepsGround / hillsGround / composeGround (max)",
     "name": "sampler",
-    "type": "function"
+    "type": "object"
    },
    {
     "default": null,
